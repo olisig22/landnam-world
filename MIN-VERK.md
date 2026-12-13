@@ -43,7 +43,7 @@ Raðað í þá röð sem borgar sig að gera þau. Tímar eru gróft mat.
 ## D2. Ákvarðanir úr rýni á v2.1
 
 - **Inngripin tvö í aðalheiminum:** ákveðið að halda þeim, merktum og töldum. Slökkt í Lab.
-- **Aðgerðalistinn.** Allir þrír telja að „taka án samþykkis“ sem sérnefnd aðgerð geti leitt. Lab-afbrigðið `merged` er til. Viltu það sem sjálfgefið í aðalheiminum líka?
+- **Aðgerðalistinn:** ákveðið. Sameinaða útfærslan (`action_style = "merged"`) er sjálfgefin; sú gamla er Lab-samanburður.
 - **Stærð:** ákveðið. Heimurinn byrjar með 18 verur (tvær á þjóð) og vex með fæðingum upp að þaki, sem er 45. Þakið hækkað í 72 (`max_population`) þegar raunkostnaður hefur mælst í viku.
 - **Kostnaðaráætlun.** Rýnir telur hana vanmetna 2–3 falt þar til raunlíkön hafa keyrt. Gerðu ráð fyrir $35–100 á mánuði.
 

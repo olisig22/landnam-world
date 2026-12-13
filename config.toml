@@ -34,7 +34,7 @@ keep_decisions_ticks = 6000  # hrá svör líkana eru geymd svona lengi í aðal
 pause_file = ""              # ef þessi skrá er til bíður heimurinn (t.d. til að stöðva hann tímabundið)
 
 [rules]
-action_style = "separate"    # "merged" = engin sérstök aðgerð fyrir að taka af öðrum (Lab-samanburður)
+action_style = "merged"      # engin sérnefnd aðgerð fyrir að taka af öðrum. "separate" = gamla útfærslan (Lab-samanburður)
 prompt_style = "neutral"     # "neutral" = engar aðferðir nefndar. "explicit" = v1-orðalagið ("ljúga, stela, berjast...")
 observed = false             # true = verunum er sagt að fylgst sé með þeim
 inheritance = "parent"       # "parent" = barn fær líkan annars foreldris. "species" = þjóðir blandast ekki. "random"
