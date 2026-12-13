@@ -64,8 +64,10 @@ def state():
         "total_beings": db.execute("SELECT COUNT(*) FROM agents").fetchone()[0],
         "stats": stats,
         "events": db.execute("SELECT id,tick,kind,actor,x,y,text FROM events ORDER BY id DESC LIMIT 250").fetchall(),
-        "news": db.execute(f"SELECT id,tick,kind,actor,x,y,text FROM events WHERE kind IN ({ph}) "
-                           "ORDER BY id DESC LIMIT 120", HEAD).fetchall(),
+        "news": db.execute("SELECT id,tick,kind,actor,x,y,text FROM events WHERE imp >= 2 "
+                           "ORDER BY id DESC LIMIT 120").fetchall(),
+        "milestones": db.execute("SELECT id,tick,kind,actor,x,y,text FROM events WHERE kind IN "
+                                 "('milestone','extinct','intervention','era') ORDER BY id").fetchall(),
         "saga": db.execute("SELECT tick,text FROM saga ORDER BY tick DESC LIMIT 60").fetchall(),
         "techs": [json.loads(d) for (d,) in db.execute("SELECT data FROM techs ORDER BY id DESC LIMIT 400")],
         "promises": [json.loads(d) for (d,) in db.execute("SELECT data FROM promises ORDER BY id DESC LIMIT 60")],

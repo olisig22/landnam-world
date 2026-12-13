@@ -20,8 +20,10 @@ backup_keep = 3              # hversu mörg afrit eru geymd
 parallel = 8                 # hversu margar verur hugsa samtímis
 founders_per_model = 2       # landnemar í upphafi, á hverja þjóð
 max_population = 45          # hart þak á fjölda (kostnaðarvörn). Skráð í hvert sinn sem það stöðvar fæðingu
-lifespan = 240               # meðalævi í hringjum (2 ár). Styttra = hraðari kynslóðir
-maturity = 20                # aldur þegar vera getur eignast afkvæmi
+lifespan = 3600              # meðalævi í hringjum: 30 ár (ár = 120 hringir). Styttra = hraðari kynslóðir
+maturity = 600               # kynþroski: 5 ára
+birth_spacing = 240          # minnst 2 ár milli barna hjá hverri veru
+snapshot_every = 30          # mynd af heiminum geymd á svona margra hringja fresti (fyrir tímaflakk á vefnum)
 mutation = 0.15              # hversu mikið eðli barns víkur frá foreldrum
 start_energy = 70
 food_energy = 8              # orka úr einni matareiningu

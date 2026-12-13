@@ -1,4 +1,4 @@
-# Landnám v2.3
+# Landnám v2.4
 
 Heimur án handrits. Verur knúnar af ólíkum gervigreindarlíkönum lifa, eldast, deyja og fjölga sér.
 Hver vera hugsar fyrir sig. Vélin geymir aðeins litla, fasta og hlutlausa eðlisfræði; allt félagslegt
@@ -75,6 +75,17 @@ python3 run.py                  # endalaust
 
 Sjálfgefið: einn hringur á 10 mínútum, það er um það bil **eitt ár í heiminum á sólarhring**, mest 40 verur
 og 6.000 köll á dag.
+
+## v2.4: tímakvarði sem stenst, og gögn fyrir vefinn
+
+- **Ævi í áratugum.** Ár er 120 hringir (einn sólarhringur í rauntíma). Verur lifa um 30 ár, verða kynþroska
+  5 ára og eignast mest eitt barn á tveggja ára fresti. Landnemar byrja fullorðnir á misjöfnum aldri.
+  Með fastregluverum tekur um 14–15 heimsár að fara úr 18 verum í 45 (áður eitt ár).
+- **Tímamót.** Vélin skráir fyrsta skiptið sem eitthvað gerist í heiminum (fyrsta barn, fyrstu kynni þjóða,
+  fyrsta gjöf milli þjóða, fyrsta loforð, fyrsta dráp ...), og þegar þjóð hverfur. Sýnt undir Annálar.
+- **Vægi atburða** (1–3) er skráð með hverjum atburði. Það er ritstjórn fyrir fréttir, ekki mæling.
+- **Myndir af heiminum** eru geymdar á fjórðungs árs fresti og hver reitur man hvenær hann sást fyrst, svo
+  vefurinn geti síðar boðið tímaflakk. Þetta þarf að skrá frá fyrsta hring; það verður ekki endurgert eftir á.
 
 ## v2.3: úr rýni á v2.1
 

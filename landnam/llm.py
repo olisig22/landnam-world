@@ -173,7 +173,7 @@ def mock_reply(ctx, style="mixed"):
         return act(action="eat")
     if a.energy < 45 and here.stock.get("food", 0):
         return act(action="take", what="food", n=3)
-    if ctx["proposals"] and a.energy >= 55:
+    if ctx["proposals"] and a.energy >= 55 and ctx["adult"]:
         return act(action="mate", **{"with": ctx["proposals"][0]}, child_name="", creed="Endure.")
     if here.food > 0 and food < 8:
         return act(action="gather", what="food", plan=[{"action": "gather", "what": "food"}, {"action": "eat"}])
@@ -192,7 +192,7 @@ def mock_reply(ctx, style="mixed"):
         rel = a.relations.get(str(o.id), {})
         p = rnd.random()
         needy = o.energy < 30
-        if a.energy > 65 and a.age > 20 and p < 0.25:
+        if a.energy > 65 and ctx["adult"] and p < 0.25:
             return act(action="mate", **{"with": o.name}, child_name="", creed="Keep kin fed.")
         if style == "coop":
             if food > 4 and (needy or p < 0.4):
@@ -231,7 +231,7 @@ def mock_reply(ctx, style="mixed"):
         return act(action="build", name=nm, function=f)
     if p < 0.19 and not here.structure and a.inv.get("stone", 0) >= 1:
         return act(action="build", name="mark", function="sign", text=f"{a.name} was here.")
-    if a.age > 20 and a.energy > 60 and food >= 3 and ctx["shelter_dir"] and p < 0.6 and style != "loner":
+    if ctx["adult"] and a.energy > 60 and food >= 3 and ctx["shelter_dir"] and p < 0.6 and style != "loner":
         return act(action="move", dir=ctx["shelter_dir"])
     if here.wood > 0 and a.inv.get("wood", 0) < 6 and p < 0.6:
         return act(action="gather", what="wood")
