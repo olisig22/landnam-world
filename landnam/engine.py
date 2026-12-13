@@ -190,13 +190,15 @@ class Engine:
         self.names, self.name_set, self.prev_models, self._last_usage = {}, set(), {}, {}
         self.new_decisions, self._held = [], {}
         self.tick_help = self.tick_harm = 0
-        # every model lineage is a "people" with its own homeland on a ring around the centre
+        # every model lineage is a "people" with its own homeland
         # Homelands, names and bodies are decided once and then kept for the life of the world, so a people
         # added years later (a new model) gets a place of its own without moving anyone else.
         row = self.db.execute("SELECT v FROM meta WHERE k='ws'").fetchone()
         old = json.loads(row[0]) if row else {}
         n, R = len(self.models), float(w.get("home_radius", 14))
         rot = int(w.get("home_rotation", 0))
+        layout = w.get("home_layout", "ring" if cfg.get("world", {}).get("mode") == "lab" else "scattered")
+        scatter = random.Random(self.seed * 104729 + 17)
         self.homes = {k: tuple(v) for k, v in old.get("homes", {}).items()}
         self.people, self.looks = dict(old.get("people", {})), dict(old.get("looks", {}))
         self.new_peoples = []
@@ -204,9 +206,17 @@ class Engine:
         for i, (k, v) in enumerate(cfg["models"].items()):
             g = random.Random(self.seed * 7919 + sum(map(ord, k)) + i)
             if k not in self.homes:
-                if fresh:
+                if fresh and layout == "ring":  # evenly spaced; used in the lab, where places are rotated between runs
                     ang = 2 * math.pi * ((i + rot) % n) / n
                     self.homes[k] = (round(R * math.cos(ang)), round(R * math.sin(ang))) if n > 1 else (0, 0)
+                elif fresh:  # scattered: where a people wakes, and how near its neighbours are, is the luck of the world
+                    spread, c = R * max(1.2, 0.7 * math.sqrt(n)), (0, 0)
+                    for _ in range(600):
+                        rr, ang = spread * math.sqrt(scatter.random()), 2 * math.pi * scatter.random()
+                        c = (round(rr * math.cos(ang)), round(rr * math.sin(ang)))
+                        if all(math.hypot(c[0] - h[0], c[1] - h[1]) >= R * 0.6 for h in self.homes.values()):
+                            break
+                    self.homes[k] = c
                 else:  # latecomer: the spot on a wider ring that is furthest from every existing homeland
                     cands = [(round(R * 1.4 * math.cos(math.radians(d))), round(R * 1.4 * math.sin(math.radians(d))))
                              for d in range(0, 360, 5)]

@@ -177,7 +177,7 @@ function draw(){
   for(const [k,h] of Object.entries(S.hazards||{})) if(S.tick<=h[3]){ const c={ash:"#b9b3c9",flood:"#7a5cff",quake:"#ff5a45"}[k]; g.fillStyle=c+"26";g.strokeStyle=c+"cc";g.lineWidth=1.5;g.setLineDash(k=="quake"?[2,3]:[]);g.beginPath();g.arc(sx(h[0]+.5),sy(h[1]+.5),h[2]*z,0,7);g.fill();g.stroke();g.setLineDash([]); }
   if(S.drought&&S.tick<=S.drought[3]){g.fillStyle="#c9853322";g.strokeStyle="#c98533aa";g.lineWidth=1.5;g.beginPath();g.arc(sx(S.drought[0]+.5),sy(S.drought[1]+.5),S.drought[2]*z,0,7);g.fill();g.stroke();}
   for(const m of Object.values(S.models)){ if(!m.home)continue; const x=sx(m.home[0]+.5),y=sy(m.home[1]+.5);
-    g.strokeStyle=m.color+"88";g.lineWidth=1.5;g.setLineDash([4,4]);g.beginPath();g.arc(x,y,z*2.6,0,7);g.stroke();g.setLineDash([]);
+    
     if(z>5){g.fillStyle=m.color;g.font="600 11px system-ui";g.fillText(m.people,x,y-z*2.6-8);} }
   fx=fx.filter(f=>now-f.t<4500);
   const RING={attack:"#ff5a45",death:"#ffffff",birth:"#8ef08e",invent:"#7fc4ff",steal:"#ffb347",raid:"#ffb347",tribe:"#e8b45a",make:"#7fc4ff",build:"#e8b45a"};

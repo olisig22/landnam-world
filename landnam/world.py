@@ -55,7 +55,7 @@ def gen_tile(seed, x, y, homes=(), salt=None):
     elev = 0.6 * _noise(seed, x, y, 9) + 0.4 * _noise(seed + 7, x, y, 3)
     moist = _noise(seed + 13, x, y, 6)
     r = _h(seed + 99, x, y)
-    if dist <= 2.5:
+    if dist <= 1.5 + 1.8 * _h(seed + 5, x, y):  # open ground where a people wakes, ragged at the edges
         biome = "plains"
     elif elev < 0.33:
         biome = "water"
