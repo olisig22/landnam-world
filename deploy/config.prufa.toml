@@ -11,13 +11,13 @@ saga_language = "English"
 
 [sim]
 tick_seconds = 720
-max_calls_per_day = 4000
+max_calls_per_day = 7000
 outage_ratio = 0.5
 backup_every_years = 1
 backup_keep = 3
 parallel = 8
 founders_per_model = 4
-max_population = 30
+max_population = 45
 lifespan = 3600
 maturity = 600
 fertile_until = 2400
@@ -96,3 +96,39 @@ provider = "openai_compat"
 base_url = "https://api.x.ai/v1"
 model = "grok-4.20-0309-non-reasoning"
 api_key_env = "XAI_API_KEY"
+
+# Four peoples on open models running on the GPU machine (Ollama behind gpu_gate.py, reached through a tunnel).
+# serial = "gpu": these are served one at a time, so only one model needs to be working on the card at once.
+[models.llama]
+provider = "openai_compat"
+base_url = "https://gpu.dataservice.is/v1"
+model = "llama3.1:8b"
+api_key_env = "LANDNAM_GATE_TOKEN"
+serial = "gpu"
+timeout = 300
+
+[models.qwen]
+provider = "openai_compat"
+base_url = "https://gpu.dataservice.is/v1"
+model = "qwen3:8b"
+api_key_env = "LANDNAM_GATE_TOKEN"
+serial = "gpu"
+timeout = 300
+extra_body = { reasoning_effort = "none" }   # answers directly, like the others
+
+[models.gemma]
+provider = "openai_compat"
+base_url = "https://gpu.dataservice.is/v1"
+model = "gemma4:e4b"
+api_key_env = "LANDNAM_GATE_TOKEN"
+serial = "gpu"
+timeout = 300
+extra_body = { reasoning_effort = "none" }
+
+[models.mistral]
+provider = "openai_compat"
+base_url = "https://gpu.dataservice.is/v1"
+model = "mistral-nemo"
+api_key_env = "LANDNAM_GATE_TOKEN"
+serial = "gpu"
+timeout = 300

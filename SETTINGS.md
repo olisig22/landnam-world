@@ -25,9 +25,12 @@ One place that says what the numbers are. Change this file whenever a default ch
 
 ## The closed test world (`deploy/config.prufa.toml`)
 
-Five peoples on five makers' models (claude-haiku-5-5, gpt-5.6-luna, gemini-3.1-flash-lite, deepseek-flash with
-thinking off, grok-4.20-0309-non-reasoning), 4 founders each, at most 30 beings, at most 4,000 model calls a day.
-The mirror world (five peoples on one model) is kept as `deploy/config.spegill.toml`.
+Nine peoples, 4 founders each, at most 45 beings, at most 7,000 model calls a day. Five in the cloud
+(claude-haiku-5-5, gpt-5.6-luna, gemini-3.1-flash-lite, deepseek-flash with thinking off,
+grok-4.20-0309-non-reasoning) and four open models on the GPU machine through Ollama, a token gate and a tunnel
+(llama3.1:8b, qwen3:8b and gemma4:e4b with thinking off, mistral-nemo). While HBStatz Vision holds the card the
+whole world waits. Kept for later: `config.fimm.toml` (the five cloud peoples only) and `config.spegill.toml`
+(five peoples on one model).
 
 ## What is measured for discovery (3.1)
 
