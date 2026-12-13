@@ -537,7 +537,7 @@ class Engine:
             look = {g: (parents[0].look.get(g, .5) + parents[1].look.get(g, .5)) / 2 + self.rng.gauss(0, 0.04)
                     for g in GENES}
         else:
-            look = {g: self.looks[model][g] + self.rng.gauss(0, 0.07) for g in GENES}
+            look = {g: self.looks[model][g] + self.rng.gauss(0, 0.02 if g == "hue" else 0.07) for g in GENES}
         look = {g: round(min(1, max(0, v)), 3) for g, v in look.items()}
         a = Agent(mind=self.models[model].model, look=look, id=self.next_id, name=self.new_name(name), model=model, gen=gen,
                   parents=[p.id for p in parents], x=x, y=y, born=self.tick,
