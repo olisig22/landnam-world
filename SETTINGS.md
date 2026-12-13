@@ -25,8 +25,9 @@ One place that says what the numbers are. Change this file whenever a default ch
 
 ## The closed test world (`deploy/config.prufa.toml`)
 
-Five peoples, all on the same model (a mirror world), 4 founders each, at most 30 beings, at most 4,000 model
-calls a day.
+Five peoples on five makers' models (claude-haiku-5-5, gpt-5.6-luna, gemini-3.1-flash-lite, deepseek-flash with
+thinking off, grok-4.20-0309-non-reasoning), 4 founders each, at most 30 beings, at most 4,000 model calls a day.
+The mirror world (five peoples on one model) is kept as `deploy/config.spegill.toml`.
 
 ## What is measured for discovery (3.1)
 

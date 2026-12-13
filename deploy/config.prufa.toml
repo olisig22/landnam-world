@@ -60,39 +60,39 @@ arrive_at = "edge"
 restart_when_empty = true
 
 [gm]
-model = "a"
+model = "claude"
 
-[models.a]
+# Five peoples, each on a different maker's cheapest text model (chosen 13 Dec 2026 from the lists the keys returned).
+[models.claude]
 provider = "anthropic"
 model = "claude-haiku-5-5"
 api_key_env = "ANTHROPIC_API_KEY"
 cache = "1h"
-color = "#d97757"
 
-[models.b]
-provider = "anthropic"
-model = "claude-haiku-5-5"
-api_key_env = "ANTHROPIC_API_KEY"
-cache = "1h"
-color = "#10a37f"
+[models.gpt]
+provider = "openai_compat"
+base_url = "https://api.openai.com/v1"
+model = "gpt-5.6-luna"
+api_key_env = "OPENAI_API_KEY"
+max_tokens_param = "max_completion_tokens"
 
-[models.c]
-provider = "anthropic"
-model = "claude-haiku-5-5"
-api_key_env = "ANTHROPIC_API_KEY"
-cache = "1h"
-color = "#4285f4"
+[models.gemini]
+provider = "openai_compat"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+model = "gemini-3.1-flash-lite"
+api_key_env = "GEMINI_API_KEY"
 
-[models.d]
-provider = "anthropic"
-model = "claude-haiku-5-5"
-api_key_env = "ANTHROPIC_API_KEY"
-cache = "1h"
-color = "#e8e8e8"
+[models.deepseek]
+provider = "openai_compat"
+base_url = "https://api.deepseek.com"
+model = "deepseek-flash"
+api_key_env = "DEEPSEEK_API_KEY"
+# This model thinks before answering unless told not to; the thinking used up the whole answer allowance and
+# left the answer empty. The other four answer directly, so this one is set to do the same.
+extra_body = { thinking = { type = "disabled" } }
 
-[models.e]
-provider = "anthropic"
-model = "claude-haiku-5-5"
-api_key_env = "ANTHROPIC_API_KEY"
-cache = "1h"
-color = "#b07cff"
+[models.grok]
+provider = "openai_compat"
+base_url = "https://api.x.ai/v1"
+model = "grok-4.20-0309-non-reasoning"
+api_key_env = "XAI_API_KEY"

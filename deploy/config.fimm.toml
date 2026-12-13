@@ -87,6 +87,9 @@ provider = "openai_compat"
 base_url = "https://api.deepseek.com"
 model = "deepseek-flash"
 api_key_env = "DEEPSEEK_API_KEY"
+# This model thinks before answering unless told not to; the thinking used up the whole answer allowance and
+# left the answer empty. The other four answer directly, so this one is set to do the same.
+extra_body = { thinking = { type = "disabled" } }
 
 [models.grok]
 provider = "openai_compat"
