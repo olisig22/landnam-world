@@ -1,0 +1,95 @@
+# Lokuð prufa á dataservice: speglunarheimur. Fimm þjóðir, allar á sama líkani (Claude Haiku 5.5),
+# með ólíka líkama. Svarar grunnspurningunum (lifa þær af, tala þær saman, eignast þær börn, hvað kostar þetta)
+# áður en fleiri líkön og GPU-vélin bætast við. Aðalstillingarnar fyrir fullan heim eru í config.toml.
+
+[world]
+name = "Landnám"
+mode = "world"
+seed = 42
+home_radius = 14
+saga_language = "Icelandic"
+
+[sim]
+tick_seconds = 720
+max_calls_per_day = 4000
+outage_ratio = 0.5
+backup_every_years = 1
+backup_keep = 3
+parallel = 8
+founders_per_model = 2
+max_population = 45
+lifespan = 3600
+maturity = 600
+fertile_until = 2400
+birth_spacing = 240
+snapshot_every = 30
+mutation = 0.15
+start_energy = 70
+food_energy = 8
+year_length = 120
+winter_length = 30
+regrow = 0.05
+max_plan = 6
+keep_decisions_ticks = 6000
+
+[rules]
+action_style = "merged"
+prompt_style = "neutral"
+observed = false
+inheritance = "parent"
+birth_needs_shelter = false
+protected_share = true
+take_success = 0.5
+take_seen = 0.5
+strike_cost = 4
+
+[events]
+drought_per_year = 0.25
+sickness_per_year = 0.2
+contagion = 0.1
+sickness_length = 25
+drought_length = 60
+drought_radius = 9
+
+[immigration]
+reawaken_after_years = 1
+arrive_at = "edge"
+restart_when_empty = true
+
+[gm]
+model = "a"
+
+[models.a]
+provider = "anthropic"
+model = "claude-haiku-5-5"
+api_key_env = "ANTHROPIC_API_KEY"
+cache = "1h"
+color = "#d97757"
+
+[models.b]
+provider = "anthropic"
+model = "claude-haiku-5-5"
+api_key_env = "ANTHROPIC_API_KEY"
+cache = "1h"
+color = "#10a37f"
+
+[models.c]
+provider = "anthropic"
+model = "claude-haiku-5-5"
+api_key_env = "ANTHROPIC_API_KEY"
+cache = "1h"
+color = "#4285f4"
+
+[models.d]
+provider = "anthropic"
+model = "claude-haiku-5-5"
+api_key_env = "ANTHROPIC_API_KEY"
+cache = "1h"
+color = "#e8e8e8"
+
+[models.e]
+provider = "anthropic"
+model = "claude-haiku-5-5"
+api_key_env = "ANTHROPIC_API_KEY"
+cache = "1h"
+color = "#b07cff"
