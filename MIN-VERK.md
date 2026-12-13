@@ -2,17 +2,25 @@
 
 Raðað í þá röð sem borgar sig að gera þau. Tímar eru gróft mat.
 
-## A. Koma v2 á dataservice (um 30–45 mín)
+## A. Koma Landnámi á dataservice (um 30 mín)
 
-1. **Búa til git-repo** (t.d. `landnam`, lokað) og setja innihald zip-skrárinnar þar inn. `.env` og `*.db` fara ekki með.
-2. **Athuga Python á þjóninum:** þarf 3.11 eða nýrra. Ef eldra: `pip install tomli`.
-3. **Ný síða í Ploi** fyrir Landnám, tengd repo-inu, í eigin möppu.
-4. **`.env` á þjóninum** með API-lyklunum (sjá `.env.example`).
-5. **Tveir daemonar í Ploi:**
-   - `sh <slóð að síðu>/deploy/start-world.sh`
-   - `sh <slóð að síðu>/deploy/start-live.sh`
-6. **nginx, fyrst á dataservice:** líma **leið B** úr `deploy/nginx.conf` í NGINX-stillingar dataservice.is-síðunnar. Þá er Live á `dataservice.is/landnam/` (skástrikið aftast skiptir máli).
-6b. **Seinna, þegar heimurinn hefur gengið:** færa yfir á **landnam.world** (lénið er keypt). A-færsla á IP-tölu þjónsins, lénið sett á síðu í Ploi, Let's Encrypt-skírteini, og **leið A** í `deploy/nginx.conf`. Heimurinn sjálfur og gagnagrunnurinn hreyfast ekki; aðeins slóðin breytist.
+Einfaldasta leiðin er sú sama og Draupnir notar: Live er skrifað sem venjulegar skrár í möppu sem vefþjónninn
+birtir nú þegar. Þá þarf enga nginx-reglu og engan vefþjón frá okkur, aðeins eitt forrit sem keyrir heiminn.
+
+1. **Kóðinn utan vefrótar.** Sæktu `olisig22/landnam` í möppu sem er EKKI aðgengileg af vefnum (ekki inni í
+   `public`). Í henni eru `.env` með lyklunum og gagnagrunnurinn; þau mega aldrei vera sækjanleg með slóð.
+   Ef repo-ið er núna inni í vefrótinni (t.d. `.../public/landnam`), færðu það út þaðan.
+2. **Python 3.11+** á þjóninum (`python3 --version`). Ef eldra: `pip install tomli`.
+3. **`.env`** í kóðamöppunni með lyklunum (sjá `.env.example`) og þessari línu, með réttri slóð að vefrótinni:
+   `LANDNAM_EXPORT_DIR=/home/ploi/dataservice.is/public/landnam`
+   (sama mappa-stig og `draupnir` er í).
+4. **Einn daemon í Ploi:** `sh <kóðamappa>/deploy/start-world.sh`
+5. Opnaðu `dataservice.is/landnam/`. Síðan birtist eftir fyrsta hring og er á bak við sömu innskráningu og Draupnir.
+
+Hin leiðin (`serve.py` + nginx-regla úr `deploy/nginx.conf`) er enn til og hentar betur þegar margir horfa samtímis.
+
+**Seinna:** færa yfir á **landnam.world** (lénið er keypt): A-færsla á IP-tölu þjónsins, lénið sett á síðu í Ploi
+með vefrót í export-möppunni, og Let's Encrypt-skírteini. Heimurinn og gagnagrunnurinn hreyfast ekki.
 
 ## B. Líkönin: fimm í skýinu, fjögur á GPU-vélinni (um 60 mín)
 

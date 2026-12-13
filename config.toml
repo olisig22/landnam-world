@@ -34,6 +34,7 @@ regrow = 0.05                # líkur á að matur vaxi aftur á reit í hverjum
 max_plan = 6                 # vera má leggja fram áætlun með svona mörgum einföldum skrefum án nýs kalls (sparar kostnað)
 log_prompts = false          # true = geyma líka það sem hver vera sá í hverjum hring (stórt; sjálfgefið í Lab)
 keep_decisions_ticks = 6000  # hrá svör líkana eru geymd svona lengi í aðalheiminum (0 = alltaf)
+export_dir = ""              # mappa sem vefþjónninn birtir nú þegar (eins og Draupnir). Þá þarf hvorki serve.py né nginx-reglu
 pause_file = ""              # ef þessi skrá er til bíður heimurinn (t.d. til að stöðva hann tímabundið)
 
 [rules]

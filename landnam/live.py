@@ -1,0 +1,93 @@
+"""Read-only views of a world database, shared by the live server (serve.py) and the static export."""
+import json
+import os
+import sqlite3
+import time
+
+BIOMES = ["water", "plains", "forest", "hills", "mountain", "ruins", "saltflat"]
+KEEP = ("id", "name", "model", "kind", "tribe", "gen", "parents", "children", "traits", "creed", "goal", "x", "y",
+        "energy", "hp", "age", "lifespan", "alive", "inv", "techs", "skills", "notes", "thoughts", "life", "last",
+        "born", "died", "cause", "kills", "sick", "mind", "look")
+
+
+def con(db):
+    return sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+
+def state(dbpath):
+    """Everything except tiles; cached. Queries are written to stay fast however long the world has run."""
+    db = con(dbpath)
+    meta = dict(db.execute("SELECT k,v FROM meta"))
+    tick = int(meta.get("tick", 0))
+    agents = []
+    q = ("SELECT data FROM agents WHERE alive=1", "SELECT data FROM agents WHERE alive=0 ORDER BY died DESC LIMIT 200")
+    for sql in q:
+        for (data,) in db.execute(sql):
+            d = json.loads(data)
+            a = {k: d.get(k) for k in KEEP}
+            a["rel"] = len(d.get("relations", {}))
+            agents.append(a)
+    step = max(1, tick // 300)
+    stats = [(t, json.loads(d)) for t, d in
+             db.execute("SELECT tick,data FROM stats WHERE tick % ? = 0 OR tick = ? ORDER BY tick", (step, tick))]
+    ws = json.loads(meta.get("ws", "{}"))
+    out = {
+        "name": meta.get("name", "Landnám"), "tick": tick, "version": meta.get("version", ""),
+        "mode": meta.get("mode", "world"), "year_length": int(meta.get("year_length", 120)),
+        "winter_length": int(meta.get("winter_length", 30)), "prompt_hash": meta.get("prompt_hash", ""),
+        "heartbeat": int(meta.get("heartbeat", 0)), "status": meta.get("status", ""), "now": int(time.time()),
+        "tick_seconds": float(meta.get("tick_seconds", 30)),
+        "models": json.loads(meta.get("models", "{}")), "usage": json.loads(meta.get("usage", "{}")),
+        "agents": agents, "acts": ws.get("acts", {}), "causes": ws.get("causes", {}), "opps": ws.get("opps", {}),
+        "drought": ws.get("drought"), "cap_hits": ws.get("cap_hits", 0),
+        "interventions": ws.get("interventions", {}), "usage_minds": ws.get("usage_minds", {}), "cap_refused": ws.get("cap_refused", {}),
+        "total_beings": db.execute("SELECT COUNT(*) FROM agents").fetchone()[0],
+        "stats": stats,
+        "events": db.execute("SELECT id,tick,kind,actor,x,y,text FROM events ORDER BY id DESC LIMIT 250").fetchall(),
+        "news": db.execute("SELECT id,tick,kind,actor,x,y,text FROM events WHERE imp >= 2 "
+                           "ORDER BY id DESC LIMIT 120").fetchall(),
+        "milestones": db.execute("SELECT id,tick,kind,actor,x,y,text FROM events WHERE kind IN "
+                                 "('milestone','extinct','intervention','era') ORDER BY id").fetchall(),
+        "saga": db.execute("SELECT tick,text FROM saga ORDER BY tick DESC LIMIT 60").fetchall(),
+        "techs": [json.loads(d) for (d,) in db.execute("SELECT data FROM techs ORDER BY id DESC LIMIT 400")],
+        "promises": [json.loads(d) for (d,) in db.execute("SELECT data FROM promises ORDER BY id DESC LIMIT 60")],
+    }
+    db.close()
+    return out
+
+
+def tiles(dbpath, since):
+    """Only tiles changed after turn `since` (the page keeps the rest), so the payload stays small."""
+    db = con(dbpath)
+    rows = [[x, y, BIOMES.index(b), food, st or "", txt or "", stock if stock and stock != "{}" else ""]
+            for x, y, b, food, st, txt, stock in
+            db.execute("SELECT x,y,biome,food,structure,text,stock FROM tiles WHERE upd > ?", (since,))]
+    db.close()
+    return rows
+
+
+def being(dbpath, i):
+    db = con(dbpath)
+    rows = db.execute("SELECT id,tick,kind,actor,x,y,text FROM events WHERE actor=? ORDER BY id DESC LIMIT 300",
+                      (i,)).fetchall()
+    db.close()
+    return {"events": rows}
+
+
+def export(dbpath, outdir, web_index, touched=()):
+    """Write the live page as plain files (index.html, state.json, being/<id>.json) into a folder that a
+    web server already serves. No second program and no proxy rule are needed then."""
+    os.makedirs(os.path.join(outdir, "being"), exist_ok=True)
+
+    def put(name, data):
+        tmp = os.path.join(outdir, name + ".tmp")
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, os.path.join(outdir, name))  # readers never see a half-written file
+
+    st = state(dbpath)
+    st["tiles"] = tiles(dbpath, -1)
+    put("state.json", json.dumps(st, separators=(",", ":")).encode())
+    for i in touched:
+        put(os.path.join("being", f"{i}.json"), json.dumps(being(dbpath, i), separators=(",", ":")).encode())
+    with open(web_index, "rb") as f:
+        put("index.html", f.read())

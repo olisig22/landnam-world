@@ -92,6 +92,10 @@ og 6.000 köll á dag.
 - **Frjósemi:** börn milli 5 og 20 ára aldurs, mest eitt á tveggja ára fresti. Ævi um 30 ár (24–36).
   Með fastregluverum settist íbúafjöldinn í 25–35 og náði ekki 45 á 40 árum; stillanlegt (`fertile_until`).
 
+**Live sem venjulegar skrár (eins og Draupnir).** Settu `LANDNAM_EXPORT_DIR` (eða `export_dir` í config) á möppu
+sem vefþjónninn birtir nú þegar. `run.py` skrifar þá `index.html`, `state.json` og `being/<id>.json` þangað eftir
+hvern hring. Engin nginx-regla og enginn `serve.py`. Kóðinn, `.env` og gagnagrunnurinn eiga að vera UTAN vefrótar.
+
 **Ef `dataservice.is/landnam/` gefur 404:** prófaðu `dataservice.is/landnam/api/health`. 404 þar líka þýðir að
 `location /landnam/` blokkin er ekki virk í nginx (ekki vistuð, eða ekki inni í `server { }` blokk réttrar síðu).
 502 þýðir að blokkin virkar en `start-live.sh` daemoninn er ekki í gangi.
