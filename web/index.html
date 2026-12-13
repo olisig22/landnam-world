@@ -93,7 +93,8 @@ const TR={curiosity:"curiosity",sociability:"sociability",aggression:"aggression
 const GW={size:["small","mid-sized","towering"],form:["round body","tall body","broad body","segmented body"],limbs:["four limbs","six limbs","many limbs"],hue:["red","yellow","green","teal","blue","violet"],skin:["smooth skin","scales","fur"],eyes:["two eyes","four eyes","many eyes"],crown:["bare head","horns","crest","head-stalks"],voice:["low voice","clear voice","high voice"]};
 const body=a=>Object.keys(GW).map(k=>GW[k][Math.min(GW[k].length-1,Math.floor(((a.look||{})[k]??.5)*GW[k].length))]).join(", ");
 const GLY={shelter:"⌂",grow:"❖",hold:"▣",sign:"ᛝ",none:"✦"};
-let STATIC=null, TILES=new Map(), tsince=-1, S=null, sel=null, bio={}, cam={x:0,y:0,z:14}, fitted=false, lastEv=0, fx=[], pos={}, tab="news", allNews=false;
+let STATIC=null, TILES=new Map(), tsince=-1, S=null, sel=null, bio={}, cam={x:0,y:0,z:14}, fitted=false, lastEv=0, fx=[], pos={}, tab="news", allNews=false, ppl=null, evSel=null, drafts=false, lastSeen=0;
+try{lastSeen=+localStorage.getItem("ln_seen")||0}catch(e){}
 const cv=$("map"), g=cv.getContext("2d");
 const hcol=(L,l=56)=>`hsl(${Math.round(300*((L||{}).hue??.5))} 62% ${l}%)`;
 function rng(seed){let s=seed%2147483647||7;return()=>(s=s*16807%2147483647)/2147483647;}
@@ -148,7 +149,7 @@ async function poll(){
     d.byId=Object.fromEntries(d.agents.map(a=>[a.id,a]));
     if(S) for(const e of d.events.slice().reverse()){ if(e[0]<=lastEv) continue;
       if(["say","attack","birth","death","invent","steal","raid","tribe","make","build"].includes(e[2])) fx.push({k:e[2],id:e[3],x:e[4],y:e[5],t:now,text:e[2]=="say"?e[6].replace(/^[^:]*:\s*/,"").replace(/^"|"$/g,""):""}); }
-    lastEv=d.events.length?d.events[0][0]:0; S=d;
+    lastEv=d.events.length?d.events[0][0]:0; const first=!S; S=d; if(first&&location.hash.length>1) route();
     if(!fitted){fit();fitted=true}
     render();
   }catch(e){}
@@ -207,24 +208,72 @@ cv.addEventListener("wheel",e=>{e.preventDefault();cam.z=Math.max(2,Math.min(60,
 $("zin").onclick=()=>cam.z=Math.min(60,cam.z*1.4);$("zout").onclick=()=>cam.z=Math.max(2,cam.z/1.4);$("zfit").onclick=fit;
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.t));
 function show(t){tab=t;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t==t));document.querySelectorAll(".tab").forEach(d=>d.classList.toggle("on",d.id=="t-"+t));render();}
-async function pick(id){sel=id;const a=S.byId[id];if(a&&a.alive){cam.x=a.x+.5;cam.y=a.y+.5;if(cam.z<12)cam.z=16;}show("being");
+async function pick0(id){sel=id;const a=S.byId[id];if(a&&a.alive){cam.x=a.x+.5;cam.y=a.y+.5;if(cam.z<12)cam.z=16;}show("being");
   try{bio[id]=(await (await fetch(STATIC?"being/"+id+".json?t="+Date.now():"api/being?id="+id)).json()).events;render();}catch(e){}}
-window.pick=pick; window.setNews=v=>{allNews=v;render()}; window.back=()=>{sel=null;render()};
+function pick(id){ppl=null;setHash("being/"+id);return pick0(id)}
+window.pick=pick; window.setNews=v=>{allNews=v;render()}; window.back=()=>{sel=null;ppl=null;setHash("");render()};
+// Every being, people and milestone has an address of its own that can be shared.
+const BASE=location.origin+location.pathname;
+function setHash(h){ try{history.replaceState(null,"",h?"#"+h:location.pathname+location.search)}catch(e){} }
+function route(){ const h=decodeURIComponent(location.hash.slice(1)), [k,v]=h.split("/"); drafts=false; evSel=null;
+  if(k=="being"&&+v){ ppl=null; pick0(+v); }
+  else if(k=="people"&&v){ ppl=v; sel=null; show("being"); }
+  else if(k=="event"&&+v){ evSel=+v; show("news"); }
+  else if(k=="drafts"){ drafts=true; show("news"); }
+  else if(k=="tab"&&v&&document.getElementById("t-"+v)) show(v); }
+window.addEventListener("hashchange",route);
+window.people=k=>{ppl=k;sel=null;setHash("people/"+k);show("being")};
+window.copyText=(t,el)=>{ const done=()=>{ if(el){const o=el.textContent; el.textContent="Copied"; setTimeout(()=>el.textContent=o,1200);} };
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(done,()=>{ const a=document.createElement("textarea"); a.value=t; document.body.appendChild(a); a.select(); try{document.execCommand("copy")}catch(e){} a.remove(); done(); }); };
+// A picture to share: the being as drawn here, its name, its people and the last thing it said.
+window.shareCard=async id=>{ const a=S.byId[id]; if(!a)return; const M=S.models[a.model]||{}, said=(bio[id]||[]).find(e=>e[2]=="say");
+  const c=document.createElement("canvas"); c.width=1200; c.height=630; const g=c.getContext("2d");
+  const bg=g.createRadialGradient(330,300,40,330,300,900); bg.addColorStop(0,hcol(a.look,16)); bg.addColorStop(1,"#0a0c10"); g.fillStyle=bg; g.fillRect(0,0,1200,630);
+  const img=new Image(); await new Promise(r=>{ img.onload=r; img.onerror=r; img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(portrait(a,420).replace("<svg ",'<svg xmlns="http://www.w3.org/2000/svg" ')); });
+  g.imageSmoothingEnabled=false; try{g.drawImage(img,70,95,420,420)}catch(e){}
+  g.fillStyle=hcol(a.look,62); g.font="bold 76px Georgia,serif"; g.fillText(a.name,540,170);
+  g.fillStyle="#aab3c0"; g.font="28px system-ui,sans-serif"; g.fillText(`of the ${M.people||""} · ${a.alive?(a.age/S.year_length).toFixed(0)+" years old":"died "+when(a.died)}`,540,215);
+  g.fillStyle="#6f7a89"; g.font="22px system-ui,sans-serif"; g.fillText(`A being in Landnám, run by ${a.mind||M.model||""}`,540,250);
+  if(said){ const txt=said[6].replace(/^[^:]*:\s*/,"").replace(/^"|"$/g,""); g.fillStyle="#e6e9ee"; g.font="italic 34px Georgia,serif"; let line="", y=330, n=0;
+    for(const w of ("“"+txt+"”").split(" ")){ if(g.measureText(line+w).width>600){ g.fillText(line,540,y); y+=46; line=""; if(++n>=4){ line="…"; break; } } line+=w+" "; } g.fillText(line,540,y); }
+  g.fillStyle="#e8b45a"; g.font="bold 30px Georgia,serif"; g.fillText("LANDNÁM",70,580); g.fillStyle="#8d97a5"; g.font="24px system-ui,sans-serif"; g.fillText(`a world without a script · ${when(S.tick)}`,235,580);
+  c.toBlob(b=>{ const u=URL.createObjectURL(b), l=document.createElement("a"); l.href=u; l.download=`landnam-${a.name}.png`; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); }); };
 
+let seenTimer=0;
 function render(){
-  if(!S)return; const alive=S.agents.filter(a=>a.alive), last=S.stats.length?S.stats[S.stats.length-1][1]:{};
+  if(!S)return; if(!seenTimer) seenTimer=setTimeout(()=>{try{localStorage.setItem("ln_seen",S.tick)}catch(e){}},30000); const alive=S.agents.filter(a=>a.alive), last=S.stats.length?S.stats[S.stats.length-1][1]:{};
   $("title").textContent=S.name.toUpperCase(); $("tick").textContent=S.tick; $("pop").textContent=alive.length; $("land").textContent=S.tiles.length;
   $("gen").textContent=last.maxgen||0; $("year").textContent="Year "+yr(S.tick); $("season").textContent=last.winter?"❄ winter":"☀ growing season"; $("ylen").textContent=S.year_length;
   const stale=S.now-S.heartbeat>Math.max(180,S.tick_seconds*5), st=$("status");
   st.style.display=(S.status||stale)?"block":"none"; st.textContent=S.status||"The world is standing still: the engine has not ticked recently.";
   $("ver").textContent=`Engine ${S.version} · mode: ${S.mode} · prompt ${S.prompt_hash}`;
   for(const m of Object.values(S.models)) if(m.look&&m.look.hue!=null) m.color=hcol(m.look);
-  $("legend").innerHTML=Object.entries(S.models).map(([k,m])=>`<span><i class="dot" style="background:${m.color}"></i>${esc(m.people)} <span class="muted">${(last.pop||{})[k]||0}</span></span>`).join("");
+  $("legend").innerHTML=Object.entries(S.models).map(([k,m])=>`<span style="cursor:pointer" onclick="people('${k}')"><i class="dot" style="background:${m.color}"></i>${esc(m.people)} <span class="muted">${(last.pop||{})[k]||0}</span></span>`).join("");
   const top=S.news.find(e=>!["goal","make","build","arrive"].includes(e[2]))||S.news[0];
   $("ticker").innerHTML=top?`<b>${when(top[1])}</b> · ${esc(top[6])}`:"The world has just awoken.";
   const name=id=>{const a=S.byId[id];return a?`<a style="color:${col(a.model)};cursor:pointer" onclick="pick(${id})">${esc(a.name)}</a>`:"?"};
   const evs=l=>l.map(e=>`<div class="ev k-${e[2]}"><small>${when(e[1])}</small>${esc(e[6])}</div>`).join("");
-  if(tab=="news") $("t-news").innerHTML=`<span class="pill ${allNews?"":"on"}" onclick="setNews(false)">Main events</span><span class="pill ${allNews?"on":""}" onclick="setNews(true)">Everything</span>`+(evs(allNews?S.events:S.news)||"<p class=muted>Nothing has happened yet.</p>");
+  if(tab=="news"){ const Y=S.year_length, t0=S.tick-Y, P=k=>(S.models[k]||{}).people||k;
+    const link=(h,label="link")=>`<a class="muted" style="cursor:pointer;font-size:12px;margin-left:6px" onclick="copyText('${BASE}#${h}',this)">${label}</a>`;
+    const born=S.agents.filter(a=>a.born>t0&&a.gen>0), died=S.agents.filter(a=>!a.alive&&a.died>t0), found=S.techs.filter(t=>t.recipe&&t.tick>t0);
+    const cause={}; for(const a of died) cause[a.cause]=(cause[a.cause]||0)+1;
+    const big=["drought","quake","flood","ashfall","sickness","extinct","intervention","era"];
+    const hi=[...(S.milestones||[]).filter(e=>e[1]>t0).reverse(), ...S.news.filter(e=>e[1]>t0&&big.includes(e[2]))].slice(0,5);
+    const fresh=e=>lastSeen&&e[1]>lastSeen?'<span title="new since your last visit" style="color:#e8b45a">● </span>':"";
+    const day=`<div class="card"><b style="font-family:Georgia,serif;font-size:16px;color:var(--acc)">The last year in the world</b> <span class="muted">· one year here is one day for us</span>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0"><span><b>${born.length}</b> <span class="muted">born</span></span><span><b>${died.length}</b> <span class="muted">died${died.length?" ("+Object.entries(cause).map(([k,v])=>v+" "+esc(k)).join(", ")+")":""}</span></span><span><b>${found.length}</b> <span class="muted">new things found out</span></span><span><b>${alive.length}</b> <span class="muted">alive now</span></span></div>
+      ${hi.length?hi.map(e=>`<div class="ev k-${e[2]}" style="border:0;padding:3px 0">${fresh(e)}<small>${when(e[1])}</small>${esc(e[6].replace(/^FIRST: /,"A first: "))}${link("event/"+e[0])}</div>`).join(""):'<p class="muted" style="margin:4px 0">Nothing out of the ordinary. The beings went about their lives.</p>'}
+      ${lastSeen&&lastSeen<S.tick?`<p class="muted" style="margin:8px 0 0">You were last here ${S.tick-lastSeen} turn${S.tick-lastSeen==1?"":"s"} ago (${when(lastSeen)}). <span style="color:#e8b45a">●</span> marks what is new since then.</p>`:""}</div>`;
+    let one=""; if(evSel){ const e=[...(S.milestones||[]),...S.news,...S.events].find(x=>x[0]==evSel), a=e&&S.byId[e[3]];
+      one=e?`<div class="card" style="border-color:var(--acc)"><small class="muted">${when(e[1])}</small><div style="font-size:16px;margin:4px 0">${esc(e[6].replace(/^FIRST: /,"A first: "))}</div>${a?`<span class="muted">${name(a.id)} is of the <a style="cursor:pointer;color:${col(a.model)}" onclick="people('${a.model}')">${esc(P(a.model))}</a>, a people run by ${esc(a.mind||(S.models[a.model]||{}).model||"")}.</span>`:""}${link("event/"+e[0],"copy link")}</div>`
+            :`<div class="card"><span class="muted">That event is older than the recent log shown here. Milestones are kept for good under Annals.</span></div>`; }
+    // Drafts of posts, built only from recorded events. Nothing is sent anywhere; a person reads and posts them.
+    if(drafts){ const post=e=>{ const a=S.byId[e[3]], who=a?` ${a.name} is of the ${P(a.model)}, a people run by ${a.mind||(S.models[a.model]||{}).model}.`:"";
+        return `Landnám, year ${yr(e[1])}. ${e[6].replace(/^FIRST: /,"A first in this world: ").replace(/\.$/,"")}.${who}\n${BASE}#event/${e[0]}`; };
+      const items=(S.milestones||[]).slice().reverse().slice(0,40).map(e=>post(e)).concat(S.saga.slice().reverse().slice(0,5).map(x=>`Landnám, the annal of year ${yr(x[0])}:\n${x[1].replace(/\s*\[#\d+\]/g,"").slice(0,200)}…\n${BASE}#tab/saga`));
+      $("t-news").innerHTML=`<p><a style="cursor:pointer" onclick="location.hash='';route();render()">← Back</a></p><h3 style="margin-top:0">Drafts of posts (${items.length})</h3><p class="muted">Built from recorded events only: what happened, when, who, and which model is behind them. No adjectives, no verdicts, no emoji. Nothing is posted from here; read each one, then copy it.</p>`
+        +items.map((t,i)=>`<div class="card"><div style="white-space:pre-wrap">${esc(t)}</div><div style="margin-top:6px"><span class="muted">${t.length} characters${t.length>280?" (too long for one post)":""}</span> <a style="cursor:pointer;margin-left:8px" onclick="copyText(DRAFTS[${i}],this)">Copy</a></div></div>`).join(""); window.DRAFTS=items; }
+    else $("t-news").innerHTML=one+day+`<span class="pill ${allNews?"":"on"}" onclick="setNews(false)">Main events</span><span class="pill ${allNews?"on":""}" onclick="setNews(true)">Everything</span>`+(evs(allNews?S.events:S.news)||"<p class=muted>Nothing has happened yet.</p>"); }
   if(tab=="saga") $("t-saga").innerHTML=`<h3 style="margin-top:0">Milestones in this world's history</h3>`+(evs((S.milestones||[]).slice().reverse())||"<p class=muted>None yet.</p>")+`<h3>Annals</h3>`+S.saga.map(s=>`<div class="card saga"><h3 style="margin-top:0">Year ${yr(s[0])}</h3><p>${esc(s[1]).replace(/\[#(\d+)\]/g,'<sup class="muted">#$1</sup>')}</p></div>`).join("")||"<p class=muted>The chronicler writes the first annal at the end of year one.</p>";
   if(tab=="tech"){ const row=t=>{const n=alive.filter(a=>a.techs.includes(t.id)).length; return `<div class="card"><b>${esc(t.name)}</b> <span class="muted">· ${EFF[t.effect]||t.effect}${t.level?", level "+t.level:""} · ${when(t.tick)}</span><br>${esc(t.idea)}<br><span class="muted">By: ${name(t.inventor)} · </span>${n?`<span class="muted">known by: ${n}</span>`:`<span class="k-death">lost knowledge: no one alive knows this</span>`}</div>`};
     const mk=S.techs.filter(t=>t.recipe).sort((x,y)=>x.tick-y.tick), cu=S.techs.filter(t=>t.effect=="none"&&!t.recipe), ph=S.techs.filter(t=>t.effect!="none");
@@ -237,13 +286,24 @@ function render(){
     const made=mk.length||Object.keys(S.tried||{}).length?`${gloss}<h3 style="margin-top:0">What they have found out how to make (${mk.length})</h3><p class="muted">Nothing here was given to them. The world has hidden, fixed rules for what comes of working two things together; each thing below was found by trying.</p><div style="overflow-x:auto"><table><tr><th>People</th><th>Real<br>attempts</th><th>New things<br>found</th><th>Found per<br>100 attempts</th><th>Untried<br>pairings</th><th>Repeated<br>a known failure</th><th>Could not<br>work at all</th><th>Taught, then<br>made it</th><th>Furthest<br>from the land</th></tr>${per}</table></div><p class="muted">Clumsy tries are left out of every rate: they say nothing about a being's choices. "Untried pairings": the being had not seen what this pairing gives. "Repeated a known failure": it had already seen this exact pairing give nothing. "Could not work at all": the way of working does not suit those two things, which is a regular rule that can be learned. Of ${mk.length} things found, ${lost} ${lost==1?"is":"are"} lost: no one alive knows how to make ${lost==1?"it":"them"}.</p>${mk.slice().reverse().map(mrow).join("")}`:"";
     $("t-tech").innerHTML=made+`<h3>Customs, ideas and other things the beings created (${cu.length})</h3>${cu.map(row).join("")||"<p class=muted>Nothing yet.</p>"}`+(ph.length?`<h3>Practical knowledge (${ph.length})</h3>${ph.map(row).join("")}`:""); }
   if(tab=="being"){ const a=S.byId[sel];
-    if(!a) $("t-being").innerHTML="<p class=muted>Click a being on the map, or pick one here. Oldest first.</p>"+alive.sort((x,y)=>y.age-x.age).map(b=>`<div class="row" onclick="pick(${b.id})"><span><i class="dot" style="background:${col(b.model)}"></i>${esc(b.name)} <span class="muted">${esc(b.tribe||"")}</span></span><span>gen ${b.gen} · ${(b.age/S.year_length).toFixed(1)} yrs · energy ${b.energy}</span></div>`).join("")
+    if(!a&&ppl&&S.models[ppl]){ const M=S.models[ppl], mine=S.agents.filter(b=>b.model==ppl), live=mine.filter(b=>b.alive), dead=mine.filter(b=>!b.alive), D=(S.discovery||{})[ppl]||{};
+      const cloud=!/:\d|^llama|^qwen|^gemma|^mistral/i.test(M.model||""), found=S.techs.filter(t=>t.recipe&&(S.byId[t.inventor]||{}).model==ppl);
+      const cz={}; for(const b of dead) cz[b.cause]=(cz[b.cause]||0)+1;
+      const ids=new Set(mine.map(b=>b.id)), theirs=[...(S.milestones||[]),...S.news].filter(e=>ids.has(e[3])).sort((x,y)=>y[1]-x[1]).filter((e,i,l)=>!i||l[i-1][0]!=e[0]).slice(0,12);
+      $("t-being").innerHTML=`<p><a style="cursor:pointer" onclick="back()">← All beings</a></p>
+      <div class="card" style="display:flex;gap:14px;align-items:center">${portrait({look:M.look},120)}<div><b style="font-size:20px;color:${M.color}">${esc(M.people)}</b><br><span class="muted">A people run by</span> <b>${esc(M.model)}</b><br><span class="muted">${cloud?"A large model running in the cloud":"A small open model on our own graphics card"} · woke at (${(M.home||[]).join(", ")})</span><br><a class="muted" style="cursor:pointer;font-size:12px" onclick="copyText('${BASE}#people/${ppl}',this)">copy link</a></div></div>
+      <div class="card"><div style="display:flex;flex-wrap:wrap;gap:6px 18px"><span><b>${live.length}</b> <span class="muted">alive</span></span><span><b>${mine.filter(b=>b.gen>0).length}</b> <span class="muted">born here</span></span><span><b>${dead.length}</b> <span class="muted">dead${dead.length?" ("+Object.entries(cz).map(([k,v])=>v+" "+esc(k)).join(", ")+")":""}</span></span><span><b>${found.length}</b> <span class="muted">things found out</span></span><span><b>${D.real||0}</b> <span class="muted">attempts</span></span></div>
+      <p class="muted" style="margin:8px 0 0">The beings are never told the name of their people or which model drives them. The picture shows the body this people began with; children of two peoples fall in between.</p></div>
+      <h3>Living (${live.length})</h3><div style="display:flex;flex-wrap:wrap;gap:8px">${live.sort((x,y)=>y.age-x.age).map(b=>`<div style="cursor:pointer;text-align:center;width:76px" onclick="pick(${b.id})">${portrait(b,64)}<div style="font-size:12px;overflow:hidden;text-overflow:ellipsis">${esc(b.name)}</div><div class="muted" style="font-size:11px">${(b.age/S.year_length).toFixed(0)} yrs</div></div>`).join("")||"<span class=muted>None. This people has died out.</span>"}</div>
+      ${found.length?`<h3>Found out by this people</h3>${found.map(t=>`<div class="ev"><small>${when(t.tick)}</small><b>${esc(t.name)}</b> <span class="muted">${esc(t.how||"")}</span></div>`).join("")}`:""}
+      <h3>What has happened to them</h3>${evs(theirs)||"<span class=muted>Nothing of note yet.</span>"}`; }
+    else if(!a) $("t-being").innerHTML="<p class=muted>Click a being on the map, or pick one here. Oldest first.</p>"+alive.sort((x,y)=>y.age-x.age).map(b=>`<div class="row" onclick="pick(${b.id})"><span><i class="dot" style="background:${col(b.model)}"></i>${esc(b.name)} <span class="muted">${esc(b.tribe||"")}</span></span><span>gen ${b.gen} · ${(b.age/S.year_length).toFixed(1)} yrs · energy ${b.energy}</span></div>`).join("")
       +"<h3>Recently dead</h3>"+S.agents.filter(b=>!b.alive).sort((x,y)=>y.died-x.died).slice(0,25).map(b=>`<div class="row" onclick="pick(${b.id})"><span><i class="dot" style="background:${col(b.model)}"></i>${esc(b.name)}</span><span>${esc(b.cause)} · ${when(b.died)}</span></div>`).join("");
     else { const tech=a.techs.map(i=>S.techs.find(t=>t.id==i)).filter(Boolean), ev=bio[a.id]||[], said=ev.filter(e=>e[2]=="say"||e[2]=="whisper").slice(0,6);
-      $("t-being").innerHTML=`<p><a style="cursor:pointer" onclick="back()">← All beings</a></p><div class="card"><b style="font-size:18px;color:${col(a.model)}">${esc(a.name)}</b> <span class="muted">${esc(a.kind)} · generation ${a.gen}${a.tribe?" · group: "+esc(a.tribe):""}</span><br>
+      $("t-being").innerHTML=`<p><a style="cursor:pointer" onclick="back()">← All beings</a></p><div class="card"><b style="font-size:18px;color:${col(a.model)}">${esc(a.name)}</b> <span class="muted"><a style="cursor:pointer;color:inherit;text-decoration:underline" onclick="people('${a.model}')">${esc(a.kind)}</a> · generation ${a.gen}${a.tribe?" · group: "+esc(a.tribe):""}</span><br>
       ${a.alive?`${(a.age/S.year_length).toFixed(1)} years old (lifespan about ${(a.lifespan/S.year_length).toFixed(0)}) · energy ${a.energy} · health ${a.hp}${a.sick?" · <span class=k-sickness>sick</span>":""}`:`<span class="k-death">Died ${when(a.died)}: ${esc(a.cause)}, aged ${(a.age/S.year_length).toFixed(1)}</span>`}<br>
       <span class="muted">Parents:</span> ${a.parents.map(name).join(", ")||"none (first settler)"} · <span class="muted">Children:</span> ${a.children.map(name).join(", ")||"none"}<br>
-      <span class="muted">Carries:</span> ${Object.entries(a.inv).filter(e=>e[1]).map(e=>esc(e[0])+" "+e[1]).join(", ")||"nothing"} · <span class="muted">Mind:</span> ${esc(a.mind||a.model)}</div><div style="display:flex;gap:12px;align-items:center;margin-top:10px">${portrait(a,144)}<div><span class="muted">Body</span><br>${esc(body(a)).replace(/, /g,"<br>")}</div></div>
+      <span class="muted">Carries:</span> ${Object.entries(a.inv).filter(e=>e[1]).map(e=>esc(e[0])+" "+e[1]).join(", ")||"nothing"} · <span class="muted">Mind:</span> ${esc(a.mind||a.model)}<br><a class="muted" style="cursor:pointer;font-size:12px" onclick="copyText('${BASE}#being/${a.id}',this)">copy link</a> · <a class="muted" style="cursor:pointer;font-size:12px" onclick="shareCard(${a.id})">picture to share</a></div><div style="display:flex;gap:12px;align-items:center;margin-top:10px">${portrait(a,144)}<div><span class="muted">Body</span><br>${esc(body(a)).replace(/, /g,"<br>")}</div></div>
       ${a.goal?`<h3>Stated aim</h3><div class="card">${esc(a.goal)}</div>`:""}
       <h3>Life so far</h3>${a.life.slice().reverse().map(t=>`<div class="ev">${esc(t.replace(/^\[year (\d+), turn (\d+)\]/,"Year $1 · turn $2 ·"))}</div>`).join("")||"<span class=muted>–</span>"}
       <h3>Temperament (given at birth)</h3>${Object.entries(a.traits).map(([k,v])=>`<div style="display:flex;gap:8px;align-items:center;margin:3px 0"><span style="width:92px" class="muted">${TR[k]}</span><div class="bar" style="flex:1"><i style="width:${v*100}%;background:${col(a.model)}"></i></div></div>`).join("")}
