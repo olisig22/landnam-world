@@ -2,22 +2,25 @@
 
 Raðað í þá röð sem borgar sig að gera þau. Tímar eru gróft mat.
 
-## A. Koma Landnámi á dataservice (um 30 mín)
+## A. Koma Landnámi á dataservice (einu sinni, um 5 mín)
 
-Einfaldasta leiðin er sú sama og Draupnir notar: Live er skrifað sem venjulegar skrár í möppu sem vefþjónninn
-birtir nú þegar. Þá þarf enga nginx-reglu og engan vefþjón frá okkur, aðeins eitt forrit sem keyrir heiminn.
+Landnám er sér á þjóninum (`~/projects/landnam`), aðskilið frá öðru, og fylgir þessu repo-i: push á `main` er komið
+í loftið innan um mínútu.
 
-1. **Kóðinn utan vefrótar.** Sæktu `olisig22/landnam` í möppu sem er EKKI aðgengileg af vefnum (ekki inni í
-   `public`). Í henni eru `.env` með lyklunum og gagnagrunnurinn; þau mega aldrei vera sækjanleg með slóð.
-   Ef repo-ið er núna inni í vefrótinni (t.d. `.../public/landnam`), færðu það út þaðan.
-2. **Python 3.11+** á þjóninum (`python3 --version`). Ef eldra: `pip install tomli`.
-3. **`.env`** í kóðamöppunni með lyklunum (sjá `.env.example`) og þessari línu, með réttri slóð að vefrótinni:
-   `LANDNAM_EXPORT_DIR=/home/ploi/dataservice.is/public/landnam`
-   (sama mappa-stig og `draupnir` er í).
-4. **Einn daemon í Ploi:** `sh <kóðamappa>/deploy/start-world.sh`
-5. Opnaðu `dataservice.is/landnam/`. Síðan birtist eftir fyrsta hring og er á bak við sömu innskráningu og Draupnir.
+1. **Ploi → Scripts:** búðu til script með innihaldi `deploy/setup-server.sh`, keyrðu það einu sinni á þjóninum sem
+   notandinn `ploi`. Það býr til möppuna, lykil fyrir repo-ið, `.env` og mínútuverk sem heldur heiminum gangandi.
+2. **GitHub:** límdu línuna sem scriptið prentar neðst (byrjar á `ssh-ed25519`) inn á
+   `github.com/olisig22/landnam` → Settings → Deploy keys → Add deploy key (lesaðgangur dugar).
+3. Innan um mínútu sækir þjónninn kóðann og ræsir heiminn. `dataservice.is/landnam/` birtist eftir fyrsta hring.
 
-Hin leiðin (`serve.py` + nginx-regla úr `deploy/nginx.conf`) er enn til og hentar betur þegar margir horfa samtímis.
+Fyrsti heimurinn er **speglunarheimur** (`deploy/config.prufa.toml`): fimm þjóðir, allar á Claude Haiku 5.5, með
+Anthropic-lyklinum sem er þegar á þjóninum. Þak: 4.000 köll á dag.
+
+Stjórntæki (allt í `~/projects/landnam/data` nema annað sé tekið fram):
+- **Stöðva:** búa til tóma skrá sem heitir `STOP`. **Ræsa aftur:** eyða henni.
+- **Nýr heimur frá grunni:** hækka töluna í `deploy/WORLD_EPOCH` í repo-inu og ýta. Gamli gagnagrunnurinn fer í `old/`.
+- **Aðrar stillingar:** setja `LANDNAM_CONFIG=<slóð>` í `.env` (t.d. `.../repo/config.toml` fyrir fullan níu þjóða heim).
+- **Log:** `landnam.log`.
 
 **Seinna:** færa yfir á **landnam.world** (lénið er keypt): A-færsla á IP-tölu þjónsins, lénið sett á síðu í Ploi
 með vefrót í export-möppunni, og Let's Encrypt-skírteini. Heimurinn og gagnagrunnurinn hreyfast ekki.
