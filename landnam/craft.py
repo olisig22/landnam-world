@@ -65,6 +65,17 @@ class Craft:
             self.base[name] = {"id": name, "name": name, "tier": 0, "nat": dict(nat), "use": "", "shaped": False}
             self.raw.append((name, where))
 
+        # Nothing in this world goes by a name from any other. The raw things and the kinds of land get made-up
+        # words, different in every world; beings only ever meet those words and what their senses tell them.
+        self.words = {}
+        for i, k in enumerate(("food", "wood", "stone", "ore", "salt", "plains", "forest", "hills", "mountain", "saltflat")):
+            name, j = "", 0
+            while not name or name in used:
+                name = "".join(SYL[int(hf(seed, "word", i, j, n) * len(SYL))] for n in range(2 + (i + j) % 2))
+                j += 1
+            used.add(name)
+            self.words[k] = name
+
     def raw_at(self, x, y, biome, dist, near_water):
         """Which extra raw materials lie on a tile (surface) and under it (deep, needs digging)."""
         out, deep = {}, {}

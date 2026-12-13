@@ -4,6 +4,7 @@ Design rule: the engine holds only a small, fixed, neutral physics. Everything s
 (groups, laws, money, rites, offices) is left for the beings to create, name and keep.
 """
 import hashlib
+import re
 import json
 import math
 import random
@@ -239,11 +240,14 @@ class Engine:
         self.pool_models = ThreadPoolExecutor(max_workers=max(1, len(self.models)))
         self.craft = Craft(self.seed)
         self.discovery = bool(self.r("discovery", True))  # v3: abilities come only from what beings manage to make
-        self._rules = self.system_prompt()
+        self.words = dict(self.craft.words) if self.r("strange_names", self.discovery) else {}
+        self._back = {v: k for k, v in self.words.items()}
+        self._word_re = re.compile(r"\b(" + "|".join(self.words) + r")(s?)\b") if self.words else None
+        self._rules = self.out(self.system_prompt() + self._legend())
         self._load()
         self.mats = {m["name"]: m for m in self.craft.base.values()}  # every material by the name it goes by
         self.mats.update({m["name"]: m for m in self.ws.setdefault("made", {}).values()})
-        self.ws.update(homes=self.homes, people=self.people, looks=self.looks)
+        self.ws.update(homes=self.homes, people=self.people, looks=self.looks, words=self.words)
         if not self.agents and not self.tick:
             self._found()
         else:
@@ -450,6 +454,37 @@ class Engine:
         held = max([m["tier"] for k, n in a.inv.items() if n > 0 and (m := self.mats.get(k))
                     and m["use"] and USE_AS.get(m["use"], m["use"]) == effect], default=0)
         return max(known, held)
+
+    def out(self, text):
+        """Everything a being is told passes through here: this world's own words replace familiar ones."""
+        if not self._word_re:
+            return text
+        return self._word_re.sub(lambda m: self.words[m.group(1)] + ("" if m.group(1) in ("hills",) else m.group(2)), text)
+
+    def back(self, d):
+        """...and what a being names in its reply is turned back into what the engine calls it."""
+        if not self._back:
+            return d
+        for k in ("what", "a", "b"):
+            if isinstance(d.get(k), str):
+                d[k] = self._back.get(d[k].strip().lower(), d[k])
+        if isinstance(d.get("from"), dict):
+            d["from"] = {self._back.get(str(k).strip().lower(), k): v for k, v in d["from"].items()}
+        for st in d.get("plan") if isinstance(d.get("plan"), list) else ():
+            if isinstance(st, dict):
+                self.back(st)
+        return d
+
+    def _legend(self):
+        if not self.words:
+            return ""
+        w = self.words
+        nat = {k: words(self.craft.base[k]["nat"]) for k in ("food", "wood", "stone", "ore", "salt")}
+        return (f"\nWords of this world. Things found on the raw land: food ({nat['food']}; it is what you eat, and it "
+                f"grows back), wood ({nat['wood']}), stone ({nat['stone']}), ore ({nat['ore']}), salt ({nat['salt']}; rare). "
+                f"Kinds of land: plains - open and easy to cross, food grows there; forest - overgrown, with food and wood; "
+                f"hills - rough, with stone and some ore; mountain - high and hard to cross, with much stone and ore; "
+                f"saltflat - bare, the only place salt lies. Other things lie about in places and have their own names.")
 
     def like(self, name):
         """What a thing is like to the senses, and what it has shown itself good for."""
@@ -716,7 +751,8 @@ Actions:
                 'if anything, follows from their natures by rules that never change and that nobody has told anyone - they '
                 'can only be found out by trying, remembering and telling others. Things made this way can be worked further, '
                 'and some turn out to be good for something no raw thing is: gathering more, carrying more, crossing water, '
-                'reaching what lies deep, keeping food, healing, and more. A thing is good for the one who carries it; it can '
+                'reaching what lies deep, keeping food, healing, setting words down, being heard far off, and more. Until someone has '
+                'made a thing to write with, no words can be put on any place. A thing is good for the one who carries it; it can '
                 'be given, taken, kept and lost like anything else. How to make it is knowledge that can be taught, and is '
                 'lost if everyone who knows it dies. Other things than those named above lie on the land in places\n'
                 ' dig - bring up what lies deep under you, if you carry something that lets you\n'
@@ -875,15 +911,16 @@ Actions:
     def decide(self, a):
         user, ctx = self.observe(a)
         try:
-            raw = self.client(a).chat(self._rules, self.identity(a) + "\n\n" + user, ctx)
+            raw = self.client(a).chat(self._rules, self.out(self.identity(a) + "\n\n" + user), ctx)
         except Exception as e:
             return {"action": "rest", "thought": f"(model error: {clip(e, 260)})", "_err": 1}
         d = parse_json(raw)
         if d is None:  # fallback is a single rest, recorded as a data-quality event; never re-asked
             d = {"action": "rest", "_bad": 1}
+        self.back(d)
         d["_raw"] = str(raw)[:2000]
         if self.s("log_prompts", self.mode == "lab"):
-            d["_obs"] = user
+            d["_obs"] = self.out(user)
         return d
 
     def plan_step(self, a):
@@ -975,7 +1012,8 @@ Actions:
                 a.relations.setdefault(str(o.id), {})["note"] = clip(d["opinion"], 120)
         if d.get("say"):
             txt = clip(d["say"], 240)
-            hearers = self.witness(a.x, a.y, f'{a.name} says: "{txt}"', exclude=(a.id,))
+            hearers = self.witness(a.x, a.y, f'{a.name} says: "{txt}"', exclude=(a.id,),
+                                   radius=4 + 4 * min(3, self.bonus(a, "signal")))
             self.hearsay(a, txt, hearers)
             self.log("say", a.id, f'{a.name}: "{txt}"')
         if d.get("whisper") and d.get("whisper_to"):
@@ -1184,12 +1222,19 @@ Actions:
             return self.no("You cannot build on water.")
         if t.structure:
             return self.no(f'There is already a place here ("{sname(t)}").')
+        text, unwritten = clip(d.get("text"), 200), ""
+        if self.discovery and not self.bonus(a, "record") and (text or fn == "sign"):
+            # words cannot be set down until someone has made something to write with
+            if fn == "sign":
+                return self.no("You have nothing to write with; such a thing would first have to be made. "
+                               "A place without words can still be raised (function none).")
+            text, unwritten = "", " You have nothing to write with, so it carries no words."
         need = BUILD[fn]
         if any(a.inv.get(k, 0) < n for k, n in need.items()):
             return self.no("Not enough materials (needs " + ", ".join(f"{n} {k}" for k, n in need.items()) + ").")
         for k, n in need.items():
             a.inv[k] -= n
-        t.structure, t.owner, t.text = f"{fn}:{name}", a.id, clip(d.get("text"), 200)
+        t.structure, t.owner, t.text = f"{fn}:{name}", a.id, text
         a.skills["build"] = a.skills.get("build", 0) + 1
         self.dirty.add((t.x, t.y))
         extra = f' inscribed "{t.text}"' if t.text else ""
@@ -1198,7 +1243,7 @@ Actions:
         if t.text:
             self.first("writing", a.id, f'words are written on the land, by {a.name}: "{t.text}"')
         self.witness(a.x, a.y, f'{a.name} raises a place called "{name}"{extra}.', exclude=(a.id,))
-        return f'You raised "{name}".'
+        return f'You raised "{name}".' + unwritten
 
     def do_work(self, a, d):
         """Work two carried materials together. What comes of it follows from hidden, fixed rules."""
