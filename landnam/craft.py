@@ -93,6 +93,13 @@ class Craft:
                 deep[name] = 4
         return out, deep
 
+    @staticmethod
+    def fits(a, b, process):
+        """Whether this way of working can do anything at all with these two (a regular, learnable condition)."""
+        hi = {k: max(a["nat"].get(k, 0), b["nat"].get(k, 0)) for k in NATURES}
+        return {"heat": hi["burns"] >= .6, "mix": hi["sticky"] >= .6 or hi["wet"] >= .6,
+                "soak": hi["wet"] >= .6, "shape": hi["hard"] >= .55}.get(process, False)
+
     def outcome(self, a, b, process):
         """Work two materials together. Returns (None, reason) or (new material dict, "")."""
         if process not in PROCESSES:

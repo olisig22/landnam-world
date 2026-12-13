@@ -16,8 +16,8 @@ outage_ratio = 0.5
 backup_every_years = 1
 backup_keep = 3
 parallel = 8
-founders_per_model = 2
-max_population = 45
+founders_per_model = 4
+max_population = 30
 lifespan = 3600
 maturity = 600
 fertile_until = 2400
@@ -44,9 +44,9 @@ take_seen = 0.5
 strike_cost = 4
 
 [events]
-quake_per_year = 0.08        # the ground shakes: raised places fall, beings are hurt
-flood_per_year = 0.12        # water rises over low land near water and sweeps it bare
-ashfall_per_year = 0.08      # high land bursts open: little grows around it for a while
+quake_per_year = 0.04        # the ground shakes: raised places fall, beings are hurt
+flood_per_year = 0.06        # water rises over low land near water and sweeps it bare
+ashfall_per_year = 0.04      # high land bursts open: little grows around it for a while
 drought_per_year = 0.25
 sickness_per_year = 0.2
 contagion = 0.1

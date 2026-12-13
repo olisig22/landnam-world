@@ -38,7 +38,7 @@ def state(dbpath):
         "tick_seconds": float(meta.get("tick_seconds", 30)),
         "models": json.loads(meta.get("models", "{}")), "usage": json.loads(meta.get("usage", "{}")),
         "agents": agents, "acts": ws.get("acts", {}), "causes": ws.get("causes", {}), "opps": ws.get("opps", {}),
-        "drought": ws.get("drought"), "hazards": {k: ws.get(k) for k in ("ash", "flood", "quake") if ws.get(k)}, "cap_hits": ws.get("cap_hits", 0), "tried": ws.get("tried", {}), "words": ws.get("words", {}),
+        "drought": ws.get("drought"), "hazards": {k: ws.get(k) for k in ("ash", "flood", "quake") if ws.get(k)}, "cap_hits": ws.get("cap_hits", 0), "tried": ws.get("tried", {}), "discovery": discovery(db, json.loads(meta.get("models", "{}")), ws.get("made", {})), "words": ws.get("words", {}),
         "interventions": ws.get("interventions", {}), "usage_minds": ws.get("usage_minds", {}), "cap_refused": ws.get("cap_refused", {}),
         "total_beings": db.execute("SELECT COUNT(*) FROM agents").fetchone()[0],
         "stats": stats,
@@ -52,6 +52,32 @@ def state(dbpath):
         "promises": [json.loads(d) for (d,) in db.execute("SELECT data FROM promises ORDER BY id DESC LIMIT 60")],
     }
     db.close()
+    return out
+
+
+def discovery(db, models, made):
+    """Measures of how each people goes about finding things out. Clumsy tries are left out of every rate,
+    since they say nothing about the being's choices or the rules."""
+    out = {}
+    try:
+        rows = db.execute("SELECT model,outcome,first_in_world,seen_before,knew,use FROM attempts").fetchall()
+        learned = db.execute("SELECT agent,model,recipe,source,tick FROM learned").fetchall()
+        did = {(r[0], r[1]) for r in db.execute("SELECT agent,result FROM attempts WHERE outcome='made'")}
+    except sqlite3.OperationalError:
+        return out
+    for k in models:
+        r = [x for x in rows if x[0] == k]
+        real = [x for x in r if x[1] != "spoiled"]
+        fresh = [x for x in real if not x[3] and not x[4]]         # a pairing this being had not seen the result of
+        again = [x for x in real if x[3] in ("nothing", "unfit")]   # tried again though it had already seen it fail
+        out[k] = {"tries": len(r), "spoiled": len(r) - len(real), "real": len(real),
+                  "unfit": sum(1 for x in real if x[1] == "unfit"),
+                  "found": sum(1 for x in real if x[2]), "useful": sum(1 for x in real if x[2] and x[5]),
+                  "fresh": len(fresh), "again": len(again),
+                  "taught": sum(1 for x in learned if x[1] == k and x[3] == "taught"),
+                  # of the recipes a being was taught, how many it went on to make itself
+                  "taught_made": sum(1 for x in learned if x[1] == k and x[3] == "taught"
+                                     and (x[0], made.get(x[2], {}).get("name")) in did)}
     return out
 
 

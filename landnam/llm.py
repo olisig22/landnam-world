@@ -157,6 +157,9 @@ _SAY = ["Food to the north.", "Stay off my ground.", "Shall we share what we fin
         "I saw ruins far out.", "Who took my food?", "Come, let us build here."]
 
 
+_TRIED = {}  # what each "tinker_new" being has already tried (a yardstick only; lives in memory)
+
+
 def mock_reply(ctx, style="mixed"):
     a, here, near, fn = ctx["a"], ctx["here"], ctx["near"], ctx["fn"]
     rnd = random.Random(a.id * 7919 + ctx["tick"])
@@ -225,9 +228,22 @@ def mock_reply(ctx, style="mixed"):
         q = rnd.random()
         if lying and fn(here) != "hold" and q < 0.12 and sum(a.inv.values()) < 16:
             return act(action="take", what=rnd.choice(lying), n=1)
-        if len(carried) >= 2 and q < 0.04 + 0.08 * t["curiosity"]:
+        # Two yardsticks for the measurements: "tinker" tries pairings blindly, "tinker_new" never repeats one.
+        eager = 0.3 if style.startswith("tinker") else 0.04 + 0.08 * t["curiosity"]
+        if len(carried) >= 2 and q < eager and a.energy > 40:
             x, y = rnd.sample(carried, 2)
-            return act(action="work", a=x, b=y, how=rnd.choice(("mix", "heat", "shape", "soak")))
+            how = rnd.choice(("mix", "heat", "shape", "soak"))
+            if style == "tinker_new":
+                done = _TRIED.setdefault(a.id, set())
+                opts = [(i, j, h) for i in carried for j in carried if i < j for h in ("mix", "heat", "shape", "soak")
+                        if (i, j, h) not in done]
+                if not opts:
+                    x = None  # nothing left untried with what it carries: it goes and does something else
+                else:
+                    x, y, how = rnd.choice(opts)
+                    done.add((x, y, how))
+            if x:
+                return act(action="work", a=x, b=y, how=how)
         if here.structure and q > 0.8 and (a.inv.get("wood", 0) >= 3 or a.inv.get("stone", 0) >= 3) and style != "raider":
             k = "wood" if a.inv.get("wood", 0) >= 3 else "stone"
             return act(action="add", what=k, n=2)
