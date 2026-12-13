@@ -48,8 +48,8 @@ def today():
 
 
 def usage_now():
-    return (sum(m.calls for m in eng.models.values()),
-            sum(m.tokens_in + m.tokens_out for m in eng.models.values()))
+    return (sum(m.calls for m in eng.clients.values()),
+            sum(m.tokens_in + m.tokens_out for m in eng.clients.values()))
 
 
 def meta(k, default=""):

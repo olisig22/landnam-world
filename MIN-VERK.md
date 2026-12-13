@@ -47,6 +47,14 @@ Raðað í þá röð sem borgar sig að gera þau. Tímar eru gróft mat.
 - **Stærð:** ákveðið. Heimurinn byrjar með 18 verur (tvær á þjóð) og vex með fæðingum upp að þaki, sem er 45. Þakið hækkað í 72 (`max_population`) þegar raunkostnaður hefur mælst í viku.
 - **Kostnaðaráætlun.** Rýnir telur hana vanmetna 2–3 falt þar til raunlíkön hafa keyrt. Gerðu ráð fyrir $35–100 á mánuði.
 
+## D3. Ákveðið 13. desember
+
+- **Prófa lokað fyrst.** Heimurinn gengur í nokkrar vikur á `dataservice.is/landnam/` áður en landnam.world opnar.
+- **Fréttabréf vikulega**, ekki daglega, með vali um að fá stór tímamót strax.
+- **Engin stöðutafla og ekkert „besta AI“.** Tónninn skýr og heiðarlegur.
+- **Líkan á bak við þjóð er sýnt.** Heiti þjóða og vera eru tilbúin af handahófi.
+- **Ásetningur vera er sýnilegur** á síðu hverrar veru, merktur sem yfirlýstur ásetningur.
+
 ## E. Rannsóknin (þegar grunnhegðun er skiljanleg)
 
 24. **Speglunarkeyrsla fyrst:** `lab.py --mirror <ódýrasta líkanið>` með 5–10 fræjum.

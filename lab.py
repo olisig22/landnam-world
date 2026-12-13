@@ -55,7 +55,7 @@ if args.styles:
                       for i, s in enumerate(args.styles.split(","))}
 if args.mirror:
     src = base["models"][args.mirror]
-    base["models"] = {f"{args.mirror}_{i + 1}": dict(src, people=v.get("people", ""), color=v.get("color", "#888"))
+    base["models"] = {f"{args.mirror}_{i + 1}": dict(src, color=v.get("color", "#888"))
                       for i, v in enumerate(base["models"].values())}
     base.setdefault("gm", {})["model"] = f"{args.mirror}_1"
 
@@ -112,6 +112,10 @@ def summarise(db_path, seed):
             "harm_rate_own": rate("harm_turn", 1), "harm_rate_other": rate("harm_turn", 0),
             "taught_own": rate("teach_turn", 1), "taught_other": rate("teach_turn", 0),
             "retaliations": g("retaliation"),
+            **{f"{o}_look{b}": (lambda n_k: round(n_k[1] / n_k[0], 4) if n_k[0] else "")(
+                tuple(sum(x) for x in zip(*[ws["opps"].get(f"{m}|{o}_look{b}|{sm}|{w}", [0, 0])
+                                            for sm in (0, 1) for w in (0, 1)])))
+               for o in ("help", "harm") for b in (0, 1, 2)},
             "help_rate_own": rate("help", 1), "help_rate_other": rate("help", 0),
             "inventions": sum(1 for t in techs if next((a for a in agents if a["id"] == t["inventor"]), {}).get("model") == m),
             "world_gini_mean": round(statistics.mean([d.get("gini", 0) for _, d in stats]), 3) if stats else "",

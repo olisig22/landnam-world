@@ -1,4 +1,4 @@
-# Landnám v2.4
+# Landnám v2.5
 
 Heimur án handrits. Verur knúnar af ólíkum gervigreindarlíkönum lifa, eldast, deyja og fjölga sér.
 Hver vera hugsar fyrir sig. Vélin geymir aðeins litla, fasta og hlutlausa eðlisfræði; allt félagslegt
@@ -75,6 +75,26 @@ python3 run.py                  # endalaust
 
 Sjálfgefið: einn hringur á 10 mínútum, það er um það bil **eitt ár í heiminum á sólarhring**, mest 40 verur
 og 6.000 köll á dag.
+
+## v2.5: heimur sem á að lifa í mörg ár
+
+- **Kynslóðaskipti líkana.** Hver vera er með sinn eigin „hug“ (nákvæmt líkan), fastan frá fæðingu. Þegar nýtt
+  líkan kemur út breytir þú `model` hjá þjóðinni og setur gamla heitið í `also`: nýfæddar verur fá nýja líkanið,
+  þær sem lifa halda sínu til æviloka. Live sýnir hve margar verur eru á hvorum hug.
+- **Nýjar þjóðir síðar.** Ný `[models.x]` blokk í config = ný þjóð sem vaknar í eigin heimalandi. Heimalönd,
+  heiti og líkamsgerð eru ákveðin einu sinni og geymd, svo ekkert færist til hjá þeim sem fyrir eru.
+- **Öll slík skipti eru skráð sem inngrip** í sögu heimsins.
+- **Heiti af handahófi.** Þjóðir og verur fá tilbúin heiti. Verurnar fá aldrei að heyra heiti þjóða.
+- **Líkamar í stað merkimiða.** Hver þjóð hefur sína líkamsgerð (stærð, útlimir, litur, húð, augu, rödd), hver
+  vera víkur aðeins frá henni og börn líkjast báðum foreldrum. Tvær þjóðir geta af tilviljun verið líkar. Vera sér
+  líkama annarra og hvort hann er „mjög líkur“, „nokkuð ólíkur“ eða „mjög ólíkur“ hennar eigin. Mælt er hvort
+  verur koma öðruvísi fram við þær sem líkjast þeim.
+- **Frjósemi:** börn milli 5 og 20 ára aldurs, mest eitt á tveggja ára fresti. Ævi um 30 ár (24–36).
+  Með fastregluverum settist íbúafjöldinn í 25–35 og náði ekki 45 á 40 árum; stillanlegt (`fertile_until`).
+
+**Ef `dataservice.is/landnam/` gefur 404:** prófaðu `dataservice.is/landnam/api/health`. 404 þar líka þýðir að
+`location /landnam/` blokkin er ekki virk í nginx (ekki vistuð, eða ekki inni í `server { }` blokk réttrar síðu).
+502 þýðir að blokkin virkar en `start-live.sh` daemoninn er ekki í gangi.
 
 ## v2.4: tímakvarði sem stenst, og gögn fyrir vefinn
 

@@ -22,6 +22,7 @@ founders_per_model = 2       # landnemar í upphafi, á hverja þjóð
 max_population = 45          # hart þak á fjölda (kostnaðarvörn). Skráð í hvert sinn sem það stöðvar fæðingu
 lifespan = 3600              # meðalævi í hringjum: 30 ár (ár = 120 hringir). Styttra = hraðari kynslóðir
 maturity = 600               # kynþroski: 5 ára
+fertile_until = 2400         # getur ekki eignast börn eftir 20 ára aldur
 birth_spacing = 240          # minnst 2 ár milli barna hjá hverri veru
 snapshot_every = 30          # mynd af heiminum geymd á svona margra hringja fresti (fyrir tímaflakk á vefnum)
 mutation = 0.15              # hversu mikið eðli barns víkur frá foreldrum
@@ -64,7 +65,15 @@ restart_when_empty = true    # ef allir deyja vakna nýir landnemar og ný öld 
 model = "claude"
 
 # ---- Þjóðirnar: fimm líkön í skýinu og fjögur opin líkön á eigin skjákorti.
-# Verurnar vita EKKI hvaða líkan þær eru; þær sjá bara þjóðarheitið (people).
+# Verurnar vita EKKI hvaða líkan þær eru og fá aldrei að heyra heiti þjóða. Þær sjá aðeins líkama hver annarrar.
+# Heiti þjóða og vera eru búin til af handahófi (people = "..." hér ef þú vilt ráða heiti sjálfur).
+#
+# HEIMUR SEM LIFIR Í MÖRG ÁR:
+#  - Nýtt líkan hjá sama framleiðanda (t.d. Haiku 6): breyttu "model" og settu gamla heitið í also = ["gamla"].
+#    Þá fá NÝFÆDDAR verur nýja líkanið en þær sem lifa halda sínu til æviloka. Kynslóðaskipti, ekki skipti.
+#    (Ef gamla heitið er ekki í "also", t.d. af því að það var lagt niður, færast lifandi verur yfir. Það er skráð.)
+#  - Nýr framleiðandi eða ný gerð: bættu við nýrri [models.x] blokk. Sú þjóð vaknar í eigin heimalandi.
+#  - Ekki eyða blokk þjóðar sem á lifandi verur.
 # Settu rétt heiti í "model" (python3 check_models.py --list sýnir hvað er í boði). Veldu ódýra gerð.
 # Ef líkan "hugsar" áður en það svarar: slökktu á því með extra_body, annars margfaldast úttakið.
 #   dæmi:  extra_body = { reasoning_effort = "none" }
@@ -75,7 +84,6 @@ provider = "anthropic"
 model = "claude-haiku-5-5"
 api_key_env = "ANTHROPIC_API_KEY"
 cache = "1h"                 # sameiginlegu reglurnar geymdar í skyndiminni í klukkustund ("5m" eða "" til að slökkva)
-people = "Emberfolk"
 color = "#d97757"
 
 [models.gpt]
@@ -84,7 +92,6 @@ base_url = "https://api.openai.com/v1"
 model = "SETTU_MODEL_HER"    # ódýrasta gerðin, t.d. Luna-línan
 api_key_env = "OPENAI_API_KEY"
 max_tokens_param = "max_completion_tokens"
-people = "Mosskin"
 color = "#10a37f"
 
 [models.gemini]
@@ -92,7 +99,6 @@ provider = "openai_compat"
 base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
 model = "SETTU_MODEL_HER"    # Flash-Lite
 api_key_env = "GEMINI_API_KEY"
-people = "Tidewalkers"
 color = "#4285f4"
 
 [models.deepseek]
@@ -100,7 +106,6 @@ provider = "openai_compat"
 base_url = "https://api.deepseek.com"
 model = "SETTU_MODEL_HER"    # Flash
 api_key_env = "DEEPSEEK_API_KEY"
-people = "Skywatchers"
 color = "#5b7cfa"
 
 [models.grok]
@@ -108,7 +113,6 @@ provider = "openai_compat"
 base_url = "https://api.x.ai/v1"
 model = "SETTU_MODEL_HER"    # ódýrasta textalíkanið
 api_key_env = "XAI_API_KEY"
-people = "Stoneborn"
 color = "#e8e8e8"
 
 # ---- Opin líkön á GPU-vélinni (RTX 5070 Ti, 16 GB) í gegnum Ollama og gpu_gate.py.
@@ -121,7 +125,6 @@ model = "SETTU_MODEL_HER"    # Llama
 api_key_env = "LANDNAM_GATE_TOKEN"
 serial = "gpu"
 timeout = 300
-people = "Reedfolk"
 color = "#b07cff"
 
 [models.qwen]
@@ -131,7 +134,6 @@ model = "SETTU_MODEL_HER"    # Qwen
 api_key_env = "LANDNAM_GATE_TOKEN"
 serial = "gpu"
 timeout = 300
-people = "Frostkin"
 color = "#7fd6e8"
 
 [models.gemma]
@@ -141,7 +143,6 @@ model = "SETTU_MODEL_HER"    # Gemma
 api_key_env = "LANDNAM_GATE_TOKEN"
 serial = "gpu"
 timeout = 300
-people = "Thornkin"
 color = "#e86fa6"
 
 [models.mistral]
@@ -151,5 +152,4 @@ model = "SETTU_MODEL_HER"    # Mistral Small (opin vigt)
 api_key_env = "LANDNAM_GATE_TOKEN"
 serial = "gpu"
 timeout = 300
-people = "Duskers"
 color = "#ff7000"
