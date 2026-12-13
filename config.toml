@@ -49,6 +49,9 @@ take_seen = 0.5              # líkur á að þolandi sjái hver tók, þegar þ
 strike_cost = 4              # orka sem kostar að beita valdi
 
 [events]
+quake_per_year = 0.08        # the ground shakes: raised places fall, beings are hurt
+flood_per_year = 0.12        # water rises over low land near water and sweeps it bare
+ashfall_per_year = 0.08      # high land bursts open: little grows around it for a while
 drought_per_year = 0.25      # líkur á svæðisbundnum þurrki í upphafi árs
 sickness_per_year = 0.2      # líkur á að smitandi veiki komi upp í upphafi árs
 contagion = 0.1              # smitlíkur á hring milli vera sem standa saman

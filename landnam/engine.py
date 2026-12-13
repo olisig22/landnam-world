@@ -56,6 +56,7 @@ PEOPLES = ["Emberfolk", "Mosskin", "Tidewalkers", "Stoneborn", "Skywatchers", "D
            "Reedfolk", "Frostkin", "Thornkin", "Saltborn"]
 
 IMPORTANCE = {"milestone": 3, "extinct": 3, "intervention": 3, "era": 3, "drought": 3, "sickness": 3,
+              "quake": 3, "flood": 3, "ashfall": 3,
               "birth": 2, "death": 2, "invent": 2, "tribe": 2, "discover": 2, "arrive": 2, "season": 2,
               "promise": 2, "adopt": 2}
 
@@ -514,7 +515,73 @@ class Engine:
 
     def in_drought(self, x, y):
         d = self.ws.get("drought")
+        return bool(d and self.tick <= d[3] and math.hypot(x - d[0], y - d[1]) <= d[2]) or self.in_ash(x, y)
+
+    def in_ash(self, x, y):
+        d = self.ws.get("ash")
         return bool(d and self.tick <= d[3] and math.hypot(x - d[0], y - d[1]) <= d[2])
+
+    def hazards(self):
+        """Upheavals of the land itself. They strike at random moments, favour no one and are not interventions."""
+        due = [h for h in self.ws.get("sched", []) if h[0] <= self.tick]
+        self.ws["sched"] = [h for h in self.ws.get("sched", []) if h[0] > self.tick]
+        alive = self.alive()
+        for _, kind in due:
+            if not alive:
+                break
+            c = self.rng.choice(alive)
+            x, y = c.x + self.rng.randint(-6, 6), c.y + self.rng.randint(-6, 6)
+            near = lambda r: [a for a in alive if math.hypot(a.x - x, a.y - y) <= r]
+            tiles = lambda r: [t for t in self.tiles.values() if math.hypot(t.x - x, t.y - y) <= r]
+            if kind == "quake":
+                r, fallen = int(self.evcfg.get("quake_radius", 5)), 0
+                for t in tiles(r):
+                    if t.structure and self.rng.random() < 0.6:
+                        fallen += 1
+                        t.structure, t.owner, t.text = "", 0, ""  # what was kept there now lies in the open
+                        self.dirty.add((t.x, t.y))
+                for a in near(r):
+                    a.hp = max(1, a.hp - self.rng.randint(2, 7))
+                    self.tell(a, "The ground shakes violently and throws you down. Places raised nearby may have fallen.")
+                    self.remember_life(a, "Lived through a shaking of the ground.")
+                self.ws["quake"] = [x, y, r, self.tick + 12]
+                self.log("quake", 0, f"The ground shakes around ({x},{y}); {fallen} raised place"
+                                     f"{'' if fallen == 1 else 's'} fall{'s' if fallen == 1 else ''}.", x, y)
+            elif kind == "flood":
+                r, hit = int(self.evcfg.get("flood_radius", 5)), 0
+                low = [t for t in tiles(r) if t.biome not in ("water", "mountain", "hills") and any(
+                    self.tile(t.x + dx, t.y + dy).biome == "water" for dx in (-2, -1, 0, 1, 2) for dy in (-2, -1, 0, 1, 2))]
+                if not low:
+                    continue
+                for t in low:
+                    hit += 1
+                    t.food = 0
+                    t.stock = {k: n // 2 for k, n in t.stock.items() if n // 2} if sfn(t) == "hold" else {}
+                    self.dirty.add((t.x, t.y))
+                spots = {(t.x, t.y) for t in low}
+                for a in alive:
+                    if (a.x, a.y) in spots:
+                        a.energy -= 10
+                        self.tell(a, "Water rises over the low land where you stand and sweeps away what lay there.")
+                        self.remember_life(a, "Was caught in rising water.")
+                self.ws["flood"] = [x, y, r, self.tick + 12]
+                self.log("flood", 0, f"Water rises over the low land around ({x},{y}) and sweeps {hit} tiles bare.", x, y)
+            elif kind == "ashfall":
+                peaks = [t for t in self.tiles.values() if t.biome == "mountain" and math.hypot(t.x - c.x, t.y - c.y) <= 14]
+                if not peaks:
+                    continue
+                p = self.rng.choice(peaks)
+                r = int(self.evcfg.get("ashfall_radius", 7))
+                self.ws["ash"] = [p.x, p.y, r, self.tick + int(self.evcfg.get("ashfall_length", 40))]
+                for t in self.tiles.values():
+                    if math.hypot(t.x - p.x, t.y - p.y) <= r and t.food:
+                        t.food //= 2
+                        self.dirty.add((t.x, t.y))
+                for a in alive:
+                    if math.hypot(a.x - p.x, a.y - p.y) <= r:
+                        self.tell(a, "The high land bursts open and ash falls over everything around you. Little will grow here for a while.")
+                        self.remember_life(a, "Saw ash fall from the high land.")
+                self.log("ashfall", 0, f"The high land at ({p.x},{p.y}) bursts open; ash buries the land around it.", p.x, p.y)
 
     # ------------------------------------------------------------ records
     def log(self, kind, actor, text, x=None, y=None, imp=None):
@@ -778,7 +845,9 @@ Actions:
             bits.append(("kept here: " if sfn(t) == "hold" else "lying here: ") + goods)
         if t.text:
             bits.append(f'writing: "{t.text}"')
-        if self.in_drought(t.x, t.y):
+        if self.in_ash(t.x, t.y):
+            bits.append("buried in ash")
+        elif self.in_drought(t.x, t.y):
             bits.append("parched by drought")
         return ", ".join(bits)
 
@@ -1686,7 +1755,7 @@ Actions:
         regrow, winter = float(self.s("regrow", 0.05)), self.winter()
         for t in self.tiles.values():
             rate = regrow * (4 if sfn(t) == "grow" else 1) * (0.12 if winter else 1)
-            if self.ws.get("drought") and self.in_drought(t.x, t.y):
+            if (self.ws.get("drought") or self.ws.get("ash")) and self.in_drought(t.x, t.y):
                 rate *= 0.1
             if t.cap and t.food < t.cap and self.rng.random() < rate:
                 t.food += 1
@@ -1718,6 +1787,9 @@ Actions:
             self.db.execute("INSERT OR REPLACE INTO promises VALUES(?,?)", (p["id"], json.dumps(p)))
             del self.promises[p["id"]]
         alive = self.alive()
+        for kind, default in (("quake", 0.08), ("flood", 0.12), ("ashfall", 0.08)):
+            if self.rng.random() < float(self.evcfg.get(kind + "_per_year", default)):
+                self.ws.setdefault("sched", []).append([self.tick + self.rng.randrange(self.Y()), kind])
         if alive and self.rng.random() < float(self.evcfg.get("drought_per_year", 0)):
             c = self.rng.choice(alive)
             self.ws["drought"] = [c.x, c.y, int(self.evcfg.get("drought_radius", 9)),
@@ -1832,6 +1904,7 @@ Actions:
             raise Outage(", ".join(down) + " " + clip(why, 220))
         self._held = {}
         decisions.update(fresh)
+        self.hazards()
         self.world_events()
         if self.winter() and (self.tick - 2) % self.Y() < self.Y() - int(self.s("winter_length", 30)):
             self.log("season", 0, f"Winter of year {self.year()} falls. Food barely grows.")

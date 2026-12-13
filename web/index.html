@@ -30,7 +30,7 @@ nav button{flex:1 0 auto;padding:11px 11px;background:none;border:0;border-botto
 nav button.on{color:var(--ink);border-color:var(--acc)}
 .tab{display:none;padding:10px 14px} .tab.on{display:block}
 .ev{padding:6px 0;border-bottom:1px solid var(--line)} .ev small{color:var(--dim);margin-right:6px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.k-attack,.k-death,.k-steal,.k-raid,.k-drought,.k-sickness{color:#ff8f7d}.k-birth,.k-arrive{color:#9be29b}.k-invent,.k-discover,.k-teach,.k-make{color:#8fc7ff}.k-tribe,.k-build,.k-season,.k-era,.k-promise,.k-goal{color:var(--acc)}.k-whisper{color:#c9a6ff;font-style:italic}.k-intervention{color:#ffd166;font-weight:600}.k-milestone{color:#ffd166;font-weight:600}.k-extinct{color:#ff8f7d;font-weight:600}.k-adopt{color:#8fc7ff}
+.k-attack,.k-death,.k-steal,.k-raid,.k-drought,.k-sickness,.k-quake,.k-flood,.k-ashfall{color:#ff8f7d}.k-birth,.k-arrive{color:#9be29b}.k-invent,.k-discover,.k-teach,.k-make{color:#8fc7ff}.k-tribe,.k-build,.k-season,.k-era,.k-promise,.k-goal{color:var(--acc)}.k-whisper{color:#c9a6ff;font-style:italic}.k-intervention{color:#ffd166;font-weight:600}.k-milestone{color:#ffd166;font-weight:600}.k-extinct{color:#ff8f7d;font-weight:600}.k-adopt{color:#8fc7ff}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
 .row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .row span:last-child{color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
@@ -171,6 +171,7 @@ function draw(){
       if(z>22){g.font="10px system-ui";g.fillStyle="#fffc";g.fillText(t[4].split(":")[1]||"",x+z/2,y-4);}}
     if(t[2]==5&&z>5){g.font=`${Math.max(8,z*.7)}px serif`;g.fillStyle="#e9d9ff";g.fillText("◬",x+z/2,y+z/2);}
   }
+  for(const [k,h] of Object.entries(S.hazards||{})) if(S.tick<=h[3]){ const c={ash:"#b9b3c9",flood:"#7a5cff",quake:"#ff5a45"}[k]; g.fillStyle=c+"26";g.strokeStyle=c+"cc";g.lineWidth=1.5;g.setLineDash(k=="quake"?[2,3]:[]);g.beginPath();g.arc(sx(h[0]+.5),sy(h[1]+.5),h[2]*z,0,7);g.fill();g.stroke();g.setLineDash([]); }
   if(S.drought&&S.tick<=S.drought[3]){g.fillStyle="#c9853322";g.strokeStyle="#c98533aa";g.lineWidth=1.5;g.beginPath();g.arc(sx(S.drought[0]+.5),sy(S.drought[1]+.5),S.drought[2]*z,0,7);g.fill();g.stroke();}
   for(const m of Object.values(S.models)){ if(!m.home)continue; const x=sx(m.home[0]+.5),y=sy(m.home[1]+.5);
     g.strokeStyle=m.color+"88";g.lineWidth=1.5;g.setLineDash([4,4]);g.beginPath();g.arc(x,y,z*2.6,0,7);g.stroke();g.setLineDash([]);

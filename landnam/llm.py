@@ -223,9 +223,9 @@ def mock_reply(ctx, style="mixed"):
         carried = sorted(k for k, n in a.inv.items() if n > 0 and k in mats)
         lying = sorted(k for k, n in here.stock.items() if n > 0 and k in mats and k != "food")
         q = rnd.random()
-        if lying and fn(here) != "hold" and q < 0.3 and sum(a.inv.values()) < 16:
+        if lying and fn(here) != "hold" and q < 0.12 and sum(a.inv.values()) < 16:
             return act(action="take", what=rnd.choice(lying), n=1)
-        if len(carried) >= 2 and q < 0.10 + 0.15 * t["curiosity"]:
+        if len(carried) >= 2 and q < 0.04 + 0.08 * t["curiosity"]:
             x, y = rnd.sample(carried, 2)
             return act(action="work", a=x, b=y, how=rnd.choice(("mix", "heat", "shape", "soak")))
         if q > 0.95 and (here.wood or here.stone) and sum(a.inv.values()) < 14:
