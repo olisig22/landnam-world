@@ -243,7 +243,8 @@ class Engine:
         self.discovery = bool(self.r("discovery", True))  # v3: abilities come only from what beings manage to make
         self.words = dict(self.craft.words) if self.r("strange_names", self.discovery) else {}
         self._back = {v: k for k, v in self.words.items()}
-        self._word_re = re.compile(r"\b(" + "|".join(self.words) + r")(s?)\b") if self.words else None
+        self._say = dict(self.words, winter="cold season", spring="warm season") if self.words else {}
+        self._word_re = re.compile(r"\b(" + "|".join(self._say) + r")(s?)\b", re.I) if self.words else None
         self._rules = self.out(self.system_prompt() + self._legend())
         self._load()
         self.mats = {m["name"]: m for m in self.craft.base.values()}  # every material by the name it goes by
@@ -460,7 +461,11 @@ class Engine:
         """Everything a being is told passes through here: this world's own words replace familiar ones."""
         if not self._word_re:
             return text
-        return self._word_re.sub(lambda m: self.words[m.group(1)] + ("" if m.group(1) in ("hills",) else m.group(2)), text)
+        def sub(m):
+            k = m.group(1).lower()
+            w = self._say[k] + ("" if k == "hills" else m.group(2))
+            return w.upper() if m.group(1).isupper() else w.capitalize() if m.group(1)[0].isupper() else w
+        return self._word_re.sub(sub, text)
 
     def back(self, d):
         """...and what a being names in its reply is turned back into what the engine calls it."""
@@ -485,7 +490,7 @@ class Engine:
                 f"grows back), wood ({nat['wood']}), stone ({nat['stone']}), ore ({nat['ore']}), salt ({nat['salt']}; rare). "
                 f"Kinds of land: plains - open and easy to cross, food grows there; forest - overgrown, with food and wood; "
                 f"hills - rough, with stone and some ore; mountain - high and hard to cross, with much stone and ore; "
-                f"saltflat - bare, the only place salt lies. Other things lie about in places and have their own names.")
+                f"saltflat - bare, the only place salt lies; water - liquid, which cannot be crossed unaided. Other things lie about in places and have their own names.")
 
     def like(self, name):
         """What a thing is like to the senses, and what it has shown itself good for."""

@@ -68,7 +68,7 @@ class Craft:
         # Nothing in this world goes by a name from any other. The raw things and the kinds of land get made-up
         # words, different in every world; beings only ever meet those words and what their senses tell them.
         self.words = {}
-        for i, k in enumerate(("food", "wood", "stone", "ore", "salt", "plains", "forest", "hills", "mountain", "saltflat")):
+        for i, k in enumerate(("food", "wood", "stone", "ore", "salt", "plains", "forest", "hills", "mountain", "saltflat", "water")):
             name, j = "", 0
             while not name or name in used:
                 name = "".join(SYL[int(hf(seed, "word", i, j, n) * len(SYL))] for n in range(2 + (i + j) % 2))
