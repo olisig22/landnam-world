@@ -58,7 +58,9 @@ class Model:
                 if self.provider == "anthropic":
                     return self._anthropic(system, user)
                 return self._openai(system, user)
-            except Exception as e:  # network, auth, bad payload
+            except urllib.error.HTTPError as e:  # keep the provider's own explanation (auth, unknown model ...)
+                last = f"HTTP {e.code}: {e.read()[:300].decode('utf-8', 'replace')}"
+            except Exception as e:  # network, bad payload
                 last = e
         self.errors += 1
         raise LLMError(f"{self.key}: {last}")
