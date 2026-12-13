@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from .craft import NATURES, PROCESSES, SYL as CSYL, USES, Craft, hf, words
 from .llm import Model, parse_json
-from .world import DIRS, EXTRA_MOVE_COST, Tile, _h, gen_tile
+from .world import DIRS, EXTRA_MOVE_COST, Tile, _h, gen_tile, sea
 
 VERSION = "3.1"
 EFFECTS = {
@@ -240,13 +240,19 @@ class Engine:
         self.force_mock = force_mock
         sa = 2 * math.pi * _h(self.seed, 5, 11)
         self.salt = (round(R * 1.7 * math.cos(sa)), round(R * 1.7 * math.sin(sa)))
+        if self.seas:  # salt must lie on land somewhere, though not necessarily on every people's own land
+            sx, sy = self.salt
+            self.salt = min(((sx + dx, sy + dy) for dx in range(-40, 41) for dy in range(-40, 41)
+                             if not sea(self.seed, sx + dx, sy + dy, self.seas)),
+                            key=lambda c: math.hypot(c[0] - sx, c[1] - sy), default=self.salt)
         # No people may wake on a scrap of land cut off by water: a new homeland is moved to the nearest
         # spot from which plenty of land can be walked. Islands still exist out in the world.
         for k in [k for k in cfg["models"] if k not in old.get("homes", {})]:
             others = [h for o, h in self.homes.items() if o != k]
             x0, y0 = self.homes[k]
-            reach = 30 if self.seas else 9
-            spots = sorted(((x0 + dx, y0 + dy) for dx in range(-reach, reach + 1) for dy in range(-reach, reach + 1)),
+            reach = 60 if self.seas else 9
+            spots = sorted(((x0 + dx, y0 + dy) for dx in range(-reach, reach + 1) for dy in range(-reach, reach + 1)
+                            if not sea(self.seed, x0 + dx, y0 + dy, self.seas)),
                            key=lambda c: math.hypot(c[0] - x0, c[1] - y0))
             for c in spots:
                 if all(math.hypot(c[0] - h[0], c[1] - h[1]) >= R * 0.6 for h in others) \

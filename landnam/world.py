@@ -42,7 +42,7 @@ class Tile:
         return t
 
 
-SEA = [34, 15]
+SEA = [20, 9]
 
 
 def sea(seed, x, y, seas):
