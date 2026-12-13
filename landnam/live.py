@@ -84,10 +84,14 @@ def export(dbpath, outdir, web_index, touched=()):
             f.write(data)
         os.replace(tmp, os.path.join(outdir, name))  # readers never see a half-written file
 
+    import hashlib
+    with open(web_index, "rb") as f:
+        page = f.read()
+    build = hashlib.sha1(page).hexdigest()[:10]  # lets an open or cached page notice that a newer one exists
     st = state(dbpath)
+    st["page"] = build
     st["tiles"] = tiles(dbpath, -1)
     put("state.json", json.dumps(st, separators=(",", ":")).encode())
     for i in touched:
         put(os.path.join("being", f"{i}.json"), json.dumps(being(dbpath, i), separators=(",", ":")).encode())
-    with open(web_index, "rb") as f:
-        put("index.html", f.read())
+    put("index.html", page.replace(b"__BUILD__", build.encode()))
