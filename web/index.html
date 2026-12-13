@@ -23,6 +23,7 @@ html,body{max-width:100%;overflow-x:hidden}
 @media(min-width:1000px){.wrap{grid-template-columns:minmax(0,1.5fr) minmax(380px,1fr)}#side{height:calc(100vh - 52px);overflow:auto;border-left:1px solid var(--line)}#mapbox{height:calc(100vh - 52px)}}
 #mapbox{position:relative;height:58vh;background:#080a0d;touch-action:none}
 canvas#map{width:100%;height:100%;display:block}
+@media(min-width:1000px){#mapbox{height:calc(100vh - 52px)}}
 .zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
 .zoom button{width:38px;height:38px;border-radius:8px;border:1px solid var(--line);background:#171c24cc;color:var(--ink);font-size:18px}
 #legend{position:absolute;left:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:4px 10px;background:#171c24cc;padding:6px 9px;border-radius:8px;font-size:12px;max-width:calc(100% - 20px)}
