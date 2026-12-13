@@ -11,7 +11,8 @@ Raðað í þá röð sem borgar sig að gera þau. Tímar eru gróft mat.
 5. **Tveir daemonar í Ploi:**
    - `sh <slóð að síðu>/deploy/start-world.sh`
    - `sh <slóð að síðu>/deploy/start-live.sh`
-6. **nginx:** líma úr `deploy/nginx.conf` í NGINX-stillingar síðunnar (leið A fyrir eigið lén, B fyrir undirslóð).
+6. **nginx, fyrst á dataservice:** líma **leið B** úr `deploy/nginx.conf` í NGINX-stillingar dataservice.is-síðunnar. Þá er Live á `dataservice.is/landnam/` (skástrikið aftast skiptir máli).
+6b. **Seinna, þegar heimurinn hefur gengið:** færa yfir á **landnam.world** (lénið er keypt). A-færsla á IP-tölu þjónsins, lénið sett á síðu í Ploi, Let's Encrypt-skírteini, og **leið A** í `deploy/nginx.conf`. Heimurinn sjálfur og gagnagrunnurinn hreyfast ekki; aðeins slóðin breytist.
 
 ## B. Líkönin: fimm í skýinu, fjögur á GPU-vélinni (um 60 mín)
 
@@ -31,7 +32,7 @@ Raðað í þá röð sem borgar sig að gera þau. Tímar eru gróft mat.
 
 ## D. Ákvarðanir sem aðeins þú getur tekið
 
-17. **Lén fyrir Landnám Live.** Undirlén á dataservice.is, undirslóð eða nýtt lén.
+17. **Lén fyrir Landnám Live:** ákveðið. landnam.world er keypt; byrjað á `dataservice.is/landnam/` og fært þegar heimurinn er tilbúinn fyrir almenning.
 18. **Opinbert eða lokað fyrst?** Ég mæli með lokuðu þar til fyrsta ár hefur keyrt með alvöru líkönum.
 19. **Fjölbreytni til langs tíma.** Í aðalheiminum vaknar útdauð þjóð aftur eftir ár og minni þjóðir mega fjölga sér við íbúaþakið. Án þess endaði 50 ára prufa með einni þjóð. Þetta er inngrip (slökkt í Lab). Viltu hafa það svona?
 20. **Blöndun þjóða.** Sjálfgefið fær barn líkan annars foreldris. `inheritance = "species"` heldur líkönum aðskildum (betra fyrir samanburð milli framleiðenda).
@@ -41,9 +42,9 @@ Raðað í þá röð sem borgar sig að gera þau. Tímar eru gróft mat.
 
 ## D2. Ákvarðanir úr rýni á v2.1
 
-- **Inngripin tvö í aðalheiminum.** Einn rýnir vill þau út, tveir vilja halda þeim ef þau eru gagnsæ. Nú eru þau merkt og talin. Þitt val: halda, eða slökkva (`reawaken_after_years = 0`, `protected_share = false`) og sætta þig við að heimurinn geti endað með einni þjóð.
+- **Inngripin tvö í aðalheiminum:** ákveðið að halda þeim, merktum og töldum. Slökkt í Lab.
 - **Aðgerðalistinn.** Allir þrír telja að „taka án samþykkis“ sem sérnefnd aðgerð geti leitt. Lab-afbrigðið `merged` er til. Viltu það sem sjálfgefið í aðalheiminum líka?
-- **Stærð.** 45 verur á níu þjóðir eru fimm á þjóð, sem rýnar telja of lítið fyrir verkaskiptingu. Stærri heimur kostar hlutfallslega meira.
+- **Stærð:** ákveðið. Heimurinn byrjar með 18 verur (tvær á þjóð) og vex með fæðingum upp að þaki, sem er 45. Þakið hækkað í 72 (`max_population`) þegar raunkostnaður hefur mælst í viku.
 - **Kostnaðaráætlun.** Rýnir telur hana vanmetna 2–3 falt þar til raunlíkön hafa keyrt. Gerðu ráð fyrir $35–100 á mánuði.
 
 ## E. Rannsóknin (þegar grunnhegðun er skiljanleg)
