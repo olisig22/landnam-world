@@ -4,12 +4,23 @@
 #   - a push to main is live within about a minute (the world restarts between turns and carries on)
 #   - changing deploy/WORLD_EPOCH starts a NEW world; the old database is kept in data/old/
 #   - a file named STOP in the data folder keeps the world stopped; delete it to start again
+#   - if the repository holds deploy/FREEZE, the server freezes at that commit: after that only web/ follows the
+#     repository, until data/FROZEN is deleted on the server (and deploy/FREEZE removed from the repository)
 main() {
 P="${LANDNAM_HOME:-$HOME/projects/landnam}"; REPO="$P/repo"; DATA="$P/data"; LOG="$DATA/landnam.log"
 PY="$P/venv/bin/python"; [ -x "$PY" ] || PY=python3
 cd "$REPO" || exit 0
 old=$(git rev-parse HEAD 2>/dev/null)
-git pull -q --ff-only >>"$LOG" 2>&1
+if [ -f "$DATA/FROZEN" ]; then
+  # Frozen: the engine, its rules and its settings stay exactly as they were. Only the page (web/) is refreshed,
+  # so the site can be worked on without touching the world. Delete data/FROZEN to follow the repository again.
+  git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web >>"$LOG" 2>&1
+else
+  git fetch -q origin main >>"$LOG" 2>&1 && git reset -q --hard origin/main >>"$LOG" 2>&1
+  if [ -f "$REPO/deploy/FREEZE" ]; then
+    git rev-parse HEAD > "$DATA/FROZEN"; echo "$(date -u +%FT%TZ) frozen at $(git rev-parse --short HEAD)" >>"$LOG"
+  fi
+fi
 new=$(git rev-parse HEAD 2>/dev/null)
 pid=$(cat "$DATA/world.pid" 2>/dev/null); running=0
 [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && running=1

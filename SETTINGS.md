@@ -32,6 +32,23 @@ grok-4.20-0309-non-reasoning) and four open models on the GPU machine through Ol
 whole world waits. Kept for later: `config.fimm.toml` (the five cloud peoples only) and `config.spegill.toml`
 (five peoples on one model).
 
+## Guards and watch-keeping (13 Dec 2026, after the review of the status paper)
+
+- The world stops itself if fewer than 25 beings are alive (`[guard] min_population`); it writes `data/HALTED`
+  with the reason and waits until the keeper deletes that file.
+- It pauses for the rest of the day (UTC) once model calls have cost 10 dollars (`max_cost_per_day`), worked out
+  from the tokens each provider reported and the list prices in the config.
+- While a model does not answer, or the shared graphics card is busy, the whole world waits and the page says
+  since when. No being loses a turn.
+- The page shows, per model: empty answers, unreadable answers, tokens out per call, the largest prompt against
+  what the model can take in (warning above 85%), and cost.
+- A backup of the database is kept at the end of every world year (the last three).
+- **Frozen.** `deploy/FREEZE` is in the repository, so the server stays at that commit: engine, rules and
+  settings do not change. Only `web/` follows the repository. To follow it again: remove `deploy/FREEZE` from
+  the repository, then delete `data/FROZEN` on the server.
+- **Design rule.** The main world is a story: random homelands, unequal luck, nine unlike models. It is not used
+  to compare models. Comparison belongs to the lab: even ring, places and bodies rotated, same seeds.
+
 ## What is measured for discovery (3.1)
 
 Every try is one row in the `attempts` table: who, which two things, which way, and whether it was spoiled by

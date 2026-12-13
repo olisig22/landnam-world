@@ -42,6 +42,11 @@ day_tokens_cap = 0 if args.mock else int(sim.get("max_tokens_per_day", 0))
 backup_years = int(sim.get("backup_every_years", 1))
 backup_keep = int(sim.get("backup_keep", 3))
 pause_file = sim.get("pause_file", "")
+# Guards: conditions under which the world stops by itself and says why, instead of quietly going wrong.
+guard = cfg.get("guard", {})
+min_pop = 0 if args.mock else int(guard.get("min_population", 0))
+max_cost_day = 0 if args.mock else float(guard.get("max_cost_per_day", 0))
+halt_file = guard.get("halt_file", "HALTED")  # written when a guard trips; the keeper deletes it to carry on
 export_dir = os.environ.get("LANDNAM_EXPORT_DIR") or sim.get("export_dir", "")
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "index.html")
 seen = set()
@@ -54,6 +59,10 @@ def today():
 def usage_now():
     return (sum(m.calls for m in eng.clients.values()),
             sum(m.tokens_in + m.tokens_out for m in eng.clients.values()))
+
+
+def cost_now():
+    return sum(m.cost() for m in eng.clients.values())
 
 
 def meta(k, default=""):
@@ -91,15 +100,27 @@ def publish():
 
 publish()  # the page exists from the first second, also while the world waits for a model
 day, day_calls, day_tokens = meta("day"), int(meta("day_calls", 0) or 0), int(meta("day_tokens", 0) or 0)
+day_cost = float(meta("day_cost", 0) or 0)
 if day != today():
-    day, day_calls, day_tokens = today(), 0, 0
-done, wait, crashes = 0, 60, 0
+    day, day_calls, day_tokens, day_cost = today(), 0, 0, 0.0
+done, wait, crashes, outage_since = 0, 60, 0, 0
 print(f"Landnám {eng.cfg.get('world', {}).get('name', '')}: turn {eng.tick}, year {eng.year()}, "
       f"{len(eng.alive())} alive. Mode {eng.mode}.", flush=True)
 try:
     while not args.ticks or done < args.ticks:
         if day != today():
-            day, day_calls, day_tokens = today(), 0, 0
+            day, day_calls, day_tokens, day_cost = today(), 0, 0, 0.0
+        if os.path.exists(halt_file):
+            eng.set_status("The world has stopped itself and waits for its keeper: " + open(halt_file).read().strip()[:200])
+            publish()
+            time.sleep(60)
+            continue
+        if max_cost_day and day_cost >= max_cost_day:
+            eng.set_status(f"Today's spending limit for model calls (${max_cost_day:.0f}) is reached. "
+                           "The world carries on at midnight (UTC).")
+            publish()
+            time.sleep(60)
+            continue
         if (day_calls_cap and day_calls >= day_calls_cap) or (day_tokens_cap and day_tokens >= day_tokens_cap):
             eng.set_status("The daily budget of model calls is used up. The world carries on at midnight (UTC).")
             publish()
@@ -109,14 +130,20 @@ try:
             eng.set_status("The world is paused by its keeper.")
             time.sleep(15)
             continue
-        t0, (c0, k0) = time.time(), usage_now()
+        t0, (c0, k0), d0 = time.time(), usage_now(), cost_now()
         try:
             eng.step()
             seen = {r[0] for r in eng.db.execute("SELECT DISTINCT actor FROM events WHERE tick=?", (eng.tick,)) if r[0]}
-            wait, crashes = 60, 0
+            wait, crashes, outage_since = 60, 0, 0
         except Outage as e:
             print(f"outage: {e}; waiting {wait}s", flush=True)
-            eng.set_status(f"The world is waiting: a model is not answering ({e}). Trying again shortly.")
+            outage_since = outage_since or time.time()
+            mins = int((time.time() - outage_since) / 60)
+            since = datetime.datetime.fromtimestamp(outage_since, datetime.timezone.utc).strftime("%H:%M UTC")
+            if "gpu busy" in str(e):  # the shared graphics card is doing other work; nobody loses a turn
+                eng.set_status(f"The world rests: the graphics card it shares is busy with other work. Resting since {since} ({mins} min).")
+            else:
+                eng.set_status(f"The world is waiting: a model is not answering ({e}). Waiting since {since} ({mins} min); trying again shortly.")
             publish()
             time.sleep(wait)
             wait = min(900, wait * 2)
@@ -133,8 +160,8 @@ try:
             continue
         publish()
         c1, k1 = usage_now()
-        day_calls, day_tokens = day_calls + c1 - c0, day_tokens + k1 - k0
-        set_meta(day=day, day_calls=day_calls, day_tokens=day_tokens)
+        day_calls, day_tokens, day_cost = day_calls + c1 - c0, day_tokens + k1 - k0, day_cost + cost_now() - d0
+        set_meta(day=day, day_calls=day_calls, day_tokens=day_tokens, day_cost=round(day_cost, 4))
         done += 1
         alive = eng.alive()
         if done % (100 if args.mock else 1) == 0:
@@ -144,6 +171,10 @@ try:
             print(f"year {eng.year():3d} turn {eng.tick:6d}  alive {len(alive):3d}  {pop}  land {len(eng.tiles)}  "
                   f"techs {len(eng.techs)}  gen {max([a.gen for a in alive], default=0)}  calls today {day_calls}",
                   flush=True)
+        if min_pop and len(alive) < min_pop:
+            with open(halt_file, "w") as f:
+                f.write(f"fewer than {min_pop} beings are alive ({len(alive)}) at turn {eng.tick}, year {eng.year()}.")
+            print(f"guard: population {len(alive)} below {min_pop}; halting", flush=True)
         if backup_years and not args.mock and eng.tick % (eng.Y() * backup_years) == 0:
             backup()
         if max_calls and c1 >= max_calls:

@@ -38,7 +38,7 @@ def state(dbpath):
         "tick_seconds": float(meta.get("tick_seconds", 30)),
         "models": json.loads(meta.get("models", "{}")), "usage": json.loads(meta.get("usage", "{}")),
         "agents": agents, "acts": ws.get("acts", {}), "causes": ws.get("causes", {}), "opps": ws.get("opps", {}),
-        "drought": ws.get("drought"), "hazards": {k: ws.get(k) for k in ("ash", "flood", "quake") if ws.get(k)}, "cap_hits": ws.get("cap_hits", 0), "tried": ws.get("tried", {}), "discovery": discovery(db, json.loads(meta.get("models", "{}")), ws.get("made", {})), "words": ws.get("words", {}),
+        "drought": ws.get("drought"), "hazards": {k: ws.get(k) for k in ("ash", "flood", "quake") if ws.get(k)}, "cap_hits": ws.get("cap_hits", 0), "tried": ws.get("tried", {}), "today": {"cost": float(meta.get("day_cost", 0) or 0), "calls": int(meta.get("day_calls", 0) or 0), "guard": (json.loads(meta.get("config", "{}")) if meta.get("config", "").startswith("{") else {}).get("guard", {})}, "discovery": discovery(db, json.loads(meta.get("models", "{}")), ws.get("made", {})), "words": ws.get("words", {}),
         "interventions": ws.get("interventions", {}), "usage_minds": ws.get("usage_minds", {}), "cap_refused": ws.get("cap_refused", {}),
         "total_beings": db.execute("SELECT COUNT(*) FROM agents").fetchone()[0],
         "stats": stats,

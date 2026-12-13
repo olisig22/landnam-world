@@ -396,13 +396,15 @@ class Engine:
                 del self.agents[a.id]
         for (k, mind), m in self.clients.items():  # cumulative usage survives restarts
             now = {"calls": m.calls, "errors": m.errors, "in": m.tokens_in, "out": m.tokens_out,
-                   "cached": m.tokens_cached}
+                   "cached": m.tokens_cached, "empty": m.empty, "cost": round(m.cost(), 6)}
             last = self._last_usage.get((k, mind), {})
             for tot in (self.ws["usage"].setdefault(k, {}),
                         self.ws.setdefault("usage_minds", {}).setdefault(f"{k}|{mind}", {})):
                 for key, v in now.items():
                     tot[key] = tot.get(key, 0) + v - last.get(key, 0)
             self._last_usage[(k, mind)] = now
+            u = self.ws["usage"][k]  # the largest prompt so far, and how much this model can take in (0 = not known)
+            u["max_in"], u["context"] = max(u.get("max_in", 0), m.max_in), m.context
         db.executemany("INSERT INTO events(tick,kind,actor,x,y,text,imp) VALUES(?,?,?,?,?,?,?)", self.new_events)
         if self.tick % int(self.s("snapshot_every", 30)) == 0:  # for replaying the map through time
             db.execute("INSERT OR REPLACE INTO snapshots VALUES(?,?)", (self.tick, json.dumps(

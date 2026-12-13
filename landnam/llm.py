@@ -46,6 +46,13 @@ class Model:
         self.tokens_cached = 0
         self.calls = 0
         self.errors = 0
+        # watch-keeping only; none of this changes what any being is told or does
+        self.tokens_written = 0  # tokens put INTO a prompt cache (some providers charge extra for that)
+        self.price_write = float(cfg.get("price_cache_write", cfg.get("price_in", 0)))
+        self.empty = 0     # answers that came back with no text at all
+        self.max_in = 0    # the largest prompt sent so far, in this provider's own token count
+        self.context = int(cfg.get("context", 0))  # how much this model can take in, if known
+        self.price = (float(cfg.get("price_in", 0)), float(cfg.get("price_cached", 0)), float(cfg.get("price_out", 0)))
         self.tokens_in = 0
         self.tokens_out = 0
 
@@ -57,15 +64,22 @@ class Model:
         last = None
         for _ in range(2):
             try:
-                if self.provider == "anthropic":
-                    return self._anthropic(system, user)
-                return self._openai(system, user)
+                out = self._anthropic(system, user) if self.provider == "anthropic" else self._openai(system, user)
+                if not (out or "").strip():
+                    self.empty += 1
+                return out
             except urllib.error.HTTPError as e:  # keep the provider's own explanation (auth, unknown model ...)
                 last = f"HTTP {e.code}: {e.read()[:300].decode('utf-8', 'replace')}"
             except Exception as e:  # network, bad payload
                 last = e
         self.errors += 1
         raise LLMError(f"{self.key}: {last}")
+
+    def cost(self):
+        """Dollars so far, from the tokens the provider reported and the prices in the config (per million tokens)."""
+        pin, pc, pout = self.price
+        plain = self.tokens_in - self.tokens_cached - self.tokens_written
+        return (plain * pin + self.tokens_written * self.price_write + self.tokens_cached * pc + self.tokens_out * pout) / 1e6
 
     def _anthropic(self, system, user):
         sysblock = {"type": "text", "text": system}
@@ -86,6 +100,8 @@ class Model:
         u = d.get("usage", {})
         read, wrote = u.get("cache_read_input_tokens", 0) or 0, u.get("cache_creation_input_tokens", 0) or 0
         self.tokens_in += (u.get("input_tokens", 0) or 0) + read + wrote
+        self.max_in = max(self.max_in, (u.get("input_tokens", 0) or 0) + read + wrote)
+        self.tokens_written += wrote
         self.tokens_cached += read
         self.tokens_out += u.get("output_tokens", 0) or 0
         return "".join(b.get("text", "") for b in d.get("content", []) if b.get("type") == "text")
@@ -102,6 +118,7 @@ class Model:
             self.timeout)
         u = d.get("usage", {}) or {}
         self.tokens_in += u.get("prompt_tokens", 0) or 0
+        self.max_in = max(self.max_in, u.get("prompt_tokens", 0) or 0)
         self.tokens_out += u.get("completion_tokens", 0) or 0
         # providers that cache a repeated prefix automatically report it in one of these fields
         self.tokens_cached += ((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0) or 0) \

@@ -63,9 +63,18 @@ restart_when_empty = true
 model = "claude"
 
 # Five peoples, each on a different maker's cheapest text model (chosen 13 Dec 2026 from the lists the keys returned).
+# The world stops itself, and says so on the page, rather than quietly going wrong.
+[guard]
+min_population = 25      # fewer beings alive than this: stop and wait for the keeper (delete data/HALTED to carry on)
+max_cost_per_day = 10    # dollars of model calls in one day (UTC): pause until midnight
+
 [models.claude]
 provider = "anthropic"
 model = "claude-haiku-5-5"
+price_in = 0.10
+price_cached = 0.01
+price_cache_write = 0.20
+price_out = 0.50
 api_key_env = "ANTHROPIC_API_KEY"
 cache = "1h"
 
@@ -73,6 +82,9 @@ cache = "1h"
 provider = "openai_compat"
 base_url = "https://api.openai.com/v1"
 model = "gpt-5.6-luna"
+price_in = 0.20
+price_cached = 0.02
+price_out = 1.20
 api_key_env = "OPENAI_API_KEY"
 max_tokens_param = "max_completion_tokens"
 
@@ -80,12 +92,18 @@ max_tokens_param = "max_completion_tokens"
 provider = "openai_compat"
 base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
 model = "gemini-3.1-flash-lite"
+price_in = 0.25
+price_cached = 0.025
+price_out = 1.50
 api_key_env = "GEMINI_API_KEY"
 
 [models.deepseek]
 provider = "openai_compat"
 base_url = "https://api.deepseek.com"
 model = "deepseek-flash"
+price_in = 0.18      # 0.15 off-peak, 0.30 at peak; a weighted middle
+price_cached = 0.004
+price_out = 0.72
 api_key_env = "DEEPSEEK_API_KEY"
 # This model thinks before answering unless told not to; the thinking used up the whole answer allowance and
 # left the answer empty. The other four answer directly, so this one is set to do the same.
@@ -95,6 +113,9 @@ extra_body = { thinking = { type = "disabled" } }
 provider = "openai_compat"
 base_url = "https://api.x.ai/v1"
 model = "grok-4.20-0309-non-reasoning"
+price_in = 1.25
+price_cached = 0.20
+price_out = 2.50
 api_key_env = "XAI_API_KEY"
 
 # Four peoples on open models running on the GPU machine (Ollama behind gpu_gate.py, reached through a tunnel).
@@ -103,6 +124,7 @@ api_key_env = "XAI_API_KEY"
 provider = "openai_compat"
 base_url = "https://gpu.dataservice.is/v1"
 model = "llama3.1:8b"
+context = 8192       # what Ollama on the GPU machine is set to take in; longer prompts would be cut off
 api_key_env = "LANDNAM_GATE_TOKEN"
 serial = "gpu"
 timeout = 300
@@ -111,6 +133,7 @@ timeout = 300
 provider = "openai_compat"
 base_url = "https://gpu.dataservice.is/v1"
 model = "qwen3:8b"
+context = 8192       # what Ollama on the GPU machine is set to take in; longer prompts would be cut off
 api_key_env = "LANDNAM_GATE_TOKEN"
 serial = "gpu"
 timeout = 300
@@ -120,6 +143,7 @@ extra_body = { reasoning_effort = "none" }   # answers directly, like the others
 provider = "openai_compat"
 base_url = "https://gpu.dataservice.is/v1"
 model = "gemma4:e4b"
+context = 8192       # what Ollama on the GPU machine is set to take in; longer prompts would be cut off
 api_key_env = "LANDNAM_GATE_TOKEN"
 serial = "gpu"
 timeout = 300
@@ -129,6 +153,7 @@ extra_body = { reasoning_effort = "none" }
 provider = "openai_compat"
 base_url = "https://gpu.dataservice.is/v1"
 model = "mistral-nemo"
+context = 8192       # what Ollama on the GPU machine is set to take in; longer prompts would be cut off
 api_key_env = "LANDNAM_GATE_TOKEN"
 serial = "gpu"
 timeout = 300
