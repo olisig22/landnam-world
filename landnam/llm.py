@@ -18,6 +18,8 @@ class LLMError(Exception):
 
 
 def _post(url, headers, body, timeout):
+    # Say who is calling. Some front doors (Cloudflare among them) turn away the default Python signature.
+    headers = dict({"user-agent": "landnam/3 (+https://landnam.world)"}, **headers)
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode())

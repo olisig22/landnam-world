@@ -37,7 +37,7 @@ for key, mc in cfg["models"].items():
                 url, h = "https://api.anthropic.com/v1/models", {"x-api-key": m.api_key, "anthropic-version": "2023-06-01"}
             else:
                 url, h = m.base_url + "/models", ({"authorization": "Bearer " + m.api_key} if m.api_key else {})
-            d = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=30).read())
+            d = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers=dict(h, **{"user-agent": "landnam/3 (+https://landnam.world)"})), timeout=30).read())
             ids = [x.get("id") for x in d.get("data", d.get("models", []))]
             print("   í boði:", ", ".join(str(i) for i in ids[:60]))
         except Exception as e:
