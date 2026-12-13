@@ -22,7 +22,9 @@ export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/landnam -o IdentitiesOnly=yes -o Stric
 exec bash "$P/repo/deploy/supervisor.sh"
 EOS
 chmod +x "$P/tick.sh"
-( crontab -l 2>/dev/null | grep -v 'projects/landnam/tick.sh'; echo "* * * * * $P/tick.sh" ) | crontab -
+# "|| true": with an empty crontab grep finds nothing and would otherwise end this group before the echo
+( crontab -l 2>/dev/null | grep -v 'projects/landnam/tick.sh' || true; echo "* * * * * $P/tick.sh" ) | crontab -
+bash "$P/tick.sh" || true
 echo; echo "Web folder: $(grep LANDNAM_EXPORT_DIR "$P/data/.env" | cut -d= -f2-)"
 echo "Anthropic key found: $([ -n "$(grep -m1 '^ANTHROPIC_API_KEY=.' "$P/data/.env")" ] && echo yes || echo NO)"
 echo; echo "LAST STEP - add this line as a deploy key on github.com/olisig22/landnam (Settings -> Deploy keys):"
