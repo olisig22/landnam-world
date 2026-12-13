@@ -7,7 +7,7 @@ mode = "world"               # "world" = lifandi heimur með annálaritara. "lab
 seed = 42                    # annað fræ = annar heimur
 home_radius = 17             # fjarlægð heimalanda frá miðju (stærra = lengra þar til þjóðir hittast)
 home_rotation = 0            # hliðrar hvaða þjóð fær hvaða heimaland (til að víxla í samanburði)
-saga_language = "Icelandic"  # tungumál annálaritarans
+saga_language = "English"  # tungumál annálaritarans
 
 [sim]
 tick_seconds = 720           # bið milli hringja. 720 sek = 120 hringir á sólarhring = nákvæmlega eitt ár í heiminum á dag

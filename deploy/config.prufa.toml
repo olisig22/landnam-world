@@ -7,7 +7,7 @@ name = "Landnám"
 mode = "world"
 seed = 42
 home_radius = 14
-saga_language = "Icelandic"
+saga_language = "English"
 
 [sim]
 tick_seconds = 720

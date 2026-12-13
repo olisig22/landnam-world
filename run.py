@@ -101,12 +101,12 @@ try:
         if day != today():
             day, day_calls, day_tokens = today(), 0, 0
         if (day_calls_cap and day_calls >= day_calls_cap) or (day_tokens_cap and day_tokens >= day_tokens_cap):
-            eng.set_status("Dagskammtur líkanakalla er búinn. Heimurinn heldur áfram á miðnætti (UTC).")
+            eng.set_status("The daily budget of model calls is used up. The world carries on at midnight (UTC).")
             publish()
             time.sleep(60)
             continue
         if pause_file and os.path.exists(pause_file):
-            eng.set_status("Heimurinn er í bið að ósk eiganda (hlé-skrá er til staðar).")
+            eng.set_status("The world is paused by its keeper.")
             time.sleep(15)
             continue
         t0, (c0, k0) = time.time(), usage_now()
@@ -116,7 +116,7 @@ try:
             wait, crashes = 60, 0
         except Outage as e:
             print(f"outage: {e}; waiting {wait}s", flush=True)
-            eng.set_status(f"Heimurinn bíður: líkan svarar ekki ({e}). Reynt aftur fljótlega.")
+            eng.set_status(f"The world is waiting: a model is not answering ({e}). Trying again shortly.")
             publish()
             time.sleep(wait)
             wait = min(900, wait * 2)
@@ -125,9 +125,9 @@ try:
             crashes += 1
             traceback.print_exc()
             if crashes >= 20:
-                eng.set_status("Vélin stöðvaðist vegna endurtekinnar villu. Sjá log.")
+                eng.set_status("The engine stopped after a repeated error.")
                 sys.exit(1)
-            eng.set_status("Villa í vélinni; reynt aftur.")
+            eng.set_status("An engine error; trying again.")
             publish()
             time.sleep(0 if args.mock else 30)
             continue

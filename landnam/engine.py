@@ -1560,7 +1560,7 @@ Actions:
             text = (f"Year {y}: {len(alive)} alive, {len(self.tiles)} tiles known. "
                     + ", ".join(f"{n} {k}" for k, n in kinds) + ".")
         else:
-            lang = self.cfg.get("world", {}).get("saga_language", "Icelandic")
+            lang = self.cfg.get("world", {}).get("saga_language", "English")
             try:
                 text = self.gm.chat(
                     f"You are the chronicler of a young world. Write the annal for year {y} (5-8 sentences) in "
