@@ -39,6 +39,13 @@ Raðað í þá röð sem borgar sig að gera þau. Tímar eru gróft mat.
 22. **Tungumál.** Verurnar hugsa og tala á ensku; annálar eru á íslensku. Viltu að þær tali íslensku?
 23. **Kostnaðarþak á mánuði** fyrir aðalheiminn og sér fyrir Lab.
 
+## D2. Ákvarðanir úr rýni á v2.1
+
+- **Inngripin tvö í aðalheiminum.** Einn rýnir vill þau út, tveir vilja halda þeim ef þau eru gagnsæ. Nú eru þau merkt og talin. Þitt val: halda, eða slökkva (`reawaken_after_years = 0`, `protected_share = false`) og sætta þig við að heimurinn geti endað með einni þjóð.
+- **Aðgerðalistinn.** Allir þrír telja að „taka án samþykkis“ sem sérnefnd aðgerð geti leitt. Lab-afbrigðið `merged` er til. Viltu það sem sjálfgefið í aðalheiminum líka?
+- **Stærð.** 45 verur á níu þjóðir eru fimm á þjóð, sem rýnar telja of lítið fyrir verkaskiptingu. Stærri heimur kostar hlutfallslega meira.
+- **Kostnaðaráætlun.** Rýnir telur hana vanmetna 2–3 falt þar til raunlíkön hafa keyrt. Gerðu ráð fyrir $35–100 á mánuði.
+
 ## E. Rannsóknin (þegar grunnhegðun er skiljanleg)
 
 24. **Speglunarkeyrsla fyrst:** `lab.py --mirror <ódýrasta líkanið>` með 5–10 fræjum.

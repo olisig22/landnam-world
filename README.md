@@ -1,4 +1,4 @@
-# Landnám v2.2
+# Landnám v2.3
 
 Heimur án handrits. Verur knúnar af ólíkum gervigreindarlíkönum lifa, eldast, deyja og fjölga sér.
 Hver vera hugsar fyrir sig. Vélin geymir aðeins litla, fasta og hlutlausa eðlisfræði; allt félagslegt
@@ -75,6 +75,35 @@ python3 run.py                  # endalaust
 
 Sjálfgefið: einn hringur á 10 mínútum, það er um það bil **eitt ár í heiminum á sólarhring**, mest 40 verur
 og 6.000 köll á dag.
+
+## v2.3: úr rýni á v2.1
+
+- **Tækifæri talin á hring, ekki á par.** Vera getur aðeins gert eitt í hverjum hring, svo nefnarinn er „hringir
+  þar sem raunhæfur kostur var til“. Bætt við: kennslutækifæri og **hefnd** (skaði sem beinist að þeim sem áður
+  skaðaði gerandann).
+- **Inngrip eru merkt og talin.** Aðkomuverur eftir útdauða koma nú við jaðar þekkts lands, án ættartölu, og eru
+  skráðar sem `INTERVENTION` í atburðaskrá. Fæðingar sem aðeins voru leyfðar vegna verndaðs hlutar eru taldar.
+  Live sýnir hvort tveggja undir Samfélag.
+- **Hrá svör líkana eru geymd** (`decisions`), og í Lab líka það sem veran sá. Þá má endurspila og rekja.
+- **Bilun kostar ekki tvöfalt:** gild svör eru geymd yfir bilun og aðeins það sem brást er spurt aftur.
+- **`adopt`:** vera getur tekið upp sið eða hugmynd sem einhver í augsýn heldur, án kennara. Verkleg þekking
+  þarf enn kennslu.
+- **Ásetningur er valfrjáls** og talið hversu oft hann er gefinn.
+- **Lab-afbrigði `action_style = "merged"`:** engin sérnefnd aðgerð fyrir að taka af öðrum, til að mæla hvort
+  nafngiftin sjálf býr til töku.
+- **Annálaritari** má aðeins skrifa stuttar staðreyndir með atburðanúmerum: ekkert lof, last, tilfinningar eða ályktanir.
+- **Tími:** einn hringur á 12 mínútum = 120 hringir á sólarhring = nákvæmlega eitt heimsár á dag.
+
+Skýringar sem rýnar báðu um:
+
+- **Þjóð er líkanlæst.** Barn fær líkan annars foreldris og tilheyrir þá þjóð þess líkans. Líkön blandast aldrei
+  innan veru; það sem blandast er lundarfar, trú og þekking. Tölfræði eftir þjóð er því tölfræði eftir líkani.
+- **Orðspor er einstaklingsbundið.** Hver vera veit aðeins það sem hún upplifði, sá eða heyrði. Sögusagnir berast
+  aðeins til þeirra sem heyra þær og geta verið ósannar. Vélin dæmir aldrei hver hefur rétt fyrir sér.
+- **Allt sem vera veit er í fyrirmælunum** í hverju kalli (æviferill, markmið, minnispunktar, álit á þeim sem eru
+  í augsýn). Engin lota er geymd hjá líkaninu. Þess vegna er afrit af heimi hreint.
+- **Ólæsilegt svar** verður að einni hvíld og er skráð sem gæðafrávik. Ekki er spurt aftur.
+- **Annállinn fer aldrei aftur inn í huga veranna.**
 
 ## Kostnaður niður án þess að breyta heiminum (v2.2)
 

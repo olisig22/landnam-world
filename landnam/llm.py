@@ -220,6 +220,8 @@ def mock_reply(ctx, style="mixed"):
     if p < 0.08 and a.inv.get("wood", 0) >= 2 and a.inv.get("stone", 0) >= 2:
         name, idea, eff = rnd.choice(_IDEAS)
         return act(action="invent", name=name, idea=idea, effect=eff)
+    if p > 0.97 and ctx.get("customs"):
+        return act(action="adopt", what=ctx["customs"][0])
     if p < 0.09 and a.inv.get("stone", 0) >= 1:
         return act(action="make", name="carved stone", **{"from": {"stone": 1}})
     if not here.structure and a.inv.get("wood", 0) >= 5 and not ctx["shelter_dir"] and here.biome != "water":

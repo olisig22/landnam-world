@@ -24,7 +24,7 @@ BIOMES = ["water", "plains", "forest", "hills", "mountain", "ruins", "saltflat"]
 KEEP = ("id", "name", "model", "kind", "tribe", "gen", "parents", "children", "traits", "creed", "goal", "x", "y",
         "energy", "hp", "age", "lifespan", "alive", "inv", "techs", "skills", "notes", "thoughts", "life", "last",
         "born", "died", "cause", "kills", "sick")
-HEAD = ("birth", "death", "invent", "tribe", "discover", "drought", "sickness", "season", "era", "arrive", "promise")
+HEAD = ("birth", "death", "invent", "tribe", "discover", "drought", "sickness", "season", "era", "arrive", "promise", "intervention", "adopt")
 _cache = {"t": 0.0, "body": {}}
 _lock = threading.Lock()
 
@@ -60,6 +60,7 @@ def state():
         "models": json.loads(meta.get("models", "{}")), "usage": json.loads(meta.get("usage", "{}")),
         "agents": agents, "acts": ws.get("acts", {}), "causes": ws.get("causes", {}), "opps": ws.get("opps", {}),
         "drought": ws.get("drought"), "cap_hits": ws.get("cap_hits", 0),
+        "interventions": ws.get("interventions", {}), "cap_refused": ws.get("cap_refused", {}),
         "total_beings": db.execute("SELECT COUNT(*) FROM agents").fetchone()[0],
         "stats": stats,
         "events": db.execute("SELECT id,tick,kind,actor,x,y,text FROM events ORDER BY id DESC LIMIT 250").fetchall(),

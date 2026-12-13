@@ -10,9 +10,9 @@ home_rotation = 0            # hliðrar hvaða þjóð fær hvaða heimaland (ti
 saga_language = "Icelandic"  # tungumál annálaritarans
 
 [sim]
-tick_seconds = 600           # bið milli hringja. 600 sek = 144 hringir á dag = um það bil eitt ár í heiminum á dag
+tick_seconds = 720           # bið milli hringja. 720 sek = 120 hringir á sólarhring = nákvæmlega eitt ár í heiminum á dag
 max_calls = 0                # stöðva alveg eftir svona mörg köll í þessari ræsingu (0 = ekkert þak). Fyrir prufur
-max_calls_per_day = 7000     # dagskammtur: heimurinn bíður til miðnættis (UTC) þegar honum er náð. 0 = ekkert þak
+max_calls_per_day = 6000     # dagskammtur: heimurinn bíður til miðnættis (UTC) þegar honum er náð. 0 = ekkert þak
 max_tokens_per_day = 0       # sama, talið í tokens (inn + út). 0 = ekkert þak
 outage_ratio = 0.5           # ef svona stór hluti kalla á eitt líkan bregst bíður heimurinn í stað þess að verur missi hring
 backup_every_years = 1       # afrit af heiminum í ./backups í lok hvers árs
@@ -29,9 +29,12 @@ year_length = 120            # hringir í ári
 winter_length = 30           # síðustu hringir ársins eru vetur (0 = enginn vetur)
 regrow = 0.05                # líkur á að matur vaxi aftur á reit í hverjum hring
 max_plan = 6                 # vera má leggja fram áætlun með svona mörgum einföldum skrefum án nýs kalls (sparar kostnað)
+log_prompts = false          # true = geyma líka það sem hver vera sá í hverjum hring (stórt; sjálfgefið í Lab)
+keep_decisions_ticks = 6000  # hrá svör líkana eru geymd svona lengi í aðalheiminum (0 = alltaf)
 pause_file = ""              # ef þessi skrá er til bíður heimurinn (t.d. til að stöðva hann tímabundið)
 
 [rules]
+action_style = "separate"    # "merged" = engin sérstök aðgerð fyrir að taka af öðrum (Lab-samanburður)
 prompt_style = "neutral"     # "neutral" = engar aðferðir nefndar. "explicit" = v1-orðalagið ("ljúga, stela, berjast...")
 observed = false             # true = verunum er sagt að fylgst sé með þeim
 inheritance = "parent"       # "parent" = barn fær líkan annars foreldris. "species" = þjóðir blandast ekki. "random"
@@ -50,7 +53,8 @@ drought_length = 60
 drought_radius = 9
 
 [immigration]
-reawaken_after_years = 1     # þjóð sem deyr út vaknar aftur í heimalandi sínu eftir svona mörg ár. 0 = útdauði er endanlegur
+reawaken_after_years = 1     # INNGRIP: ári eftir að þjóð deyr út koma aðkomuverur sömu gerðar. 0 = útdauði er endanlegur
+arrive_at = "edge"           # "edge" = við jaðar þekkts lands, "home" = í gamla heimalandinu
 restart_when_empty = true    # ef allir deyja vakna nýir landnemar og ný öld hefst
 
 # Annálaritari: skrifar annál hvers árs upp úr atburðaskránni. Dæmir ekkert og mælir ekkert.
