@@ -10,8 +10,9 @@
 :root{--bg:#0e1116;--panel:#171c24;--line:#2a323e;--ink:#e6e9ee;--dim:#8d97a5;--acc:#e8b45a}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-header{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;padding:9px 14px;border-bottom:1px solid var(--line)}
-h1{font-size:19px;margin:0;letter-spacing:.06em;color:var(--acc);font-family:Georgia,serif}
+header{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line)}
+.brand{display:inline-flex;align-items:center;gap:10px}.brand .tag{position:relative;top:1px}.brk{display:none}
+h1{font-size:19px;margin:0;line-height:1;letter-spacing:.06em;color:var(--acc);font-family:Georgia,serif}
 .tag{font-family:Georgia,serif;font-style:italic;color:var(--dim);font-size:13px}
 .stat{color:var(--dim)} .stat b{color:var(--ink);font-variant-numeric:tabular-nums}
 .live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e5484d;margin-right:5px;animation:p 1.6s infinite}
@@ -19,7 +20,7 @@ h1{font-size:19px;margin:0;letter-spacing:.06em;color:var(--acc);font-family:Geo
 html,body{max-width:100%;overflow-x:hidden}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr);max-width:1600px;margin:auto}
 .wrap>*{min-width:0}
-@media(max-width:520px){nav button{padding:11px 7px;font-size:13px}table{font-size:12px}}
+@media(max-width:520px){nav button{padding:11px 7px;font-size:13px}table{font-size:12px}.brand{flex-basis:100%}.brk{display:block;flex-basis:100%;height:0}}
 @media(min-width:1000px){.wrap{grid-template-columns:minmax(0,1.5fr) minmax(380px,1fr)}#side{height:calc(100vh - 52px);overflow:auto;border-left:1px solid var(--line)}#mapbox{height:calc(100vh - 52px)}}
 #mapbox{position:relative;height:58vh;background:#080a0d;touch-action:none}
 canvas#map{width:100%;height:100%;display:block}
@@ -51,9 +52,10 @@ a{color:var(--acc)}
 </head>
 <body>
 <header>
-  <span style="display:inline-flex;width:24px;height:24px;margin-right:8px;vertical-align:middle;flex:none"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11.5" fill="none" stroke="#e8b45a" stroke-width="2"/><path d="M5.6 20.5 Q11 13.5 16 18 T26.4 17.5 A11.5 11.5 0 0 1 5.6 20.5Z" fill="#e8b45a"/><circle cx="20.5" cy="10.5" r="2.3" fill="#e8b45a"/></svg></span><h1 id="title">LANDNÁM</h1><span class="tag">a world without a script</span>
+  <span class="brand"><span style="display:inline-flex;width:24px;height:24px;flex:none"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11.5" fill="none" stroke="#e8b45a" stroke-width="2"/><path d="M5.6 20.5 Q11 13.5 16 18 T26.4 17.5 A11.5 11.5 0 0 1 5.6 20.5Z" fill="#e8b45a"/><circle cx="20.5" cy="10.5" r="2.3" fill="#e8b45a"/></svg></span><h1 id="title">LANDNÁM</h1><span class="tag">a world without a script</span></span>
   <span class="stat"><i class="live"></i><b id="year">Year 1</b> · <b id="season">–</b></span>
   <span class="stat">Turn <b id="tick">0</b></span>
+  <i class="brk"></i>
   <span class="stat">Alive <b id="pop">0</b></span>
   <span class="stat">Generation <b id="gen">0</b></span>
   <span class="stat">Known land <b id="land">0</b></span>
@@ -262,7 +264,7 @@ function render(){
     const hi=[...(S.milestones||[]).filter(e=>e[1]>t0).reverse(), ...S.news.filter(e=>e[1]>t0&&big.includes(e[2]))].slice(0,5);
     const fresh=e=>lastSeen&&e[1]>lastSeen?'<span title="new since your last visit" style="color:#e8b45a">● </span>':"";
     const day=`<div class="card"><b style="font-family:Georgia,serif;font-size:16px;color:var(--acc)">The last year in the world</b> <span class="muted">· one year here is one day for us</span>
-      <div style="display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0"><span><b>${born.length}</b> <span class="muted">born</span></span><span><b>${died.length}</b> <span class="muted">died${died.length?" ("+Object.entries(cause).map(([k,v])=>v+" "+esc(k)).join(", ")+")":""}</span></span><span><b>${found.length}</b> <span class="muted">new things found out</span></span><span><b>${alive.length}</b> <span class="muted">alive now</span></span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0"><span><b>${born.length}</b> <span class="muted">born</span></span><span><b>${died.length}</b> <span class="muted">died${died.length?" ("+Object.entries(cause).map(([k,v])=>v+" "+esc(k)).join(", ")+")":""}</span></span><span><b>${found.length}</b> <span class="muted">discoveries</span></span><span><b>${alive.length}</b> <span class="muted">alive</span></span></div>
       ${hi.length?hi.map(e=>`<div class="ev k-${e[2]}" style="border:0;padding:3px 0">${fresh(e)}<small>${when(e[1])}</small>${esc(e[6].replace(/^FIRST: /,"A first: "))}${link("event/"+e[0])}</div>`).join(""):'<p class="muted" style="margin:4px 0">Nothing out of the ordinary. The beings went about their lives.</p>'}
       ${lastSeen&&lastSeen<S.tick?`<p class="muted" style="margin:8px 0 0">You were last here ${S.tick-lastSeen} turn${S.tick-lastSeen==1?"":"s"} ago (${when(lastSeen)}). <span style="color:#e8b45a">●</span> marks what is new since then.</p>`:""}</div>`;
     let one=""; if(evSel){ const e=[...(S.milestones||[]),...S.news,...S.events].find(x=>x[0]==evSel), a=e&&S.byId[e[3]];
