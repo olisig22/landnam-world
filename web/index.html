@@ -87,14 +87,16 @@ const TR={curiosity:"forvitni",sociability:"félagslyndi",aggression:"árásargi
 const GW={size:["lítil","meðalstór","hávaxin"],limbs:["fjórir útlimir","sex útlimir","margir útlimir"],hue:["öskugrá","okkurgul","græn","blá","fjólublá","rauð"],skin:["slétt húð","hreistur","feldur"],eyes:["tvö augu","fjögur augu","mörg augu"],voice:["djúp rödd","skær rödd","há rödd"]};
 const body=a=>Object.keys(GW).map(k=>GW[k][Math.min(GW[k].length-1,Math.floor(((a.look||{})[k]??.5)*GW[k].length))]).join(", ");
 const GLY={shelter:"⌂",grow:"❖",hold:"▣",sign:"ᛝ",none:"✦"};
-let TILES=new Map(), tsince=-1, S=null, sel=null, bio={}, cam={x:0,y:0,z:14}, fitted=false, lastEv=0, fx=[], pos={}, tab="news", allNews=false;
+let STATIC=null, TILES=new Map(), tsince=-1, S=null, sel=null, bio={}, cam={x:0,y:0,z:14}, fitted=false, lastEv=0, fx=[], pos={}, tab="news", allNews=false;
 const cv=$("map"), g=cv.getContext("2d");
 const col=m=>(S.models[m]||{}).color||"#999";
 const yr=t=>Math.floor((Math.max(1,t)-1)/S.year_length)+1, when=t=>`Ár ${yr(t)} · h. ${t}`;
 
 async function poll(){
   try{
-    const d=await (await fetch("api/state?since="+tsince,{cache:"no-store"})).json(), now=performance.now();
+    let d; const now=performance.now();
+    if(STATIC!==true){ try{ const r=await fetch("api/state?since="+tsince,{cache:"no-store"}); if(!r.ok) throw 0; d=await r.json(); STATIC=false; }catch(e){ if(STATIC===false) throw e; STATIC=true; } }
+    if(STATIC===true){ d=await (await fetch("state.json?t="+Date.now(),{cache:"no-store"})).json(); TILES.clear(); }
     for(const t of d.tiles) TILES.set(t[0]+","+t[1],t);
     if(d.tiles.length||!S) d.tiles=[...TILES.values()]; else d.tiles=S.tiles;
     tsince=d.tick;
@@ -160,7 +162,7 @@ $("zin").onclick=()=>cam.z=Math.min(60,cam.z*1.4);$("zout").onclick=()=>cam.z=Ma
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.t));
 function show(t){tab=t;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t==t));document.querySelectorAll(".tab").forEach(d=>d.classList.toggle("on",d.id=="t-"+t));render();}
 async function pick(id){sel=id;const a=S.byId[id];if(a&&a.alive){cam.x=a.x+.5;cam.y=a.y+.5;if(cam.z<12)cam.z=16;}show("being");
-  try{bio[id]=(await (await fetch("api/being?id="+id)).json()).events;render();}catch(e){}}
+  try{bio[id]=(await (await fetch(STATIC?"being/"+id+".json?t="+Date.now():"api/being?id="+id)).json()).events;render();}catch(e){}}
 window.pick=pick; window.setNews=v=>{allNews=v;render()}; window.back=()=>{sel=null;render()};
 
 function render(){

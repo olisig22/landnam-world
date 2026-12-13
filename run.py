@@ -21,6 +21,7 @@ try:
 except ModuleNotFoundError:  # Python < 3.11: pip install tomli
     import tomli as tomllib
 
+from landnam import live
 from landnam.engine import Engine, Outage
 
 ap = argparse.ArgumentParser()
@@ -41,6 +42,9 @@ day_tokens_cap = 0 if args.mock else int(sim.get("max_tokens_per_day", 0))
 backup_years = int(sim.get("backup_every_years", 1))
 backup_keep = int(sim.get("backup_keep", 3))
 pause_file = sim.get("pause_file", "")
+export_dir = os.environ.get("LANDNAM_EXPORT_DIR") or sim.get("export_dir", "")
+WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "index.html")
+seen = set()
 
 
 def today():
@@ -96,6 +100,7 @@ try:
         t0, (c0, k0) = time.time(), usage_now()
         try:
             eng.step()
+            seen = {r[0] for r in eng.db.execute("SELECT DISTINCT actor FROM events WHERE tick=?", (eng.tick,)) if r[0]}
             wait, crashes = 60, 0
         except Outage as e:
             print(f"outage: {e}; waiting {wait}s", flush=True)
@@ -112,6 +117,11 @@ try:
             eng.set_status("Villa í vélinni; reynt aftur.")
             time.sleep(0 if args.mock else 30)
             continue
+        if export_dir:
+            try:
+                live.export(args.db, export_dir, WEB, seen)
+            except Exception:
+                traceback.print_exc()
         c1, k1 = usage_now()
         day_calls, day_tokens = day_calls + c1 - c0, day_tokens + k1 - k0
         set_meta(day=day, day_calls=day_calls, day_tokens=day_tokens)
