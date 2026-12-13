@@ -43,10 +43,12 @@ REPEATABLE = ("move", "gather", "rest")
 PLANNABLE = ("move", "gather", "rest", "eat", "search", "take", "put", "store")
 SYL = ["ka", "el", "mi", "ra", "tho", "un", "sha", "ve", "or", "ix", "na", "ly", "du", "ae", "ro",
        "zen", "ha", "ki", "mo", "su", "ta", "yl", "be", "gra", "ny", "os", "ul", "fe", "wi", "qo"]
-GENES = ("size", "limbs", "hue", "skin", "eyes", "voice")
+GENES = ("size", "limbs", "hue", "skin", "eyes", "voice", "form", "crown")
 GENE_WORDS = {"size": ("small", "mid-sized", "towering"), "limbs": ("four-limbed", "six-limbed", "many-limbed"),
-              "hue": ("ash-grey", "ochre", "green", "blue", "violet", "red"), "skin": ("smooth", "scaled", "furred"),
-              "eyes": ("two-eyed", "four-eyed", "many-eyed"), "voice": ("low-voiced", "clear-voiced", "high-voiced")}
+              "hue": ("red", "yellow", "green", "teal", "blue", "violet"), "skin": ("smooth", "scaled", "furred"),
+              "eyes": ("two-eyed", "four-eyed", "many-eyed"), "voice": ("low-voiced", "clear-voiced", "high-voiced"),
+              "form": ("round-bodied", "tall-bodied", "broad-bodied", "segmented"),
+              "crown": ("bare-headed", "horned", "crested", "stalk-headed")}
 PEOPLES = ["Emberfolk", "Mosskin", "Tidewalkers", "Stoneborn", "Skywatchers", "Duskers",
            "Reedfolk", "Frostkin", "Thornkin", "Saltborn"]
 
@@ -209,7 +211,12 @@ class Engine:
                     name = "".join(g.choice(SYL) for _ in range(g.choice((2, 3)))).title() + g.choice(("ar", "in", "ir", "un"))
                 self.people[k] = name
             if k not in self.looks:
-                self.looks[k] = {x: round(g.random(), 2) for x in GENES}
+                # a new people's body is drawn so that it differs clearly, above all in colour, from those
+                # already in the world
+                def apart(c):
+                    return min((sum(abs(c[x] - o.get(x, .5)) for x in GENES) / len(GENES) + 3 * abs(c["hue"] - o.get("hue", .5))
+                                for o in self.looks.values()), default=0)
+                self.looks[k] = max(({x: round(g.random(), 2) for x in GENES} for _ in range(24)), key=apart)
         self.clients = {(k, m.model): m for k, m in self.models.items()}
         self.force_mock = force_mock
         sa = 2 * math.pi * _h(self.seed, 5, 11)

@@ -86,27 +86,42 @@ const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,
 const BIO=["#17344f","#55783a","#2c5630","#786e58","#8b8c93","#6a4d7c","#d9d2bd"], BIOW=["#1c3a55","#8d9a8a","#5d7466","#96928a","#b4b6bd","#84749a","#e6e2d6"];
 const EFF={gather_food:"more food",gather_wood:"more wood",gather_stone:"more stone, ore and salt",travel:"easier travel",vision:"sees further",carry:"carries more",force:"strikes harder",defense:"better defence",cross_water:"crosses water",metabolism:"uses less energy",healing:"heals faster",none:"custom or idea"};
 const TR={curiosity:"curiosity",sociability:"sociability",aggression:"aggression",honesty:"honesty",greed:"greed"};
-const GW={size:["small","mid-sized","towering"],limbs:["four limbs","six limbs","many limbs"],hue:["ash-grey","ochre","green","blue","violet","red"],skin:["smooth skin","scales","fur"],eyes:["two eyes","four eyes","many eyes"],voice:["low voice","clear voice","high voice"]};
+const GW={size:["small","mid-sized","towering"],form:["round body","tall body","broad body","segmented body"],limbs:["four limbs","six limbs","many limbs"],hue:["red","yellow","green","teal","blue","violet"],skin:["smooth skin","scales","fur"],eyes:["two eyes","four eyes","many eyes"],crown:["bare head","horns","crest","head-stalks"],voice:["low voice","clear voice","high voice"]};
 const body=a=>Object.keys(GW).map(k=>GW[k][Math.min(GW[k].length-1,Math.floor(((a.look||{})[k]??.5)*GW[k].length))]).join(", ");
 const GLY={shelter:"⌂",grow:"❖",hold:"▣",sign:"ᛝ",none:"✦"};
 let STATIC=null, TILES=new Map(), tsince=-1, S=null, sel=null, bio={}, cam={x:0,y:0,z:14}, fitted=false, lastEv=0, fx=[], pos={}, tab="news", allNews=false;
 const cv=$("map"), g=cv.getContext("2d");
-const HUES=[[30,6],[42,55],[115,45],[215,55],[275,50],[2,60]];
+const hcol=(L,l=56)=>`hsl(${Math.round(300*((L||{}).hue??.5))} 62% ${l}%)`;
 function portrait(a,px){ const L=a.look||{}, q=k=>L[k]??.5, b=(k,n)=>Math.min(n-1,Math.floor(q(k)*n));
-  const [h0,sat]=HUES[b("hue",6)], h=h0+(q("hue")*6%1-.5)*14, fill=`hsl(${h} ${sat}% 52%)`, dark=`hsl(${h} ${sat}% 30%)`, lite=`hsl(${h} ${sat}% 70%)`;
-  const sz=[.62,.8,1][b("size",3)], rx=30*sz, ry=38*sz, cx=60, cy=64-ry*.1, nl=[4,6,10][b("limbs",3)], ne=[2,4,7][b("eyes",3)], sk=b("skin",3), vo=b("voice",3);
-  let o=`<svg viewBox="0 0 120 120" width="${px}" height="${px}" style="flex:none;background:#0d1117;border-radius:10px;border:1px solid #232b36">`;
-  for(let i=0;i<nl;i++){ const side=i%2?1:-1, t=(Math.floor(i/2)+.5)/(nl/2), y0=cy-ry*.45+t*ry*1.3, x0=cx+side*rx*Math.sqrt(Math.max(.05,1-((y0-cy)/ry)**2))*.9, len=ry*(.55+.25*t);
-    o+=`<path d="M${x0} ${y0} q${side*len*.7} ${len*.1} ${side*len*.6} ${len*.9}" fill="none" stroke="${dark}" stroke-width="${3.2*sz+1}" stroke-linecap="round"/>`; }
-  if(sk==2) for(let i=0;i<34;i++){ const t=i/34*6.283, x=cx+Math.cos(t)*rx, y=cy+Math.sin(t)*ry; o+=`<path d="M${x} ${y} l${Math.cos(t)*6} ${Math.sin(t)*6}" stroke="${lite}" stroke-width="1.6" stroke-linecap="round"/>`; }
-  o+=`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}" stroke="${dark}" stroke-width="2"/>`;
-  if(sk==1) for(let r=0;r<4;r++) for(let c=-2;c<=2;c++){ const x=cx+c*rx*.36+(r%2?rx*.18:0), y=cy+ry*(.05+r*.2); if(((x-cx)/rx)**2+((y-cy)/ry)**2<.72) o+=`<path d="M${x-5} ${y} q5 6 10 0" fill="none" stroke="${dark}" stroke-width="1.3"/>`; }
-  for(let i=0;i<ne;i++){ const row=ne==7?(i<3?0:i<5?1:2):Math.floor(i/2), n=ne==7?[3,2,2][row]:2, j=ne==7?i-[0,3,5][row]:i%2, x=cx+(j-(n-1)/2)*rx*.5, y=cy-ry*.5+row*ry*.24, r=ne==2?4.6*sz+1:3.2*sz+.8;
-    o+=`<circle cx="${x}" cy="${y}" r="${r}" fill="#f4f1e8"/><circle cx="${x}" cy="${y}" r="${r*.45}" fill="#111"/>`; }
-  const my=cy+ry*.62; for(let i=1;i<=3;i++){ const g=[9,6,3.5][vo]*i; o+=`<path d="M${cx-g*.8} ${my+g} q${g*.8} ${g*.5} ${g*1.6} 0" fill="none" stroke="#9aa6b5" stroke-width="${[2.2,1.5,1][vo]}" opacity="${.8-i*.2}" stroke-linecap="round"/>`; }
+  const fill=hcol(L,54), dark=hcol(L,30), lite=hcol(L,74), P=(d,w,c=dark,f="none")=>`<path d="${d}" fill="${f}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const sz=[.6,.8,1][b("size",3)], form=b("form",4), nl=b("limbs",3), ne=[2,4,7][b("eyes",3)], sk=b("skin",3), vo=b("voice",3), cr=b("crown",4);
+  const [rx,ry]=[[30,30],[19,40],[42,23],[22,38]][form].map(v=>v*sz), cx=60, cy=62;
+  // body outline as a list of ellipses (segmented bodies have three)
+  const segs=form==3?[[cx,cy-ry*.62,rx*.8,ry*.36],[cx,cy,rx,ry*.4],[cx,cy+ry*.64,rx*.86,ry*.38]]:[[cx,cy,rx,ry]];
+  const edge=(y)=>{ let m=0; for(const [x0,y0,a1,b1] of segs){ const u=(y-y0)/b1; if(Math.abs(u)<1) m=Math.max(m,a1*Math.sqrt(1-u*u)); } return m||rx*.5; };
+  const gid="g"+Math.round(q("hue")*1e4)+"_"+Math.round(q("size")*1e3);
+  let o=`<svg viewBox="0 0 120 120" width="${px}" height="${px}" style="flex:none;border-radius:12px;border:1px solid #232b36;background:radial-gradient(circle at 50% 42%,${hcol(L,16)} 0%,#0a0c10 72%)"><defs><radialGradient id="${gid}" cx="38%" cy="28%" r="80%"><stop offset="0" stop-color="${hcol(L,76)}"/><stop offset=".55" stop-color="${fill}"/><stop offset="1" stop-color="${hcol(L,34)}"/></radialGradient><filter id="${gid}f" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.5"/></filter></defs><ellipse cx="60" cy="${62}" rx="${rx+10}" ry="${ry+10}" fill="${hcol(L,50)}" opacity=".28" filter="url(#${gid}f)"/>`;
+  const top=cy-ry, bot=cy+ry, lw=3*sz+1.5;
+  if(nl==0){ // four limbs: two legs to stand on, two arms
+    for(const sd of [-1,1]){ o+=P(`M${cx+sd*rx*.45} ${bot-4} v${13*sz+4} h${sd*6}`,lw+1); const y=cy-ry*.1; o+=P(`M${cx+sd*edge(y)*.95} ${y} q${sd*14*sz} ${2} ${sd*12*sz} ${16*sz}`,lw); } }
+  else if(nl==1){ // six limbs: three jointed ones a side
+    for(const sd of [-1,1]) for(let i=0;i<3;i++){ const y=cy-ry*.5+i*ry*.5, x=cx+sd*edge(y)*.95; o+=P(`M${x} ${y} l${sd*13*sz} ${-5*sz} l${sd*5*sz} ${15*sz}`,lw*.8); } }
+  else { // many limbs: a fringe of trailing arms beneath
+    for(let i=0;i<9;i++){ const x=cx+(i-4)/4*rx*.9, len=(12+((i*7)%5)*2)*sz+4; o+=P(`M${x} ${bot-5} q${(i%2?4:-4)} ${len*.5} 0 ${len}`,lw*.6); } }
+  if(cr==1) for(const sd of [-1,1]) o+=P(`M${cx+sd*rx*.3} ${top+5} l${sd*9*sz} ${-15*sz} l${-sd*2} ${13*sz}Z`,1.5,dark,lite);
+  if(cr==2) o+=P(`M${cx-rx*.45} ${top+6} l${rx*.15} ${-10*sz} l${rx*.15} ${7*sz} l${rx*.15} ${-13*sz} l${rx*.15} ${13*sz} l${rx*.15} ${-7*sz} l${rx*.15} ${10*sz}Z`,1.5,dark,lite);
+  if(cr==3) for(const sd of [-1,1]){ o+=P(`M${cx+sd*rx*.25} ${top+4} q${sd*3} ${-12*sz} ${sd*11*sz} ${-17*sz}`,2); o+=`<circle cx="${cx+sd*(rx*.25+11*sz)}" cy="${top+4-17*sz}" r="${2.6*sz+1}" fill="${lite}"/>`; }
+  if(sk==2) for(const [x0,y0,a1,b1] of segs) for(let i=0;i<30;i++){ const t=i/30*6.283, x=x0+Math.cos(t)*a1, y=y0+Math.sin(t)*b1; o+=P(`M${x} ${y} l${Math.cos(t)*5.5} ${Math.sin(t)*5.5}`,1.5,lite); }
+  for(const [x0,y0,a1,b1] of segs) o+=`<ellipse cx="${x0}" cy="${y0}" rx="${a1}" ry="${b1}" fill="url(#${gid})" stroke="${dark}" stroke-width="2"/>`;
+  if(sk==1) for(const [x0,y0,a1,b1] of segs.slice(form==3?1:0)) for(let r=0;r<3;r++) for(let c=-2;c<=2;c++){ const x=x0+c*a1*.36+(r%2?a1*.18:0), y=y0+b1*(.1+r*.26); if(((x-x0)/a1)**2+((y-y0)/b1)**2<.6) o+=P(`M${x-4} ${y} q4 5 8 0`,1.2); }
+  const [hx,hy,ha,hb]=segs[0], ey=hy-hb*(form==3?.05:.42);
+  for(let i=0;i<ne;i++){ let x,y,r; if(ne==2){ x=hx+(i?1:-1)*ha*.36; y=ey; r=5*sz+1.5; } else if(ne==4){ x=hx+(i-1.5)*ha*.38; y=ey+(i%3?0:2); r=3.4*sz+1; } else { const t=i/7*6.283; x=hx+(i?Math.cos(t)*ha*.36:0); y=ey+(i?Math.sin(t)*hb*.16:0)+hb*.06; r=2.6*sz+.8; }
+    o+=`<circle cx="${x}" cy="${y}" r="${r}" fill="#0b0d10"/><circle cx="${x}" cy="${y}" r="${r*.78}" fill="${hcol({hue:(q("hue")+.5)%1},72)}"/><circle cx="${x}" cy="${y}" r="${r*.32}" fill="#0b0d10"/><circle cx="${x-r*.25}" cy="${y-r*.3}" r="${r*.18}" fill="#fff"/>`; }
+  const my=form==3?hy+hb*.55:cy+ry*.3, mw=[ha*.5,ha*.22,ha*.12][vo];
+  o+= vo==0?P(`M${hx-mw} ${my} q${mw} ${5*sz+2} ${mw*2} 0`,2,"#111") : vo==1?`<ellipse cx="${hx}" cy="${my}" rx="${mw}" ry="${mw*.8}" fill="#111"/>` : P(`M${hx-mw-2} ${my-2} l${mw+2} ${6*sz+2} l${mw+2} ${-6*sz-2}Z`,1,"#111","#f0c040");
   return o+"</svg>"; }
 const BUILD="__BUILD__";
-const col=m=>(S.models[m]||{}).color||"#999";
+const col=m=>{const M=S.models[m]||{}; return M.look&&M.look.hue!=null?hcol(M.look):(M.color||"#999");};
 const yr=t=>Math.floor((Math.max(1,t)-1)/S.year_length)+1, when=t=>`Year ${yr(t)} · turn ${t}`;
 
 async function poll(){
@@ -157,7 +172,7 @@ function draw(){
   for(const f of fx){ const a=S.byId[f.id], p=a&&pos[a.id]?cur(pos[a.id],now):{x:f.x,y:f.y}, x=sx(p.x+.5), y=sy(p.y+.5), u=(now-f.t)/1500;
     if(f.k!="say"&&u<1){ g.strokeStyle=RING[f.k]; g.globalAlpha=1-u; g.lineWidth=2.5; g.beginPath(); g.arc(x,y,z*(.5+u*2.2),0,7); g.stroke(); g.globalAlpha=1; } }
   const occ={}; for(const a of S.agents){ if(!a.alive)continue; const p=cur(pos[a.id],now), kk=Math.round(p.x)+","+Math.round(p.y), nn=occ[kk]=(occ[kk]||0)+1, off=nn>1?(nn%2?1:-1)*Math.ceil((nn-1)/2)*z*.55:0, x=sx(p.x+.5)+off, y=sy(p.y+.5)+(nn>1?(nn%2?-1:1)*z*.3:0), rad=Math.max(3,z*.36), bob=Math.sin(now/400+a.id)*z*.04;
-    g.beginPath(); g.arc(x,y+bob,rad*(0.8+0.5*((a.look||{}).size??.5)),0,7); g.fillStyle=col(a.model); g.fill();
+    g.beginPath(); g.arc(x,y+bob,rad*(0.8+0.5*((a.look||{}).size??.5)),0,7); g.fillStyle=a.look&&a.look.hue!=null?hcol(a.look):col(a.model); g.fill();
     g.lineWidth=a.id===sel?3.5:1.5; g.strokeStyle=a.id===sel?"#fff":"#0b0d10"; g.stroke();
     if(a.energy<25||a.sick){g.strokeStyle=a.sick?"#b6f04a":"#ff5a45";g.lineWidth=1.5;g.beginPath();g.arc(x,y+bob,rad+2.5,0,7);g.stroke();}
     if(z>16){g.fillStyle="#fff";g.font="11px system-ui";g.textBaseline="top";g.fillText(a.name,x,y+rad+2);g.textBaseline="middle";} }
@@ -190,6 +205,7 @@ function render(){
   const stale=S.now-S.heartbeat>Math.max(180,S.tick_seconds*5), st=$("status");
   st.style.display=(S.status||stale)?"block":"none"; st.textContent=S.status||"The world is standing still: the engine has not ticked recently.";
   $("ver").textContent=`Engine ${S.version} · mode: ${S.mode} · prompt ${S.prompt_hash}`;
+  for(const m of Object.values(S.models)) if(m.look&&m.look.hue!=null) m.color=hcol(m.look);
   $("legend").innerHTML=Object.entries(S.models).map(([k,m])=>`<span><i class="dot" style="background:${m.color}"></i>${esc(m.people)} <span class="muted">${(last.pop||{})[k]||0}</span></span>`).join("");
   const top=S.news.find(e=>!["goal","make","build","arrive"].includes(e[2]))||S.news[0];
   $("ticker").innerHTML=top?`<b>${when(top[1])}</b> · ${esc(top[6])}`:"The world has just awoken.";
