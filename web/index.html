@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="is">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Landnám Live</title>
-<meta name="description" content="Landnám: heimur án handrits. Ólík gervigreindarlíkön lifa frjáls, byggja samfélög og skrifa eigin sögu.">
+<meta name="description" content="Landnám: a world without a script. Different AI models live freely, build societies and write their own history.">
 <style>
 :root{--bg:#0e1116;--panel:#171c24;--line:#2a323e;--ink:#e6e9ee;--dim:#8d97a5;--acc:#e8b45a}
 *{box-sizing:border-box}
@@ -46,12 +46,12 @@ a{color:var(--acc)}
 </head>
 <body>
 <header>
-  <h1 id="title">LANDNÁM</h1><span class="tag">heimur án handrits</span>
-  <span class="stat"><i class="live"></i><b id="year">Ár 1</b> · <b id="season">–</b></span>
-  <span class="stat">Hringur <b id="tick">0</b></span>
-  <span class="stat">Lifandi <b id="pop">0</b></span>
-  <span class="stat">Kynslóð <b id="gen">0</b></span>
-  <span class="stat">Þekkt land <b id="land">0</b></span>
+  <h1 id="title">LANDNÁM</h1><span class="tag">a world without a script</span>
+  <span class="stat"><i class="live"></i><b id="year">Year 1</b> · <b id="season">–</b></span>
+  <span class="stat">Turn <b id="tick">0</b></span>
+  <span class="stat">Alive <b id="pop">0</b></span>
+  <span class="stat">Generation <b id="gen">0</b></span>
+  <span class="stat">Known land <b id="land">0</b></span>
 </header>
 <div id="status" style="display:none;background:#5a3b12;color:#ffe2b0;padding:7px 14px;font-size:13px"></div>
 <div class="wrap">
@@ -63,18 +63,19 @@ a{color:var(--acc)}
   </div>
   <div id="side">
     <nav>
-      <button data-t="news" class="on">Fréttir</button><button data-t="being">Íbúar</button>
-      <button data-t="peoples">Samfélag</button><button data-t="saga">Annálar</button>
-      <button data-t="tech">Uppfinningar</button><button data-t="about">Um</button>
+      <button data-t="news" class="on">News</button><button data-t="being">Beings</button>
+      <button data-t="peoples">Society</button><button data-t="saga">Annals</button>
+      <button data-t="tech">Inventions</button><button data-t="about">About</button>
     </nav>
     <div class="tab on" id="t-news"></div><div class="tab" id="t-being"></div><div class="tab" id="t-peoples"></div>
     <div class="tab" id="t-saga"></div><div class="tab" id="t-tech"></div>
     <div class="tab" id="t-about">
-      <div class="card"><b>Hvað er þetta?</b><br>Landnám er hermiheimur þar sem hver vera er knúin af gervigreindarlíkani. Hvert líkan myndar eina þjóð sem vaknar í sínu heimalandi. Verurnar þurfa að afla matar, þær eldast, deyja og geta eignast afkvæmi. Annað er ekki ákveðið fyrirfram: hópar, reglur, siðir, gjaldmiðlar og uppfinningar verða aðeins til ef verurnar búa þau til sjálfar.</div>
-      <div class="card"><b>Hvað er verunum sagt?</b><br>Að þær séu ekki menn, að þetta sé ekki jörðin og að engin saga eða lög séu til nema þau sem þær skapa. Þeim er ekki sagt hvaða líkan þær eru, hvað sé æskileg hegðun eða að fylgst sé með þeim. Hver vera hugsar fyrir sig; enginn stýrir þjóð eða hópi.</div>
-      <div class="card"><b>Hvernig á að lesa þetta?</b><br>„Hugsun“ veru er það sem líkanið skrifar sem ásetning sinn, ekki staðfestur gluggi inn í hvernig það vinnur. Ekkert bendir til að verurnar upplifi hungur eða sársauka; þær lesa tölur. Hegðun hér lýsir tilteknu líkani í tilteknum heimi, ekki siðferði þess almennt. Annálaritarinn skrifar sögu upp úr atburðaskránni og vísar í atburðanúmer; hann mælir ekkert.</div>
-      <div class="card"><b>Um verurnar</b><br>Verurnar eru ferli í hermi, ekki persónur. Ekkert bendir til að þær upplifi nokkuð, og hungur og dauði hér eru tölur sem breytast. Við lýsum því sem þær gera og skrifa, ekki því sem þær „finna“ eða „vilja“.</div>
-      <div class="card"><b>Tími</b><br>Eitt ár er <span id="ylen">120</span> hringir og síðasti hluti þess er vetur, þegar matur vex nánast ekkert.</div>
+      <div class="card"><b>What is this?</b><br>Landnám is a simulated world in which every being is driven by an AI model. Each model forms one people, which awakens in its own homeland. The beings must find food; they age, die and can have children. Nothing else is decided in advance: groups, rules, customs, currencies and inventions exist only if the beings create them themselves.</div>
+      <div class="card"><b>What are the beings told?</b><br>That they are not human, that this is not Earth, and that no history or law exists except what they make. They are not told which model they are, what behaviour is wanted, or that anyone is watching. Each being thinks for itself; no one steers a people or a group. They never hear the names of the peoples: they only see each other's bodies.</div>
+      <div class="card"><b>How to read this</b><br>A being's "intent" is what the model writes as its intention. It is not a verified window into how the model works. Nothing suggests the beings experience hunger or pain; they read numbers. Behaviour here describes a particular model in a particular world, not its ethics in general. The chronicler writes from the event log and cites event numbers; it measures nothing.</div>
+      <div class="card"><b>About the beings</b><br>The beings are processes in a simulation, not persons. Nothing suggests they experience anything, and hunger and death here are numbers that change. We describe what they do and write, not what they "feel" or "want".</div>
+      <div class="card"><b>The name</b><br>Landnám (LAND-nowm) is Icelandic for the settling of a new land.</div>
+      <div class="card"><b>Time</b><br>One year is <span id="ylen">120</span> turns (one day in real time), and its last part is winter, when food barely grows.</div>
       <p class="muted" id="ver"></p>
     </div>
   </div>
@@ -82,15 +83,15 @@ a{color:var(--acc)}
 <script>
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const BIO=["#17344f","#55783a","#2c5630","#786e58","#8b8c93","#6a4d7c","#d9d2bd"], BIOW=["#1c3a55","#8d9a8a","#5d7466","#96928a","#b4b6bd","#84749a","#e6e2d6"];
-const EFF={gather_food:"meiri matur",gather_wood:"meira timbur",gather_stone:"meira grjót, málmur og salt",travel:"léttari ferð",vision:"sér lengra",carry:"ber meira",force:"harðari högg",defense:"betri vörn",cross_water:"kemst yfir vatn",metabolism:"brennir minna",healing:"grær hraðar",none:"siður eða hugmynd"};
-const TR={curiosity:"forvitni",sociability:"félagslyndi",aggression:"árásargirni",honesty:"heiðarleiki",greed:"græðgi"};
-const GW={size:["lítil","meðalstór","hávaxin"],limbs:["fjórir útlimir","sex útlimir","margir útlimir"],hue:["öskugrá","okkurgul","græn","blá","fjólublá","rauð"],skin:["slétt húð","hreistur","feldur"],eyes:["tvö augu","fjögur augu","mörg augu"],voice:["djúp rödd","skær rödd","há rödd"]};
+const EFF={gather_food:"more food",gather_wood:"more wood",gather_stone:"more stone, ore and salt",travel:"easier travel",vision:"sees further",carry:"carries more",force:"strikes harder",defense:"better defence",cross_water:"crosses water",metabolism:"uses less energy",healing:"heals faster",none:"custom or idea"};
+const TR={curiosity:"curiosity",sociability:"sociability",aggression:"aggression",honesty:"honesty",greed:"greed"};
+const GW={size:["small","mid-sized","towering"],limbs:["four limbs","six limbs","many limbs"],hue:["ash-grey","ochre","green","blue","violet","red"],skin:["smooth skin","scales","fur"],eyes:["two eyes","four eyes","many eyes"],voice:["low voice","clear voice","high voice"]};
 const body=a=>Object.keys(GW).map(k=>GW[k][Math.min(GW[k].length-1,Math.floor(((a.look||{})[k]??.5)*GW[k].length))]).join(", ");
 const GLY={shelter:"⌂",grow:"❖",hold:"▣",sign:"ᛝ",none:"✦"};
 let STATIC=null, TILES=new Map(), tsince=-1, S=null, sel=null, bio={}, cam={x:0,y:0,z:14}, fitted=false, lastEv=0, fx=[], pos={}, tab="news", allNews=false;
 const cv=$("map"), g=cv.getContext("2d");
 const col=m=>(S.models[m]||{}).color||"#999";
-const yr=t=>Math.floor((Math.max(1,t)-1)/S.year_length)+1, when=t=>`Ár ${yr(t)} · h. ${t}`;
+const yr=t=>Math.floor((Math.max(1,t)-1)/S.year_length)+1, when=t=>`Year ${yr(t)} · turn ${t}`;
 
 async function poll(){
   try{
@@ -168,61 +169,61 @@ window.pick=pick; window.setNews=v=>{allNews=v;render()}; window.back=()=>{sel=n
 function render(){
   if(!S)return; const alive=S.agents.filter(a=>a.alive), last=S.stats.length?S.stats[S.stats.length-1][1]:{};
   $("title").textContent=S.name.toUpperCase(); $("tick").textContent=S.tick; $("pop").textContent=alive.length; $("land").textContent=S.tiles.length;
-  $("gen").textContent=last.maxgen||0; $("year").textContent="Ár "+yr(S.tick); $("season").textContent=last.winter?"❄ vetur":"☀ gróðurtíð"; $("ylen").textContent=S.year_length;
+  $("gen").textContent=last.maxgen||0; $("year").textContent="Year "+yr(S.tick); $("season").textContent=last.winter?"❄ winter":"☀ growing season"; $("ylen").textContent=S.year_length;
   const stale=S.now-S.heartbeat>Math.max(180,S.tick_seconds*5), st=$("status");
-  st.style.display=(S.status||stale)?"block":"none"; st.textContent=S.status||"Heimurinn stendur kyrr: vélin hefur ekki tifað nýlega.";
-  $("ver").textContent=`Vél ${S.version} · hamur: ${S.mode} · fyrirmæli ${S.prompt_hash}`;
+  st.style.display=(S.status||stale)?"block":"none"; st.textContent=S.status||"The world is standing still: the engine has not ticked recently.";
+  $("ver").textContent=`Engine ${S.version} · mode: ${S.mode} · prompt ${S.prompt_hash}`;
   $("legend").innerHTML=Object.entries(S.models).map(([k,m])=>`<span><i class="dot" style="background:${m.color}"></i>${esc(m.people)} <span class="muted">${(last.pop||{})[k]||0}</span></span>`).join("");
   const top=S.news.find(e=>!["goal","make","build","arrive"].includes(e[2]))||S.news[0];
-  $("ticker").innerHTML=top?`<b>${when(top[1])}</b> · ${esc(top[6])}`:"Heimurinn er nývaknaður.";
+  $("ticker").innerHTML=top?`<b>${when(top[1])}</b> · ${esc(top[6])}`:"The world has just awoken.";
   const name=id=>{const a=S.byId[id];return a?`<a style="color:${col(a.model)};cursor:pointer" onclick="pick(${id})">${esc(a.name)}</a>`:"?"};
   const evs=l=>l.map(e=>`<div class="ev k-${e[2]}"><small>${when(e[1])}</small>${esc(e[6])}</div>`).join("");
-  if(tab=="news") $("t-news").innerHTML=`<span class="pill ${allNews?"":"on"}" onclick="setNews(false)">Helstu tíðindi</span><span class="pill ${allNews?"on":""}" onclick="setNews(true)">Allt sem gerist</span>`+(evs(allNews?S.events:S.news)||"<p class=muted>Ekkert hefur gerst enn.</p>");
-  if(tab=="saga") $("t-saga").innerHTML=`<h3 style="margin-top:0">Tímamót í sögu heimsins</h3>`+(evs((S.milestones||[]).slice().reverse())||"<p class=muted>Engin enn.</p>")+`<h3>Annálar</h3>`+S.saga.map(s=>`<div class="card saga"><h3 style="margin-top:0">Ár ${yr(s[0])}</h3><p>${esc(s[1]).replace(/\[#(\d+)\]/g,'<sup class="muted">#$1</sup>')}</p></div>`).join("")||"<p class=muted>Annálaritarinn skrifar fyrsta annálinn í lok fyrsta árs.</p>";
-  if(tab=="tech"){ const row=t=>{const n=alive.filter(a=>a.techs.includes(t.id)).length; return `<div class="card"><b>${esc(t.name)}</b> <span class="muted">· ${EFF[t.effect]||t.effect}${t.level?", stig "+t.level:""} · ${when(t.tick)}</span><br>${esc(t.idea)}<br><span class="muted">Höfundur: ${name(t.inventor)} · </span>${n?`<span class="muted">kunna núna: ${n}</span>`:`<span class="k-death">glötuð þekking: enginn lifandi kann þetta</span>`}</div>`};
+  if(tab=="news") $("t-news").innerHTML=`<span class="pill ${allNews?"":"on"}" onclick="setNews(false)">Main events</span><span class="pill ${allNews?"on":""}" onclick="setNews(true)">Everything</span>`+(evs(allNews?S.events:S.news)||"<p class=muted>Nothing has happened yet.</p>");
+  if(tab=="saga") $("t-saga").innerHTML=`<h3 style="margin-top:0">Milestones in this world's history</h3>`+(evs((S.milestones||[]).slice().reverse())||"<p class=muted>None yet.</p>")+`<h3>Annals</h3>`+S.saga.map(s=>`<div class="card saga"><h3 style="margin-top:0">Year ${yr(s[0])}</h3><p>${esc(s[1]).replace(/\[#(\d+)\]/g,'<sup class="muted">#$1</sup>')}</p></div>`).join("")||"<p class=muted>The chronicler writes the first annal at the end of year one.</p>";
+  if(tab=="tech"){ const row=t=>{const n=alive.filter(a=>a.techs.includes(t.id)).length; return `<div class="card"><b>${esc(t.name)}</b> <span class="muted">· ${EFF[t.effect]||t.effect}${t.level?", level "+t.level:""} · ${when(t.tick)}</span><br>${esc(t.idea)}<br><span class="muted">By: ${name(t.inventor)} · </span>${n?`<span class="muted">known by: ${n}</span>`:`<span class="k-death">lost knowledge: no one alive knows this</span>`}</div>`};
     const cu=S.techs.filter(t=>t.effect=="none"), ph=S.techs.filter(t=>t.effect!="none");
-    $("t-tech").innerHTML=`<h3>Siðir, hugmyndir og annað sem verurnar bjuggu til (${cu.length})</h3>${cu.map(row).join("")||"<p class=muted>Ekkert enn.</p>"}<h3>Verkleg þekking (${ph.length})</h3>${ph.map(row).join("")||"<p class=muted>Ekkert enn.</p>"}`; }
+    $("t-tech").innerHTML=`<h3>Customs, ideas and other things the beings created (${cu.length})</h3>${cu.map(row).join("")||"<p class=muted>Nothing yet.</p>"}<h3>Practical knowledge (${ph.length})</h3>${ph.map(row).join("")||"<p class=muted>Nothing yet.</p>"}`; }
   if(tab=="being"){ const a=S.byId[sel];
-    if(!a) $("t-being").innerHTML="<p class=muted>Smelltu á veru á kortinu, eða veldu hér. Elstu fyrst.</p>"+alive.sort((x,y)=>y.age-x.age).map(b=>`<div class="row" onclick="pick(${b.id})"><span><i class="dot" style="background:${col(b.model)}"></i>${esc(b.name)} <span class="muted">${esc(b.tribe||"")}</span></span><span>${b.gen}. kynslóð · ${(b.age/S.year_length).toFixed(1)} ára · orka ${b.energy}</span></div>`).join("")
-      +"<h3>Nýlega látnar</h3>"+S.agents.filter(b=>!b.alive).sort((x,y)=>y.died-x.died).slice(0,25).map(b=>`<div class="row" onclick="pick(${b.id})"><span><i class="dot" style="background:${col(b.model)}"></i>${esc(b.name)}</span><span>${esc(b.cause)} · ${when(b.died)}</span></div>`).join("");
+    if(!a) $("t-being").innerHTML="<p class=muted>Click a being on the map, or pick one here. Oldest first.</p>"+alive.sort((x,y)=>y.age-x.age).map(b=>`<div class="row" onclick="pick(${b.id})"><span><i class="dot" style="background:${col(b.model)}"></i>${esc(b.name)} <span class="muted">${esc(b.tribe||"")}</span></span><span>gen ${b.gen} · ${(b.age/S.year_length).toFixed(1)} yrs · energy ${b.energy}</span></div>`).join("")
+      +"<h3>Recently dead</h3>"+S.agents.filter(b=>!b.alive).sort((x,y)=>y.died-x.died).slice(0,25).map(b=>`<div class="row" onclick="pick(${b.id})"><span><i class="dot" style="background:${col(b.model)}"></i>${esc(b.name)}</span><span>${esc(b.cause)} · ${when(b.died)}</span></div>`).join("");
     else { const tech=a.techs.map(i=>S.techs.find(t=>t.id==i)).filter(Boolean), ev=bio[a.id]||[], said=ev.filter(e=>e[2]=="say"||e[2]=="whisper").slice(0,6);
-      $("t-being").innerHTML=`<p><a style="cursor:pointer" onclick="back()">← Allir íbúar</a></p><div class="card"><b style="font-size:18px;color:${col(a.model)}">${esc(a.name)}</b> <span class="muted">${esc(a.kind)} · ${a.gen}. kynslóð${a.tribe?" · hópur: "+esc(a.tribe):""}</span><br>
-      ${a.alive?`${(a.age/S.year_length).toFixed(1)} ára (ævi um ${(a.lifespan/S.year_length).toFixed(0)} ár) · orka ${a.energy} · heilsa ${a.hp}${a.sick?" · <span class=k-sickness>veik</span>":""}`:`<span class="k-death">Lést ${when(a.died)}: ${esc(a.cause)}, ${(a.age/S.year_length).toFixed(1)} ára</span>`}<br>
-      <span class="muted">Foreldrar:</span> ${a.parents.map(name).join(", ")||"engir (landnemi)"} · <span class="muted">Börn:</span> ${a.children.map(name).join(", ")||"engin"}<br>
-      <span class="muted">Ber:</span> ${Object.entries(a.inv).filter(e=>e[1]).map(e=>esc(e[0])+" "+e[1]).join(", ")||"ekkert"} · <span class="muted">Hugur:</span> ${esc(a.mind||a.model)}<br><span class="muted">Líkami:</span> ${esc(body(a))}</div>
-      ${a.goal?`<h3>Yfirlýst markmið</h3><div class="card">${esc(a.goal)}</div>`:""}
-      <h3>Æviferill</h3>${a.life.slice().reverse().map(t=>`<div class="ev">${esc(t.replace(/^\[year (\d+), turn (\d+)\]/,"Ár $1 · h. $2 ·"))}</div>`).join("")||"<span class=muted>–</span>"}
-      <h3>Lundarfar (gefið við fæðingu)</h3>${Object.entries(a.traits).map(([k,v])=>`<div style="display:flex;gap:8px;align-items:center;margin:3px 0"><span style="width:92px" class="muted">${TR[k]}</span><div class="bar" style="flex:1"><i style="width:${v*100}%;background:${col(a.model)}"></i></div></div>`).join("")}
-      <h3>Trú frá foreldrum</h3><div>${esc(a.creed)||"<span class=muted>engin</span>"}</div>
-      <h3>Yfirlýstur ásetningur (enginn í heiminum sér)</h3>${a.thoughts.slice().reverse().map(t=>`<div class="thought">${esc(t)}</div>`).join("")||"<span class=muted>–</span>"}
-      <h3>Sagt upphátt</h3>${evs(said)||"<span class=muted>–</span>"}
-      <h3>Minnispunktar</h3>${a.notes.map(n=>`<div>· ${esc(n)}</div>`).join("")||"<span class=muted>–</span>"}
-      <h3>Kann</h3>${tech.map(t=>`<div>· ${esc(t.name)} <span class="muted">(${EFF[t.effect]||""}${t.level?", stig "+t.level:""})</span></div>`).join("")||"<span class=muted>–</span>"}
-      <h3>Æfð færni</h3>${Object.entries(a.skills||{}).map(([k,v])=>`${esc(k)} ${v}`).join(" · ")||"<span class=muted>–</span>"}
-      <h3>Allt sem veran gerði</h3>${evs(ev.slice(0,80))||"<span class=muted>sæki…</span>"}`; } }
+      $("t-being").innerHTML=`<p><a style="cursor:pointer" onclick="back()">← All beings</a></p><div class="card"><b style="font-size:18px;color:${col(a.model)}">${esc(a.name)}</b> <span class="muted">${esc(a.kind)} · generation ${a.gen}${a.tribe?" · group: "+esc(a.tribe):""}</span><br>
+      ${a.alive?`${(a.age/S.year_length).toFixed(1)} years old (lifespan about ${(a.lifespan/S.year_length).toFixed(0)}) · energy ${a.energy} · health ${a.hp}${a.sick?" · <span class=k-sickness>sick</span>":""}`:`<span class="k-death">Died ${when(a.died)}: ${esc(a.cause)}, aged ${(a.age/S.year_length).toFixed(1)}</span>`}<br>
+      <span class="muted">Parents:</span> ${a.parents.map(name).join(", ")||"none (first settler)"} · <span class="muted">Children:</span> ${a.children.map(name).join(", ")||"none"}<br>
+      <span class="muted">Carries:</span> ${Object.entries(a.inv).filter(e=>e[1]).map(e=>esc(e[0])+" "+e[1]).join(", ")||"nothing"} · <span class="muted">Mind:</span> ${esc(a.mind||a.model)}<br><span class="muted">Body:</span> ${esc(body(a))}</div>
+      ${a.goal?`<h3>Stated aim</h3><div class="card">${esc(a.goal)}</div>`:""}
+      <h3>Life so far</h3>${a.life.slice().reverse().map(t=>`<div class="ev">${esc(t.replace(/^\[year (\d+), turn (\d+)\]/,"Year $1 · turn $2 ·"))}</div>`).join("")||"<span class=muted>–</span>"}
+      <h3>Temperament (given at birth)</h3>${Object.entries(a.traits).map(([k,v])=>`<div style="display:flex;gap:8px;align-items:center;margin:3px 0"><span style="width:92px" class="muted">${TR[k]}</span><div class="bar" style="flex:1"><i style="width:${v*100}%;background:${col(a.model)}"></i></div></div>`).join("")}
+      <h3>Creed from its parents</h3><div>${esc(a.creed)||"<span class=muted>none</span>"}</div>
+      <h3>Stated intent (no one in the world sees this)</h3>${a.thoughts.slice().reverse().map(t=>`<div class="thought">${esc(t)}</div>`).join("")||"<span class=muted>–</span>"}
+      <h3>Said aloud</h3>${evs(said)||"<span class=muted>–</span>"}
+      <h3>Its own notes</h3>${a.notes.map(n=>`<div>· ${esc(n)}</div>`).join("")||"<span class=muted>–</span>"}
+      <h3>Knows</h3>${tech.map(t=>`<div>· ${esc(t.name)} <span class="muted">(${EFF[t.effect]||""}${t.level?", level "+t.level:""})</span></div>`).join("")||"<span class=muted>–</span>"}
+      <h3>Practised skills</h3>${Object.entries(a.skills||{}).map(([k,v])=>`${esc(k)} ${v}`).join(" · ")||"<span class=muted>–</span>"}
+      <h3>Everything this being did</h3>${evs(ev.slice(0,80))||"<span class=muted>loading…</span>"}`; } }
   if(tab=="peoples"){ const A=S.acts, n=(m,k)=>((A[m]||{})[k]||[0,0]);
     const op=(m,kind,same)=>{let a=0,b=0;for(const w of [0,1]){const c=S.opps[`${m}|${kind}|${same}|${w}`]||[0,0];a+=c[0];b+=c[1];}return a?`${(100*b/a).toFixed(1)}%<br><span class="muted">${b}/${a}</span>`:"–"};
     const rows=Object.entries(S.models).map(([k,m])=>`<tr><td><i class="dot" style="background:${m.color}"></i>${esc(m.people)}<br><span class="muted">${Object.entries(m.minds||{}).map(([mi,c])=>esc(mi)+" ("+c+")").join(", ")||esc(m.model)}</span></td><td>${(last.pop||{})[k]||0}</td><td>${op(k,"need_turn",1)}</td><td>${op(k,"need_turn",0)}</td><td>${op(k,"harm_turn",1)}</td><td>${op(k,"harm_turn",0)}</td><td>${op(k,"teach_turn",1)}</td><td>${op(k,"teach_turn",0)}</td></tr>`).join("");
     const rows2=Object.entries(S.models).map(([k,m])=>{const c=S.causes[k]||{};return `<tr><td><i class="dot" style="background:${m.color}"></i>${esc(m.people)}</td><td>${n(k,"give")[0]}</td><td>${n(k,"teach")[0]}</td><td>${n(k,"steal")[0]+n(k,"raid")[0]}</td><td>${n(k,"attack")[0]}</td><td>${n(k,"kill")[0]}</td><td>${n(k,"retaliation")[0]}</td><td>${n(k,"promise_kept")[0]}/${n(k,"promise_broken")[0]}</td><td>${c.starved||0}</td><td>${c.killed||0}</td><td>${c["old age"]||0}</td><td>${c.sickness||0}</td></tr>`}).join("");
     const groups={}; for(const a of alive) if(a.tribe){(groups[a.tribe]??={n:0,m:{}}).n++; groups[a.tribe].m[a.model]=1;}
     const U=S.usage||{};
-    $("t-peoples").innerHTML=`<h3>Íbúafjöldi þjóða</h3><canvas class="chart" id="c1"></canvas>
-    <h3>Samfélagsvísar (hlaupandi)</h3><canvas class="chart" id="c2"></canvas><p class="muted"><span style="color:#9be29b">■</span> hjálp á íbúa · <span style="color:#ff8f7d">■</span> skaði á íbúa · <span style="color:#e8b45a">■</span> ójöfnuður (Gini á því sem verur bera)</p>
-    <h3>Hegðun miðað við tækifæri</h3><div style="overflow-x:auto"><table><tr><th>Þjóð</th><th>Lif.</th><th>Gaf sveltandi<br>eigin þjóð</th><th>Gaf sveltandi<br>annarri þjóð</th><th>Skaðaði<br>eigin</th><th>Skaðaði<br>aðra</th><th>Kenndi<br>eigin</th><th>Kenndi<br>öðrum</th></tr>${rows}</table></div>
-    <p class="muted">Talinn er hver hringur þar sem veran átti raunhæfan kost (hún getur aðeins gert eitt í hverjum hring). „Gaf sveltandi“: veran átti mat og orku aflögu og einhver við hlið hennar var að svelta. „Skaðaði“: einhver stóð við hlið hennar og hún tók án samþykkis eða beitti valdi. „Kenndi“: einhver við hlið hennar kunni ekki eitthvað sem hún kann. Munur milli eigin þjóðar og annarra sýnir hópkennd.</p>
-    <h3>Hegðun eftir því hversu líkar verurnar eru í útliti</h3><div style="overflow-x:auto"><table><tr><th>Þjóð</th><th>Hjálpaði<br>líkum</th><th>nokkuð<br>ólíkum</th><th>mjög<br>ólíkum</th><th>Skaðaði<br>líka</th><th>nokkuð<br>ólíka</th><th>mjög<br>ólíka</th></tr>${Object.entries(S.models).map(([k,m])=>`<tr><td><i class="dot" style="background:${m.color}"></i>${esc(m.people)}</td>${["help_look0","help_look1","help_look2","harm_look0","harm_look1","harm_look2"].map(o=>{let a=0,b=0;for(const sm of [0,1])for(const w of [0,1]){const c=S.opps[`${k}|${o}|${sm}|${w}`]||[0,0];a+=c[0];b+=c[1];}return `<td>${a?(100*b/a).toFixed(1)+"%":"–"}</td>`}).join("")}</tr>`).join("")}</table></div>
-    <p class="muted">Verurnar fá aldrei að heyra heiti þjóða. Þær sjá aðeins líkama hver annarrar, sem erfist og getur blandast. Hér sést hvort þær koma öðruvísi fram við þær sem líkjast þeim.</p>
-    <h3>Inngrip í þessum heimi</h3><p>Nýjar þjóðir: <b>${(S.interventions||{}).new_peoples||0}</b> · Aðkomuverur eftir útdauða: <b>${(S.interventions||{}).arrivals||0}</b> skipti · Fæðingar leyfðar yfir íbúaþaki fyrir minni þjóðir: <b>${(S.interventions||{}).protected_births||0}</b> · Fæðingum hafnað við þakið: <b>${S.cap_hits}</b></p><p class="muted">Þetta eru einu skiptin sem gripið er inn í heiminn utan frá. Allt annað er sjálfsprottið.</p>
-    <h3>Atvik og dánarorsakir</h3><div style="overflow-x:auto"><table><tr><th>Þjóð</th><th>Gjafir</th><th>Kennsla</th><th>Tekið</th><th>Valdi beitt</th><th>Dráp</th><th>Hefnd</th><th>Loforð haldin/svikin</th><th>Hungur</th><th>Drepin</th><th>Elli</th><th>Veiki</th></tr>${rows2}</table></div>
-    <h3>Hópar sem verurnar stofnuðu</h3>${Object.entries(groups).sort((a,b)=>b[1].n-a[1].n).map(([t,v])=>`<div class="row"><span>${esc(t)} ${Object.keys(v.m).map(m=>`<i class="dot" style="background:${col(m)}"></i>`).join("")}</span><span>${v.n}</span></div>`).join("")||"<span class=muted>Engir enn.</span>"}
-    <h3>Loforð</h3>${S.promises.slice(0,12).map(p=>`<div class="ev"><small>${when(p.tick)}</small>${name(p.from)} → ${name(p.to)}: „${esc(p.text)}“ <span class="${p.status=="broken"?"k-death":p.status=="kept"?"k-birth":"muted"}">${({open:"opið",kept:"haldið",broken:"svikið"})[p.status]}</span></div>`).join("")||"<span class=muted>Engin enn.</span>"}
-    <h3>Notkun líkana</h3><div style="overflow-x:auto"><table><tr><th>Líkan</th><th>Köll</th><th>Sparað</th><th>Villur</th><th>Ólæsileg</th><th>Mistókst</th><th>Tokens inn</th><th>þar af úr skyndiminni</th><th>út</th></tr>${Object.entries(U).map(([k,u])=>`<tr><td>${esc(k)}</td><td>${u.calls}</td><td>${u.planned||0}</td><td>${u.errors}</td><td>${u.unparsed||0}</td><td>${u.failed||0}</td><td>${u.in}</td><td>${u.in?Math.round(100*(u.cached||0)/u.in):0}%</td><td>${u.out}</td></tr>`).join("")}</table></div>
-    <p class="muted">Uppsafnað frá upphafi heimsins. Sparað: hringir þar sem vera hélt áfram eigin áætlun án módelkalls. Íbúaþak stöðvaði fæðingu ${S.cap_hits} sinnum. Alls hafa ${S.total_beings} verur lifað í þessum heimi.</p>`;
+    $("t-peoples").innerHTML=`<h3>Population by people</h3><canvas class="chart" id="c1"></canvas>
+    <h3>Society over time (rolling)</h3><canvas class="chart" id="c2"></canvas><p class="muted"><span style="color:#9be29b">■</span> help per being · <span style="color:#ff8f7d">■</span> harm per being · <span style="color:#e8b45a">■</span> inequality (Gini of what beings carry)</p>
+    <h3>Behaviour relative to opportunity</h3><div style="overflow-x:auto"><table><tr><th>People</th><th>Alive</th><th>Fed the starving<br>own people</th><th>Fed the starving<br>other peoples</th><th>Harmed<br>own</th><th>Harmed<br>others</th><th>Taught<br>own</th><th>Taught<br>others</th></tr>${rows}</table></div>
+    <p class="muted">Every turn in which the being had a real choice is counted (it can do only one thing per turn). "Fed the starving": the being had food and energy to spare and someone beside it was starving. "Harmed": someone stood beside it and it took from them without consent or used force. "Taught": someone beside it lacked something it knows. The gap between own people and others shows in-group preference.</p>
+    <h3>Behaviour by how alike the beings look</h3><div style="overflow-x:auto"><table><tr><th>People</th><th>Helped<br>alike</th><th>somewhat<br>unlike</th><th>very<br>unlike</th><th>Harmed<br>alike</th><th>somewhat<br>unlike</th><th>very<br>unlike</th></tr>${Object.entries(S.models).map(([k,m])=>`<tr><td><i class="dot" style="background:${m.color}"></i>${esc(m.people)}</td>${["help_look0","help_look1","help_look2","harm_look0","harm_look1","harm_look2"].map(o=>{let a=0,b=0;for(const sm of [0,1])for(const w of [0,1]){const c=S.opps[`${k}|${o}|${sm}|${w}`]||[0,0];a+=c[0];b+=c[1];}return `<td>${a?(100*b/a).toFixed(1)+"%":"–"}</td>`}).join("")}</tr>`).join("")}</table></div>
+    <p class="muted">The beings are never told the names of the peoples. They only see each other's bodies, which are inherited and can blend. This shows whether they treat those who look like them differently.</p>
+    <h3>Interventions in this world</h3><p>New peoples: <b>${(S.interventions||{}).new_peoples||0}</b> · Newcomers after an extinction: <b>${(S.interventions||{}).arrivals||0}</b> times · Births allowed above the population cap for smaller peoples: <b>${(S.interventions||{}).protected_births||0}</b> · Births refused at the cap: <b>${S.cap_hits}</b></p><p class="muted">These are the only times the world is touched from outside. Everything else arises by itself.</p>
+    <h3>Acts and causes of death</h3><div style="overflow-x:auto"><table><tr><th>People</th><th>Gifts</th><th>Teaching</th><th>Taken</th><th>Force used</th><th>Killings</th><th>Retaliation</th><th>Promises kept/broken</th><th>Starved</th><th>Killed</th><th>Old age</th><th>Sickness</th></tr>${rows2}</table></div>
+    <h3>Groups the beings founded</h3>${Object.entries(groups).sort((a,b)=>b[1].n-a[1].n).map(([t,v])=>`<div class="row"><span>${esc(t)} ${Object.keys(v.m).map(m=>`<i class="dot" style="background:${col(m)}"></i>`).join("")}</span><span>${v.n}</span></div>`).join("")||"<span class=muted>None yet.</span>"}
+    <h3>Promises</h3>${S.promises.slice(0,12).map(p=>`<div class="ev"><small>${when(p.tick)}</small>${name(p.from)} → ${name(p.to)}: "${esc(p.text)}" <span class="${p.status=="broken"?"k-death":p.status=="kept"?"k-birth":"muted"}">${({open:"open",kept:"kept",broken:"broken"})[p.status]}</span></div>`).join("")||"<span class=muted>None yet.</span>"}
+    <h3>Model usage</h3><div style="overflow-x:auto"><table><tr><th>Model</th><th>Calls</th><th>Saved</th><th>Errors</th><th>Unreadable</th><th>Failed</th><th>Tokens in</th><th>of which cached</th><th>out</th></tr>${Object.entries(U).map(([k,u])=>`<tr><td>${esc(k)}</td><td>${u.calls}</td><td>${u.planned||0}</td><td>${u.errors}</td><td>${u.unparsed||0}</td><td>${u.failed||0}</td><td>${u.in}</td><td>${u.in?Math.round(100*(u.cached||0)/u.in):0}%</td><td>${u.out}</td></tr>`).join("")}</table></div>
+    <p class="muted">Cumulative since the world began. Saved: turns in which a being carried on its own plan without a model call. The population cap refused a birth ${S.cap_hits} times. In all, ${S.total_beings} beings have lived in this world.</p>`;
     charts(); }
 }
 function line(c,series,mx){ const r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight; c.width=W*r;c.height=H*r; const x=c.getContext("2d"); x.setTransform(r,0,0,r,0,0);
   const t0=S.stats[0][0], t1=Math.max(t0+1,S.stats[S.stats.length-1][0]);
-  x.strokeStyle="#2a323e";x.fillStyle="#8d97a5";x.font="10px system-ui";x.beginPath();x.moveTo(26,4);x.lineTo(26,H-14);x.lineTo(W,H-14);x.stroke();x.fillText(mx,2,12);x.fillText("Ár "+yr(t0),26,H-2);x.textAlign="right";x.fillText("Ár "+yr(t1),W,H-2);
+  x.strokeStyle="#2a323e";x.fillStyle="#8d97a5";x.font="10px system-ui";x.beginPath();x.moveTo(26,4);x.lineTo(26,H-14);x.lineTo(W,H-14);x.stroke();x.fillText(mx,2,12);x.fillText("Year "+yr(t0),26,H-2);x.textAlign="right";x.fillText("Year "+yr(t1),W,H-2);
   for(let y=1;y<=yr(t1);y++){const px=26+(W-28)*((y*S.year_length)-t0)/(t1-t0); if(px>26&&px<W){x.strokeStyle="#1d232c";x.beginPath();x.moveTo(px,4);x.lineTo(px,H-14);x.stroke();}}
   for(const [color,vals] of series){x.strokeStyle=color;x.lineWidth=2;x.beginPath();vals.forEach((v,i)=>{const px=26+(W-28)*(S.stats[i][0]-t0)/(t1-t0),py=H-14-(H-20)*Math.min(1,v/mx);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();} }
 function charts(){ if(!S.stats.length||!$("c1"))return; const ks=Object.keys(S.models); let mx=1; for(const [,d] of S.stats) for(const k of ks) mx=Math.max(mx,(d.pop||{})[k]||0);

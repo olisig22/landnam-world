@@ -801,7 +801,7 @@ Actions:
         try:
             raw = self.client(a).chat(self._rules, self.identity(a) + "\n\n" + user, ctx)
         except Exception as e:
-            return {"action": "rest", "thought": f"(model error: {clip(e, 120)})", "_err": 1}
+            return {"action": "rest", "thought": f"(model error: {clip(e, 260)})", "_err": 1}
         d = parse_json(raw)
         if d is None:  # fallback is a single rest, recorded as a data-quality event; never re-asked
             d = {"action": "rest", "_bad": 1}
@@ -1560,7 +1560,7 @@ Actions:
             text = (f"Year {y}: {len(alive)} alive, {len(self.tiles)} tiles known. "
                     + ", ".join(f"{n} {k}" for k, n in kinds) + ".")
         else:
-            lang = self.cfg.get("world", {}).get("saga_language", "Icelandic")
+            lang = self.cfg.get("world", {}).get("saga_language", "English")
             try:
                 text = self.gm.chat(
                     f"You are the chronicler of a young world. Write the annal for year {y} (5-8 sentences) in "
@@ -1609,7 +1609,8 @@ Actions:
             self._held = dict(decisions)
             self._held.update({i: d for i, d in fresh.items() if not d.get("_err")})
             self.tick -= 1
-            raise Outage(", ".join(down))
+            why = next((d.get("thought", "") for d in fresh.values() if d.get("_err")), "")
+            raise Outage(", ".join(down) + " " + clip(why, 220))
         self._held = {}
         decisions.update(fresh)
         self.world_events()
