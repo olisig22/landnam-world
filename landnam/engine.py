@@ -1391,8 +1391,10 @@ Actions:
         how = clip(d.get("how"), 8).lower()
         ma, mb = self.mats.get(ka), self.mats.get(kb)
         if not ma or not mb or a.inv.get(ka, 0) < 1 or a.inv.get(kb, 0) < (2 if ka == kb else 1):
-            return self.no("To work things together you must carry one of each. Things you named yourself by "
-                           "'make' cannot be worked.")
+            lack = [k for k in dict.fromkeys((ka, kb)) if k and a.inv.get(k, 0) < 1]  # say which thing is missing
+            return self.no("To work things together you must carry one of each"
+                           + (f"; you carry no {' and no '.join(lack)}" if lack else "")
+                           + ". Things you named yourself by 'make' cannot be worked.")
         res, why = self.craft.outcome(ma, mb, how)
         if how not in PROCESSES or ka == kb:
             return self.no(why)
@@ -1520,7 +1522,10 @@ Actions:
     def do_adopt(self, a, d):
         want = clip(d.get("what"), 40).lower()
         tech = next((t for t in self.techs.values() if t["name"].lower() == want), None)
-        if not tech or tech["effect"] != "none":
+        if not tech:  # said aloud, perhaps, but never made: tell the being so, or it cannot put it right
+            return self.no(f'Nothing called "{clip(d.get("what"), 40)}" has been created. A custom or idea exists only '
+                           "once someone creates it with invent; speaking of it does not create it.")
+        if tech["effect"] != "none":
             return self.no("Only a custom or idea with no physical effect can be adopted by watching; the rest must be taught.")
         if tech["id"] in a.techs:
             return self.no("You already keep that.")
