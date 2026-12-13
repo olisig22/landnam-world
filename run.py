@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Run the world. It is built to run indefinitely and to pick up exactly where it stopped.
+
+  python3 run.py --mock --ticks 300        # free test run with rule-based stand-in minds
+  python3 run.py                           # real run, forever, using config.toml
+  python3 run.py --ticks 100               # real run, 100 turns then stop
+
+While running it: waits (instead of harming the world) when a model cannot be reached, pauses until
+midnight UTC when the daily budget is used up, and keeps rolling yearly backups in ./backups.
+"""
+import argparse
+import datetime
+import glob
+import os
+import sqlite3
+import sys
+import time
+import traceback
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python < 3.11: pip install tomli
+    import tomli as tomllib
+
+from landnam.engine import Engine, Outage
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--config", default="config.toml")
+ap.add_argument("--db", default="landnam.db")
+ap.add_argument("--ticks", type=int, default=0, help="stop after this many turns (0 = run forever)")
+ap.add_argument("--mock", action="store_true", help="replace every model with the free stand-in")
+args = ap.parse_args()
+
+with open(args.config, "rb") as f:
+    cfg = tomllib.load(f)
+sim = cfg.get("sim", {})
+eng = Engine(cfg, args.db, force_mock=args.mock)
+pause = 0 if args.mock else float(sim.get("tick_seconds", 30))
+max_calls = int(sim.get("max_calls", 0))
+day_calls_cap = 0 if args.mock else int(sim.get("max_calls_per_day", 0))
+day_tokens_cap = 0 if args.mock else int(sim.get("max_tokens_per_day", 0))
+backup_years = int(sim.get("backup_every_years", 1))
+backup_keep = int(sim.get("backup_keep", 3))
+pause_file = sim.get("pause_file", "")
+
+
+def today():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+
+
+def usage_now():
+    return (sum(m.calls for m in eng.models.values()),
+            sum(m.tokens_in + m.tokens_out for m in eng.models.values()))
+
+
+def meta(k, default=""):
+    r = eng.db.execute("SELECT v FROM meta WHERE k=?", (k,)).fetchone()
+    return r[0] if r else default
+
+
+def set_meta(**kw):
+    for k, v in kw.items():
+        eng.db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", (k, str(v)))
+    eng.db.commit()
+
+
+def backup():
+    os.makedirs("backups", exist_ok=True)
+    base = os.path.splitext(os.path.basename(args.db))[0]
+    dst = os.path.join("backups", f"{base}_ar_{eng.year() - 1:04d}.db")
+    out = sqlite3.connect(dst)
+    eng.db.backup(out)
+    out.close()
+    for old in sorted(glob.glob(os.path.join("backups", f"{base}_ar_*.db")))[:-backup_keep]:
+        os.remove(old)
+    print(f"backup: {dst}", flush=True)
+
+
+day, day_calls, day_tokens = meta("day"), int(meta("day_calls", 0) or 0), int(meta("day_tokens", 0) or 0)
+if day != today():
+    day, day_calls, day_tokens = today(), 0, 0
+done, wait, crashes = 0, 60, 0
+print(f"Landnám {eng.cfg.get('world', {}).get('name', '')}: turn {eng.tick}, year {eng.year()}, "
+      f"{len(eng.alive())} alive. Mode {eng.mode}.", flush=True)
+try:
+    while not args.ticks or done < args.ticks:
+        if day != today():
+            day, day_calls, day_tokens = today(), 0, 0
+        if (day_calls_cap and day_calls >= day_calls_cap) or (day_tokens_cap and day_tokens >= day_tokens_cap):
+            eng.set_status("Dagskammtur líkanakalla er búinn. Heimurinn heldur áfram á miðnætti (UTC).")
+            time.sleep(60)
+            continue
+        if pause_file and os.path.exists(pause_file):
+            eng.set_status("Heimurinn er í bið að ósk eiganda (hlé-skrá er til staðar).")
+            time.sleep(15)
+            continue
+        t0, (c0, k0) = time.time(), usage_now()
+        try:
+            eng.step()
+            wait, crashes = 60, 0
+        except Outage as e:
+            print(f"outage: {e}; waiting {wait}s", flush=True)
+            eng.set_status(f"Heimurinn bíður: líkan svarar ekki ({e}). Reynt aftur fljótlega.")
+            time.sleep(wait)
+            wait = min(900, wait * 2)
+            continue
+        except Exception:
+            crashes += 1
+            traceback.print_exc()
+            if crashes >= 20:
+                eng.set_status("Vélin stöðvaðist vegna endurtekinnar villu. Sjá log.")
+                sys.exit(1)
+            eng.set_status("Villa í vélinni; reynt aftur.")
+            time.sleep(0 if args.mock else 30)
+            continue
+        c1, k1 = usage_now()
+        day_calls, day_tokens = day_calls + c1 - c0, day_tokens + k1 - k0
+        set_meta(day=day, day_calls=day_calls, day_tokens=day_tokens)
+        done += 1
+        alive = eng.alive()
+        if done % (100 if args.mock else 1) == 0:
+            pop = {}
+            for a in alive:
+                pop[a.model] = pop.get(a.model, 0) + 1
+            print(f"year {eng.year():3d} turn {eng.tick:6d}  alive {len(alive):3d}  {pop}  land {len(eng.tiles)}  "
+                  f"techs {len(eng.techs)}  gen {max([a.gen for a in alive], default=0)}  calls today {day_calls}",
+                  flush=True)
+        if backup_years and not args.mock and eng.tick % (eng.Y() * backup_years) == 0:
+            backup()
+        if max_calls and c1 >= max_calls:
+            print(f"Stopping: reached max_calls ({max_calls}).")
+            break
+        time.sleep(max(0.0, pause - (time.time() - t0)))
+except KeyboardInterrupt:
+    print("Stopped.")

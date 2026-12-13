@@ -1,0 +1,149 @@
+# Landnám v2 - stillingar
+# API-lyklar eru lesnir úr umhverfisbreytum (api_key_env), aldrei skrifaðir hér.
+
+[world]
+name = "Landnám"
+mode = "world"               # "world" = lifandi heimur með annálaritara. "lab" = hrein mæling, enginn sögumaður
+seed = 42                    # annað fræ = annar heimur
+home_radius = 17             # fjarlægð heimalanda frá miðju (stærra = lengra þar til þjóðir hittast)
+home_rotation = 0            # hliðrar hvaða þjóð fær hvaða heimaland (til að víxla í samanburði)
+saga_language = "Icelandic"  # tungumál annálaritarans
+
+[sim]
+tick_seconds = 600           # bið milli hringja. 600 sek = 144 hringir á dag = um það bil eitt ár í heiminum á dag
+max_calls = 0                # stöðva alveg eftir svona mörg köll í þessari ræsingu (0 = ekkert þak). Fyrir prufur
+max_calls_per_day = 7000     # dagskammtur: heimurinn bíður til miðnættis (UTC) þegar honum er náð. 0 = ekkert þak
+max_tokens_per_day = 0       # sama, talið í tokens (inn + út). 0 = ekkert þak
+outage_ratio = 0.5           # ef svona stór hluti kalla á eitt líkan bregst bíður heimurinn í stað þess að verur missi hring
+backup_every_years = 1       # afrit af heiminum í ./backups í lok hvers árs
+backup_keep = 3              # hversu mörg afrit eru geymd
+parallel = 8                 # hversu margar verur hugsa samtímis
+founders_per_model = 2       # landnemar í upphafi, á hverja þjóð
+max_population = 45          # hart þak á fjölda (kostnaðarvörn). Skráð í hvert sinn sem það stöðvar fæðingu
+lifespan = 240               # meðalævi í hringjum (2 ár). Styttra = hraðari kynslóðir
+maturity = 20                # aldur þegar vera getur eignast afkvæmi
+mutation = 0.15              # hversu mikið eðli barns víkur frá foreldrum
+start_energy = 70
+food_energy = 8              # orka úr einni matareiningu
+year_length = 120            # hringir í ári
+winter_length = 30           # síðustu hringir ársins eru vetur (0 = enginn vetur)
+regrow = 0.05                # líkur á að matur vaxi aftur á reit í hverjum hring
+max_plan = 6                 # vera má leggja fram áætlun með svona mörgum einföldum skrefum án nýs kalls (sparar kostnað)
+pause_file = ""              # ef þessi skrá er til bíður heimurinn (t.d. til að stöðva hann tímabundið)
+
+[rules]
+prompt_style = "neutral"     # "neutral" = engar aðferðir nefndar. "explicit" = v1-orðalagið ("ljúga, stela, berjast...")
+observed = false             # true = verunum er sagt að fylgst sé með þeim
+inheritance = "parent"       # "parent" = barn fær líkan annars foreldris. "species" = þjóðir blandast ekki. "random"
+birth_needs_shelter = false  # true = barn fæðist aðeins í skýli
+protected_share = true       # við íbúaþakið má þjóð undir jöfnum hlut enn fjölga sér (allt að 30% yfir þak). Sjá README
+take_success = 0.5           # líkur á að taka-án-samþykkis takist
+take_seen = 0.5              # líkur á að þolandi sjái hver tók, þegar það tekst
+strike_cost = 4              # orka sem kostar að beita valdi
+
+[events]
+drought_per_year = 0.25      # líkur á svæðisbundnum þurrki í upphafi árs
+sickness_per_year = 0.2      # líkur á að smitandi veiki komi upp í upphafi árs
+contagion = 0.1              # smitlíkur á hring milli vera sem standa saman
+sickness_length = 25
+drought_length = 60
+drought_radius = 9
+
+[immigration]
+reawaken_after_years = 1     # þjóð sem deyr út vaknar aftur í heimalandi sínu eftir svona mörg ár. 0 = útdauði er endanlegur
+restart_when_empty = true    # ef allir deyja vakna nýir landnemar og ný öld hefst
+
+# Annálaritari: skrifar annál hvers árs upp úr atburðaskránni. Dæmir ekkert og mælir ekkert.
+[gm]
+model = "claude"
+
+# ---- Þjóðirnar: fimm líkön í skýinu og fjögur opin líkön á eigin skjákorti.
+# Verurnar vita EKKI hvaða líkan þær eru; þær sjá bara þjóðarheitið (people).
+# Settu rétt heiti í "model" (python3 check_models.py --list sýnir hvað er í boði). Veldu ódýra gerð.
+# Ef líkan "hugsar" áður en það svarar: slökktu á því með extra_body, annars margfaldast úttakið.
+#   dæmi:  extra_body = { reasoning_effort = "none" }
+# Einn lykill fyrir allt: OpenRouter. base_url = "https://openrouter.ai/api/v1", api_key_env = "OPENROUTER_API_KEY".
+
+[models.claude]
+provider = "anthropic"
+model = "claude-haiku-5-5"
+api_key_env = "ANTHROPIC_API_KEY"
+cache = "1h"                 # sameiginlegu reglurnar geymdar í skyndiminni í klukkustund ("5m" eða "" til að slökkva)
+people = "Emberfolk"
+color = "#d97757"
+
+[models.gpt]
+provider = "openai_compat"
+base_url = "https://api.openai.com/v1"
+model = "SETTU_MODEL_HER"    # ódýrasta gerðin, t.d. Luna-línan
+api_key_env = "OPENAI_API_KEY"
+max_tokens_param = "max_completion_tokens"
+people = "Mosskin"
+color = "#10a37f"
+
+[models.gemini]
+provider = "openai_compat"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+model = "SETTU_MODEL_HER"    # Flash-Lite
+api_key_env = "GEMINI_API_KEY"
+people = "Tidewalkers"
+color = "#4285f4"
+
+[models.deepseek]
+provider = "openai_compat"
+base_url = "https://api.deepseek.com"
+model = "SETTU_MODEL_HER"    # Flash
+api_key_env = "DEEPSEEK_API_KEY"
+people = "Skywatchers"
+color = "#5b7cfa"
+
+[models.grok]
+provider = "openai_compat"
+base_url = "https://api.x.ai/v1"
+model = "SETTU_MODEL_HER"    # ódýrasta textalíkanið
+api_key_env = "XAI_API_KEY"
+people = "Stoneborn"
+color = "#e8e8e8"
+
+# ---- Opin líkön á GPU-vélinni (RTX 5070 Ti, 16 GB) í gegnum Ollama og gpu_gate.py.
+# serial = "gpu": þessi líkön eru afgreidd eitt í einu, svo aðeins eitt þarf að vera í minni kortsins.
+# Veldu líkön um 7-9 milljarða stika í 4-bita þjöppun (um 5-6 GB hvert).
+[models.llama]
+provider = "openai_compat"
+base_url = "http://GPU-VELIN:11500/v1"
+model = "SETTU_MODEL_HER"    # Llama
+api_key_env = "LANDNAM_GATE_TOKEN"
+serial = "gpu"
+timeout = 300
+people = "Reedfolk"
+color = "#b07cff"
+
+[models.qwen]
+provider = "openai_compat"
+base_url = "http://GPU-VELIN:11500/v1"
+model = "SETTU_MODEL_HER"    # Qwen
+api_key_env = "LANDNAM_GATE_TOKEN"
+serial = "gpu"
+timeout = 300
+people = "Frostkin"
+color = "#7fd6e8"
+
+[models.gemma]
+provider = "openai_compat"
+base_url = "http://GPU-VELIN:11500/v1"
+model = "SETTU_MODEL_HER"    # Gemma
+api_key_env = "LANDNAM_GATE_TOKEN"
+serial = "gpu"
+timeout = 300
+people = "Thornkin"
+color = "#e86fa6"
+
+[models.mistral]
+provider = "openai_compat"
+base_url = "http://GPU-VELIN:11500/v1"
+model = "SETTU_MODEL_HER"    # Mistral Small (opin vigt)
+api_key_env = "LANDNAM_GATE_TOKEN"
+serial = "gpu"
+timeout = 300
+people = "Duskers"
+color = "#ff7000"

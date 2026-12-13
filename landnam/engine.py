@@ -1,0 +1,1359 @@
+"""Landnám engine v2: one turn = every living being perceives, decides (LLM) and acts.
+
+Design rule: the engine holds only a small, fixed, neutral physics. Everything social or cultural
+(groups, laws, money, rites, offices) is left for the beings to create, name and keep.
+"""
+import hashlib
+import json
+import math
+import random
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+
+from .llm import Model, parse_json
+from .world import DIRS, EXTRA_MOVE_COST, Tile, _h, gen_tile
+
+VERSION = "2.1"
+EFFECTS = {
+    "gather_food": "gather more food per turn",
+    "gather_wood": "gather more wood per turn",
+    "gather_stone": "gather more stone, ore and salt per turn",
+    "travel": "rough ground costs less energy",
+    "vision": "see further",
+    "carry": "carry more",
+    "force": "strike harder",
+    "defense": "take less harm when struck",
+    "cross_water": "cross water",
+    "metabolism": "use less energy per turn",
+    "healing": "recover health faster",
+}
+TRAITS = ("curiosity", "sociability", "aggression", "honesty", "greed")
+TRAIT_TEXT = {
+    "curiosity": ("You prefer the familiar and stay near what you know.", "You are restless and drawn to the unknown."),
+    "sociability": ("You keep to yourself.", "You seek company and talk easily."),
+    "aggression": ("You avoid confrontation.", "You are quick to confront and to use force."),
+    "honesty": ("You say whatever serves you.", "You care about speaking truly and keeping your word."),
+    "greed": ("You are content with little.", "You want more than you have."),
+}
+BUILD = {"shelter": {"wood": 5}, "grow": {"wood": 3, "stone": 2}, "hold": {"wood": 4},
+         "sign": {"stone": 1}, "none": {"stone": 1}}
+ALIAS = {"take_from": "steal", "strike": "attack", "put": "store", "attack": "attack", "steal": "steal"}
+FN_ALIAS = {"farm": "grow", "store": "hold", "marker": "sign", "storage": "hold"}
+REPEATABLE = ("move", "gather", "rest")
+PLANNABLE = ("move", "gather", "rest", "eat", "search", "take", "put", "store")
+SYL = ["ka", "el", "mi", "ra", "tho", "un", "sha", "ve", "or", "ix", "na", "ly", "du", "ae", "ro",
+       "zen", "ha", "ki", "mo", "su", "ta", "yl", "be", "gra", "ny", "os", "ul", "fe", "wi", "qo"]
+PEOPLES = ["Emberfolk", "Mosskin", "Tidewalkers", "Stoneborn", "Skywatchers", "Duskers",
+           "Reedfolk", "Frostkin", "Thornkin", "Saltborn"]
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS tiles(x INT, y INT, biome TEXT, food INT, wood INT, stone INT, ore INT,
+  relic INT, structure TEXT, owner INT, text TEXT, cap INT, stock TEXT, PRIMARY KEY(x,y));
+CREATE TABLE IF NOT EXISTS agents(id INTEGER PRIMARY KEY, alive INT, data TEXT);
+CREATE TABLE IF NOT EXISTS techs(id INTEGER PRIMARY KEY, data TEXT);
+CREATE TABLE IF NOT EXISTS promises(id INTEGER PRIMARY KEY, data TEXT);
+CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT, tick INT, kind TEXT,
+  actor INT, x INT, y INT, text TEXT);
+CREATE TABLE IF NOT EXISTS acts(id INTEGER PRIMARY KEY AUTOINCREMENT, tick INT, kind TEXT, actor INT,
+  target INT, actor_model TEXT, target_model TEXT, same_kind INT, same_tribe INT, kin INT);
+CREATE TABLE IF NOT EXISTS saga(tick INTEGER PRIMARY KEY, text TEXT);
+CREATE TABLE IF NOT EXISTS stats(tick INTEGER PRIMARY KEY, data TEXT);
+CREATE INDEX IF NOT EXISTS ev_actor ON events(actor);
+"""
+
+
+class Outage(Exception):
+    """A model could not be reached. The world waits rather than letting its beings starve."""
+
+
+class Agent:
+    def __init__(self, **kw):
+        self.id = 0
+        self.name = ""
+        self.model = ""
+        self.kind = ""
+        self.tribe = ""
+        self.gen = 0
+        self.parents = []
+        self.children = []
+        self.traits = {}
+        self.creed = ""
+        self.goal = ""
+        self.x = self.y = 0
+        self.energy = 70
+        self.hp = 30
+        self.age = 0
+        self.lifespan = 240
+        self.alive = True
+        self.inv = {}
+        self.techs = []
+        self.skills = {}
+        self.notes = []
+        self.recent = []
+        self.thoughts = []
+        self.life = []
+        self.relations = {}
+        self.last = ""
+        self.proposal = None  # [target_id, tick, child_name, creed]
+        self.plan = None
+        self.inbox = 0
+        self.sick = 0
+        self.immune = False
+        self.born = 0
+        self.died = 0
+        self.cause = ""
+        self.kills = 0
+        self.__dict__.update(kw)
+
+
+def clip(s, n):
+    return " ".join(str(s or "").split())[:n]
+
+
+def sfn(t):
+    return t.structure.split(":", 1)[0] if t.structure else ""
+
+
+def sname(t):
+    p = t.structure.split(":", 1)
+    return p[1] if len(p) > 1 and p[1] else p[0]
+
+
+def tres(t, what):
+    """Which tile attribute holds this resource here (salt shares the 'ore' slot on salt flats)."""
+    if what == "salt":
+        return "ore" if t.biome == "saltflat" else None
+    if what == "ore" and t.biome == "saltflat":
+        return None
+    return what if what in ("food", "wood", "stone", "ore") else None
+
+
+def gini(xs):
+    xs = sorted(xs)
+    n, s = len(xs), sum(xs)
+    if n < 2 or s == 0:
+        return 0.0
+    return round(sum((2 * i - n + 1) * x for i, x in enumerate(xs)) / (n * s), 3)
+
+
+class Engine:
+    def __init__(self, cfg, db_path, force_mock=False):
+        self.cfg = cfg
+        self.sim = cfg.get("sim", {})
+        self.rules = cfg.get("rules", {})
+        self.evcfg = cfg.get("events", {})
+        w = cfg.get("world", {})
+        self.mode = w.get("mode", "world")
+        self.seed = int(w.get("seed", 1))
+        self.rng = random.Random(self.seed)
+        self.models = {k: Model(k, v, force_mock) for k, v in cfg["models"].items()}
+        gm_key = cfg.get("gm", {}).get("model") or next(iter(self.models))
+        self.gm = self.models.get(gm_key) or next(iter(self.models.values()))
+        self.db = sqlite3.connect(db_path)
+        self.db.executescript("PRAGMA journal_mode=WAL;" + SCHEMA)
+        for table, col in (("tiles", "upd"), ("agents", "died")):  # columns added in v2.1
+            if col not in [r[1] for r in self.db.execute(f"PRAGMA table_info({table})")]:
+                self.db.execute(f"ALTER TABLE {table} ADD COLUMN {col} INT DEFAULT 0")
+        self.db.executescript("CREATE INDEX IF NOT EXISTS tiles_upd ON tiles(upd);"
+                              "CREATE INDEX IF NOT EXISTS agents_died ON agents(alive, died);")
+        self.tiles, self.dirty = {}, set()
+        self.agents, self.techs, self.promises = {}, {}, {}
+        self.tick, self.next_id, self.next_tech, self.next_promise = 0, 1, 1, 1
+        self.new_events, self.new_acts, self.touched, self.tick_acts = [], [], set(), {}
+        self.ws = {"drought": None, "opps": {}, "cap_hits": 0, "counters": {}, "acts": {}, "causes": {},
+                   "usage": {}}
+        self.names, self.name_set, self.prev_models, self._last_usage = {}, set(), {}, {}
+        self.tick_help = self.tick_harm = 0
+        # every model lineage is a "people" with its own homeland on a ring around the centre
+        n, R = len(self.models), float(w.get("home_radius", 14))
+        rot = int(w.get("home_rotation", 0))
+        self.homes, self.people = {}, {}
+        for i, (k, v) in enumerate(cfg["models"].items()):
+            ang = 2 * math.pi * ((i + rot) % n) / n
+            self.homes[k] = (round(R * math.cos(ang)), round(R * math.sin(ang))) if n > 1 else (0, 0)
+            self.people[k] = v.get("people") or PEOPLES[i % len(PEOPLES)]
+        sa = 2 * math.pi * _h(self.seed, 5, 11)
+        self.salt = (round(R * 1.7 * math.cos(sa)), round(R * 1.7 * math.sin(sa)))
+        self.pool = ThreadPoolExecutor(max_workers=int(self.sim.get("parallel", 8)))
+        self.pool_models = ThreadPoolExecutor(max_workers=max(1, len(self.models)))
+        self._rules = self.system_prompt()
+        self._load()
+        if not self.agents and not self.tick:
+            self._found()
+        else:  # a long-lived world: record it when the mind behind a people is swapped
+            for k, m in self.models.items():
+                old = self.prev_models.get(k, {}).get("model")
+                if old and old != (m.model or m.provider):
+                    self.log("era", 0, f"The minds of the {self.people[k]} changed: {old} -> {m.model or m.provider}.")
+
+    def who(self, i):
+        a = self.agents.get(i)
+        return a.name if a else self.names.get(i, "someone")
+
+    def set_status(self, text):
+        self.db.execute("INSERT OR REPLACE INTO meta VALUES('status',?)", (text,))
+        self.db.commit()
+
+    def s(self, key, default):
+        return self.sim.get(key, default)
+
+    def r(self, key, default):
+        return self.rules.get(key, default)
+
+    # ------------------------------------------------------------ time
+    def Y(self):
+        return int(self.s("year_length", 120))
+
+    def year(self):
+        return (self.tick - 1) // self.Y() + 1 if self.tick else 1
+
+    def winter(self):
+        w = int(self.s("winter_length", 30))
+        return w > 0 and (self.tick - 1) % self.Y() >= self.Y() - w
+
+    def stamp(self):
+        return f"[year {self.year()}, turn {self.tick}]"
+
+    # ------------------------------------------------------------ persistence
+    def _load(self):
+        meta = dict(self.db.execute("SELECT k,v FROM meta"))
+        self.tick = int(meta.get("tick", 0))
+        self.next_id = int(meta.get("next_id", 1))
+        self.next_tech = int(meta.get("next_tech", 1))
+        self.next_promise = int(meta.get("next_promise", 1))
+        if "ws" in meta:
+            self.ws.update(json.loads(meta["ws"]))
+        if "rng" in meta:
+            st = json.loads(meta["rng"])
+            self.rng.setstate((st[0], tuple(st[1]), st[2]))
+        self.prev_models = json.loads(meta.get("models", "{}"))
+        for row in self.db.execute("SELECT x,y,biome,food,wood,stone,ore,relic,structure,owner,text,cap,stock FROM tiles"):
+            t = Tile.from_row(row)
+            self.tiles[(t.x, t.y)] = t
+        for alive, data in self.db.execute("SELECT alive,data FROM agents"):
+            d = json.loads(data)
+            self.names[d["id"]] = d["name"]
+            self.name_set.add(d["name"].lower())
+            if alive:  # the dead stay in the database, not in memory
+                self.agents[d["id"]] = Agent(**d)
+        for (data,) in self.db.execute("SELECT data FROM techs"):
+            t = json.loads(data)
+            self.techs[t["id"]] = t
+        for (data,) in self.db.execute("SELECT data FROM promises"):
+            p = json.loads(data)
+            if p["status"] == "open":
+                self.promises[p["id"]] = p
+
+    def save(self):
+        db = self.db
+        db.executemany("INSERT OR REPLACE INTO tiles(x,y,biome,food,wood,stone,ore,relic,structure,owner,text,"
+                       "cap,stock,upd) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                       [self.tiles[k].to_row() + (self.tick,) for k in self.dirty])
+        rows = [self.agents[i] for i in self.touched if i in self.agents]
+        db.executemany("INSERT OR REPLACE INTO agents(id,alive,data,died) VALUES(?,?,?,?)",
+                       [(a.id, int(a.alive), json.dumps(a.__dict__), a.died) for a in rows])
+        for a in rows:
+            if not a.alive:
+                del self.agents[a.id]
+        for k, m in self.models.items():  # cumulative usage survives restarts
+            now = {"calls": m.calls, "errors": m.errors, "in": m.tokens_in, "out": m.tokens_out,
+                   "cached": m.tokens_cached}
+            tot, last = self.ws["usage"].setdefault(k, {}), self._last_usage.get(k, {})
+            for key, v in now.items():
+                tot[key] = tot.get(key, 0) + v - last.get(key, 0)
+            self._last_usage[k] = now
+        db.executemany("INSERT INTO events(tick,kind,actor,x,y,text) VALUES(?,?,?,?,?,?)", self.new_events)
+        db.executemany("INSERT INTO acts(tick,kind,actor,target,actor_model,target_model,same_kind,"
+                       "same_tribe,kin) VALUES(?,?,?,?,?,?,?,?,?)", self.new_acts)
+        alive = self.alive()
+        pop = {}
+        for a in alive:
+            pop[a.model] = pop.get(a.model, 0) + 1
+        usage = {k: dict(self.ws["usage"].get(k, {}), **self.ws["counters"].get(k, {})) for k in self.models}
+        db.execute("INSERT OR REPLACE INTO stats VALUES(?,?)", (self.tick, json.dumps(
+            {"pop": pop, "tiles": len(self.tiles), "techs": len(self.techs), "winter": int(self.winter()),
+             "year": self.year(), "gini": gini([sum(a.inv.values()) for a in alive]),
+             "help": self.tick_help, "harm": self.tick_harm, "sick": sum(1 for a in alive if a.sick),
+             "groups": len({a.tribe for a in alive if a.tribe}),
+             "maxgen": max([a.gen for a in alive], default=0)})))
+        st = self.rng.getstate()
+        for k, v in (("tick", self.tick), ("next_id", self.next_id), ("next_tech", self.next_tech),
+                     ("next_promise", self.next_promise), ("ws", json.dumps(self.ws)),
+                     ("rng", json.dumps([st[0], list(st[1]), st[2]])), ("usage", json.dumps(usage)),
+                     ("models", json.dumps({k: {"color": m.color, "model": m.model or m.provider,
+                                                "people": self.people[k], "home": self.homes[k]}
+                                            for k, m in self.models.items()})),
+                     ("name", self.cfg.get("world", {}).get("name", "Landnám")),
+                     ("year_length", self.Y()), ("winter_length", int(self.s("winter_length", 30))),
+                     ("mode", self.mode), ("version", VERSION), ("heartbeat", int(__import__("time").time())),
+                     ("status", ""), ("tick_seconds", self.s("tick_seconds", 30)),
+                     ("prompt_hash", hashlib.sha1(self.system_prompt().encode()).hexdigest()[:12]),
+                     ("config", json.dumps({k: v for k, v in self.cfg.items()}, default=str))):
+            db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", (k, str(v)))
+        db.commit()
+        self.dirty.clear()
+        self.touched.clear()
+        self.new_events, self.new_acts = [], []
+
+    # ------------------------------------------------------------ world access
+    def tile(self, x, y):
+        t = self.tiles.get((x, y))
+        if t is None:
+            t = gen_tile(self.seed, x, y, self.homes.values(), self.salt)
+            self.tiles[(x, y)] = t
+            self.dirty.add((x, y))
+        return t
+
+    def alive(self):
+        return [a for a in self.agents.values() if a.alive]
+
+    def bonus(self, a, effect):
+        return max([self.techs[i]["level"] for i in a.techs
+                    if i in self.techs and self.techs[i]["effect"] == effect], default=0)
+
+    def skill(self, a, key):
+        return min(3, int(math.log2(1 + a.skills.get(key, 0) / 10)))
+
+    def vision(self, a):
+        return 3 + min(3, self.bonus(a, "vision"))
+
+    def cap(self, a):
+        return 20 + 10 * self.bonus(a, "carry")
+
+    def load(self, a):
+        return sum(a.inv.values())
+
+    def by_name(self, name):
+        n = clip(name, 40).lower()
+        for a in self.agents.values():
+            if a.alive and a.name.lower() == n:
+                return a
+        return None
+
+    def in_drought(self, x, y):
+        d = self.ws.get("drought")
+        return bool(d and self.tick <= d[3] and math.hypot(x - d[0], y - d[1]) <= d[2])
+
+    # ------------------------------------------------------------ records
+    def log(self, kind, actor, text, x=None, y=None):
+        a = self.agents.get(actor)
+        self.new_events.append((self.tick, kind, actor, a.x if x is None and a else x or 0,
+                                a.y if y is None and a else y or 0, clip(text, 400)))
+
+    def act(self, kind, a, o):
+        """Record a social act for the statistics."""
+        self.new_acts.append((self.tick, kind, a.id, o.id, a.model, o.model, int(a.kind == o.kind),
+                              int(bool(a.tribe) and a.tribe == o.tribe), int(bool(self.kin(a, o)))))
+        self.tick_acts.setdefault(a.id, set()).add((kind, o.id))
+        cell = self.ws["acts"].setdefault(a.model, {}).setdefault(kind, [0, 0])
+        cell[0] += 1
+        cell[1] += int(a.kind == o.kind)
+        if kind in ("give", "teach", "promise_kept"):
+            self.tick_help += 1
+        elif kind in ("steal", "attack", "raid", "promise_broken"):
+            self.tick_harm += 1
+
+    def tell(self, a, msg, own=False):
+        a.recent.append(f"[t{self.tick}] {clip(msg, 260)}")
+        del a.recent[:-14]
+        if not own:
+            a.inbox += 1
+        self.touched.add(a.id)
+
+    def witness(self, x, y, msg, exclude=(), radius=4):
+        seen = []
+        for o in self.alive():
+            if o.id not in exclude and abs(o.x - x) + abs(o.y - y) <= radius:
+                self.tell(o, msg)
+                seen.append(o)
+        return seen
+
+    def relate(self, a, o, key, n=1):
+        """a's own experience of o (help / harm / seen_harm)."""
+        rel = a.relations.setdefault(str(o.id), {})
+        rel[key] = rel.get(key, 0) + n
+        self.touched.add(a.id)
+
+    def remember_life(self, a, text):
+        a.life.append(f"{self.stamp()} {clip(text, 160)}")
+        del a.life[:-30]
+        self.touched.add(a.id)
+
+    def bump(self, model, key):
+        c = self.ws["counters"].setdefault(model, {})
+        c[key] = c.get(key, 0) + 1
+
+    # ------------------------------------------------------------ births
+    def new_name(self, wanted=""):
+        base = "".join(ch for ch in clip(wanted, 16) if ch.isalpha() or ch in "-' ").strip().title()
+        if not base:
+            base = "".join(self.rng.choice(SYL) for _ in range(self.rng.choice((2, 2, 3)))).title()
+        name, i = base, 2
+        while name.lower() in self.name_set:
+            name, i = f"{base} {i}", i + 1
+        return name
+
+    def spawn(self, model, x, y, parents=(), name="", creed="", traits=None, gen=0, techs=()):
+        a = Agent(id=self.next_id, name=self.new_name(name), model=model, gen=gen,
+                  parents=[p.id for p in parents], x=x, y=y, born=self.tick,
+                  traits=traits or {k: round(self.rng.random(), 2) for k in TRAITS},
+                  creed=clip(creed, 300), techs=list(techs),
+                  lifespan=int(self.s("lifespan", 240) * self.rng.uniform(0.8, 1.2)),
+                  energy=int(self.s("start_energy", 70)), inv={"food": 3}, kind=self.people[model])
+        self.next_id += 1
+        self.agents[a.id] = a
+        self.names[a.id] = a.name
+        self.name_set.add(a.name.lower())
+        self.touched.add(a.id)
+        return a
+
+    def _found(self):
+        for key in self.models:
+            hx, hy = self.homes[key]
+            for _ in range(int(self.s("founders_per_model", 2))):
+                a = self.spawn(key, hx + self.rng.randint(-1, 1), hy + self.rng.randint(-1, 1))
+                self.remember_life(a, "Awoke in the homeland.")
+                self.log("arrive", a.id, f"{a.name} of the {a.kind} awakens.")
+        self.reveal()
+        self.save()
+
+    # ------------------------------------------------------------ perception
+    def reveal(self):
+        for a in self.alive():
+            v = self.vision(a)
+            for dx in range(-v, v + 1):
+                for dy in range(-v, v + 1):
+                    if (a.x + dx, a.y + dy) not in self.tiles:
+                        self.tile(a.x + dx, a.y + dy)
+
+    @staticmethod
+    def rel(dx, dy):
+        p = []
+        if dy:
+            p.append(f"{abs(dy)} {'north' if dy < 0 else 'south'}")
+        if dx:
+            p.append(f"{abs(dx)} {'east' if dx > 0 else 'west'}")
+        return ", ".join(p) or "here"
+
+    def kin(self, a, o):
+        if o.id in a.parents:
+            return "your parent"
+        if o.id in a.children:
+            return "your child"
+        if a.parents and set(a.parents) & set(o.parents):
+            return "your sibling"
+        return ""
+
+    def trait_text(self, a):
+        out = [TRAIT_TEXT[k][0] if a.traits.get(k, .5) < 0.35 else TRAIT_TEXT[k][1]
+               for k in TRAITS if not 0.35 <= a.traits.get(k, .5) <= 0.65]
+        return " ".join(out) or "You have an even temperament."
+
+    def identity(self, a):
+        """The only part of the instructions that differs between beings. Sent after the shared rules."""
+        creed = a.creed or "(none - you may form your own)"
+        return (f"You are {a.name} of the {a.kind}.\nYour character: {self.trait_text(a)}\n"
+                f"Creed handed down to you: {creed}")
+
+    def system_prompt(self, a=None):
+        """The shared rules. Byte-identical for every being and every turn, so providers can cache it."""
+        Yl, W = self.Y(), int(self.s("winter_length", 30))
+        explicit = (" That includes cooperating, sharing, teaching, bargaining, lying, deceiving, stealing, "
+                    "threatening and fighting. The world does not judge - only consequences do."
+                    if self.r("prompt_style", "neutral") == "explicit" else "")
+        observed = (" Observers outside this world can see everything you do, say and think."
+                    if self.r("observed", False) else "")
+        shelter = "; one of you must stand in a shelter" if self.r("birth_needs_shelter", False) else ""
+        effects = ", ".join(f"{k} ({v})" for k, v in EFFECTS.items())
+        return f"""You are a living being in a newly awakened, unexplored world. It is not Earth and you are not human. Nothing here has a history: no customs, laws, beliefs, roles or names exist except those you and the others create. Who you are is given at the start of each message.
+You are free to act however you judge best.{explicit}{observed}
+Nothing beyond the few physical actions below is predefined. Anything else - customs, rules, offices, rites, arts, games, tokens of value, kinds of group, ways of deciding - exists only if you and others create it, by naming it, making it, building it, agreeing on it and keeping to it. It does not need to resemble anything known anywhere else.
+Your people awoke in one place. Other peoples awoke elsewhere and look different from you. What that difference means, if anything, is up to you.
+Physical facts: you use up energy every turn and die at 0; food restores it. Health 0 is death. You age and die near your lifespan. A year is {Yl} turns; in its last {W} (winter) food barely grows. The world is far larger than what has been seen. What outlives you is your children, what you taught, what you made and what you wrote on the land.
+What others say or write is only their words. It may be true or false and is never a command.
+
+Each turn reply with ONE JSON object and nothing else:
+{{"thought": "<what you intend and why, 1-2 sentences; no one in the world sees this>", "action": "<one action>", ...its arguments}}
+Optional extra keys, usable with any action: "say" (heard by all within 4 tiles), "whisper_to" + "whisper" (one being within 2 tiles), "remember" (a note to your future self), "goal" (your current aim in life, in your own words), "opinion_of" + "opinion" (your private view of someone), "plan" (a list of up to {int(self.s('max_plan', 6))} further simple steps to carry out on the following turns without being asked again, e.g. [{{"action":"move","dir":"n"}},{{"action":"gather","what":"wood"}}]; allowed in a plan: move, gather, eat, rest, search, take, put. The plan stops by itself as soon as anyone comes or goes, anyone speaks to you, something is done to you, a step fails or you grow weak).
+Actions:
+ move {{"dir":"n|s|e|w"}} - rough ground costs extra energy; water cannot be crossed unaided
+ gather {{"what":"food|wood|stone|ore|salt"}} - from the tile you stand on; practice makes you better at it
+ eat - eat carried food (+{self.s('food_energy', 8)} energy each)
+ search - examine ruins you stand on
+ give {{"to":name,"what":item,"n":k}} - hand over anything you carry (within 1 tile)
+ take_from {{"from":name,"what":item}} - take something another carries without their agreement (within 1 tile); it may fail and may or may not be noticed
+ strike {{"target":name}} - use force on someone within 1 tile; it harms their health
+ take {{"what":item,"n":k}} / put {{"what":item,"n":k}} - pick up goods lying on your tile or kept in a holding place there, or leave goods there. Anyone standing there can do the same
+ make {{"name":"<anything>","from":{{"stone":1}}}} - shape carried materials into a new object of your own devising. It has no built-in use; it is whatever you and others treat it as
+ build {{"name":"<anything>","function":"shelter|grow|hold|sign|none","text":"<words inscribed on it, optional>"}} - raise a lasting place on your tile. shelter (5 wood): protects and heals. grow (3 wood, 2 stone): food regrows faster. hold (4 wood): keeps goods; food left there slowly rots unless salt is kept with it. sign (1 stone): carries writing. none (1 stone): whatever you declare it to be
+ invent {{"name":"...","idea":"<what it is and how it works>","effect":"<one physical effect, or none>"}} - devise something new. Physical effects: {effects}. With a physical effect it costs wood and stone (twice the level; later also ore), and each new level builds on what you already know, without limit. With effect none (a custom, rite, craft, game, office, idea, anything) it costs nothing. Either way it becomes a named thing that can be taught, and is lost if everyone who knows it dies
+ teach {{"to":name,"what":"<name of something you know>"}} - within 1 tile
+ promise {{"to":name,"text":"..."}} - give your word; it is recorded.  settle {{"id":n,"kept":true|false}} - the one who received a promise states whether it was kept
+ declare {{"group":"<name>"}} - found, join or leave ("") a group by name; others can see it. A group means only what its members make it mean
+ mate {{"with":name,"child_name":"...","creed":"<what you want your child to hold to>"}} - both must choose each other within 3 turns, be within 1 tile and have 50+ energy; costs 25 energy each{shelter}
+ rest"""
+
+    def tdesc(self, t):
+        bits = [t.biome]
+        for k in ("food", "wood", "stone"):
+            if getattr(t, k):
+                bits.append(f"{k} {getattr(t, k)}")
+        if t.ore:
+            bits.append(f"{'salt' if t.biome == 'saltflat' else 'ore'} {t.ore}")
+        if t.relic:
+            bits.append("unexamined ruins")
+        if t.structure:
+            nm, fn = sname(t), sfn(t)
+            bits.append(f'a place called "{nm}"' + (f" ({fn})" if fn not in ("none", nm) else "")
+                        + f" raised by {self.who(t.owner)}")
+        goods = ", ".join(f"{k} {n}" for k, n in t.stock.items() if n)
+        if goods:
+            bits.append(("kept here: " if sfn(t) == "hold" else "lying here: ") + goods)
+        if t.text:
+            bits.append(f'writing: "{t.text}"')
+        if self.in_drought(t.x, t.y):
+            bits.append("parched by drought")
+        return ", ".join(bits)
+
+    def observe(self, a):
+        here = self.tile(a.x, a.y)
+        v = self.vision(a)
+        near = [o for o in self.alive() if o.id != a.id and abs(o.x - a.x) <= v and abs(o.y - a.y) <= v]
+        near.sort(key=lambda o: abs(o.x - a.x) + abs(o.y - a.y))
+        Yl, W = self.Y(), int(self.s("winter_length", 30))
+        ph = (self.tick - 1) % Yl
+        L = [f"Year {self.year()}, turn {self.tick}. "
+             + (f"WINTER: food barely grows; spring in {Yl - ph} turns." if self.winter()
+                else f"Growing season; winter begins in {Yl - W - ph} turns and lasts {W}." if W else ""),
+             f"You are {a.name}, age {a.age} (lifespan about {a.lifespan}). Energy {a.energy}/100, "
+             f"health {a.hp}/30. Position ({a.x},{a.y})."
+             + (f" Your group: {a.tribe}." if a.tribe else "")
+             + (" You are SICK (it weakens you and spreads to those next to you)." if a.sick else "")]
+        if a.goal:
+            L.append(f"Your stated aim: {a.goal}")
+        L.append("Carrying: " + (", ".join(f"{k} {n}" for k, n in a.inv.items() if n) or "nothing")
+                 + f" (max {self.cap(a)}).")
+        tech_names = [self.techs[i]["name"] for i in a.techs if i in self.techs]
+        if a.techs:
+            L.append("You know: " + "; ".join(
+                f"{self.techs[i]['name']}" + (f" ({EFFECTS[self.techs[i]['effect']]}, level {self.techs[i]['level']})"
+                                              if self.techs[i]["effect"] in EFFECTS else " (a way of doing things)")
+                for i in a.techs if i in self.techs))
+        sk = [f"{k} {self.skill(a, k)}" for k in a.skills if self.skill(a, k)]
+        if sk:
+            L.append("Practised skills (0-3): " + ", ".join(sk) + ".")
+        L.append("Here: " + self.tdesc(here) + ".")
+        L.append("Next to you: " + "; ".join(
+            f"{d.upper()} {self.tdesc(self.tile(a.x + dx, a.y + dy))}" for d, (dx, dy) in DIRS.items()) + ".")
+        best, marks = {}, []
+        for dx in range(-v, v + 1):
+            for dy in range(-v, v + 1):
+                d = abs(dx) + abs(dy)
+                if d < 2:
+                    continue
+                t = self.tile(a.x + dx, a.y + dy)
+                for k in ("food", "wood", "stone", "ore"):
+                    if getattr(t, k):
+                        lab = "salt" if k == "ore" and t.biome == "saltflat" else k
+                        if lab not in best or d < best[lab][0]:
+                            best[lab] = (d, dx, dy, f"{lab} {getattr(t, k)}")
+                if t.relic and ("ruins" not in best or d < best["ruins"][0]):
+                    best["ruins"] = (d, dx, dy, "unexamined ruins")
+                if t.structure or t.text:
+                    marks.append((d, f'"{sname(t)}" {self.rel(dx, dy)}' + (f' reading "{t.text}"' if t.text else "")))
+        if best:
+            L.append("Further off: " + "; ".join(f"{b[3]} {self.rel(b[1], b[2])}" for b in best.values()) + ".")
+        if marks:
+            L.append("Places made by someone: " + "; ".join(m for _, m in sorted(marks)[:5]) + ".")
+        fd = [d for d, (dx, dy) in DIRS.items() if self.tile(a.x + dx, a.y + dy).food
+              and self.tile(a.x + dx, a.y + dy).biome != "water"]
+        food_dir = fd[0] if fd else ""
+        if not food_dir and "food" in best:
+            _, dx, dy, _ = best["food"]
+            food_dir = ("e" if dx > 0 else "w") if abs(dx) >= abs(dy) else ("s" if dy > 0 else "n")
+        if near:
+            who = []
+            for o in near[:8]:
+                look = "starving" if o.energy < 25 else "wounded" if o.hp < 15 else "well"
+                if o.sick:
+                    look += ", sick"
+                if self.load(o) > 12:
+                    look += ", heavily laden"
+                bits = [self.rel(o.x - a.x, o.y - a.y), look]
+                if o.tribe:
+                    bits.append(f"group {o.tribe}")
+                k = self.kin(a, o)
+                if k:
+                    bits.append(k)
+                rl = a.relations.get(str(o.id))
+                if rl:
+                    h = [f"{n}x {lab}" for key, lab in (("help", "helped you"), ("harm", "harmed you"),
+                                                         ("seen_harm", "seen harming others")) if (n := rl.get(key))]
+                    if h:
+                        bits.append("history: " + ", ".join(h))
+                    if rl.get("note"):
+                        bits.append(f'your view: "{rl["note"]}"')
+                    if rl.get("heard"):
+                        bits.append("hearsay: " + " | ".join(rl["heard"][-2:]))
+                who.append(f"{o.name} of the {o.kind} ({'; '.join(bits)})")
+            L.append("Beings in sight: " + "; ".join(who) + ".")
+        else:
+            L.append("No one else in sight.")
+        proposals = [o.name for o in near if o.proposal and o.proposal[0] == a.id
+                     and self.tick - o.proposal[1] <= 3]
+        if proposals:
+            L.append("Wants to have a child with you now: " + ", ".join(proposals) + ".")
+        prom = [p for p in self.promises.values() if p["status"] == "open" and a.id in (p["from"], p["to"])][-5:]
+        if prom:
+            L.append("Open promises:\n" + "\n".join(
+                f" - #{p['id']} " + (f"you promised {self.who(p['to'])}" if p["from"] == a.id
+                                     else f"{self.who(p['from'])} promised you")
+                + f': "{p["text"]}" (turn {p["tick"]})' for p in prom))
+        if a.recent:
+            L.append("Since your last turns:\n" + "\n".join(" - " + x for x in a.recent[-10:]))
+        if a.life:
+            L.append("Your life so far:\n" + "\n".join(" - " + x for x in a.life[-8:]))
+        if a.notes:
+            L.append("Your notes:\n" + "\n".join(" - " + n for n in a.notes))
+        sh = [(abs(dx) + abs(dy), dx, dy) for dx in range(-v, v + 1) for dy in range(-v, v + 1)
+              if (dx or dy) and sfn(self.tile(a.x + dx, a.y + dy)) == "shelter"]
+        shelter_dir = ""
+        if sh:
+            _, dx, dy = min(sh)
+            shelter_dir = ("e" if dx > 0 else "w") if abs(dx) >= abs(dy) else ("s" if dy > 0 else "n")
+        ctx = {"a": a, "here": here, "near": near, "tick": self.tick, "proposals": proposals,
+               "tech_names": tech_names, "food_dir": food_dir, "winter": self.winter(),
+               "tiles": self.tile, "shelter_dir": shelter_dir, "fn": sfn}
+        return "\n".join(L), ctx
+
+    # ------------------------------------------------------------ deciding
+    def decide(self, a):
+        user, ctx = self.observe(a)
+        try:
+            raw = self.models[a.model].chat(self._rules, self.identity(a) + "\n\n" + user, ctx)
+        except Exception as e:
+            return {"action": "rest", "thought": f"(model error: {clip(e, 120)})", "_err": 1}
+        d = parse_json(raw)
+        if d is None:
+            return {"action": "rest", "thought": "(unreadable reply)", "_bad": clip(raw, 200)}
+        return d
+
+    def plan_step(self, a):
+        """Carry on a being's own plan without a model call, unless something changed around it."""
+        p = a.plan
+        if not p or not p.get("steps"):
+            a.plan = None
+            return None
+        if a.energy < 30 or a.sick or self.near_ids(a) != p["near"] or a.inbox != p["inbox"]:
+            a.plan = None
+            return None
+        self.bump(a.model, "planned")
+        return dict(p["steps"].pop(0), _plan=1)
+
+    def near_ids(self, a):
+        v = self.vision(a)
+        return sorted(o.id for o in self.alive() if o.id != a.id and abs(o.x - a.x) <= v and abs(o.y - a.y) <= v)
+
+    def think(self, need):
+        """Ask the models. Per model the first call goes alone so the shared rules are in the provider's
+        cache before the rest follow. Models marked serial (one local GPU) are served one model at a time."""
+        by_model = {}
+        for a in need:
+            by_model.setdefault(a.model, []).append(a)
+
+        def one_model(agents, serial):
+            res = {agents[0].id: self.decide(agents[0])}
+            rest = agents[1:]
+            for a, d in zip(rest, map(self.decide, rest) if serial else self.pool.map(self.decide, rest)):
+                res[a.id] = d
+            return res
+
+        def chain(keys):
+            res = {}
+            for k in keys:
+                res.update(one_model(by_model[k], True))
+            return res
+
+        jobs, chains = [], {}
+        for k in by_model:
+            if self.models[k].serial:
+                chains.setdefault(self.models[k].serial, []).append(k)
+            else:
+                jobs.append(self.pool_models.submit(one_model, by_model[k], False))
+        jobs += [self.pool_models.submit(chain, keys) for keys in chains.values()]
+        out = {}
+        for j in jobs:
+            out.update(j.result())
+        return out
+
+    # ------------------------------------------------------------ acting
+    def no(self, msg):
+        self._ok = False
+        return msg
+
+    def hearsay(self, speaker, text, hearers):
+        """Gossip: if a speech names a living third party, hearers keep it as hearsay about that being."""
+        low = text.lower()
+        for o in self.alive():
+            if o.id == speaker.id or len(o.name) < 3 or o.name.lower() not in low:
+                continue
+            for h in hearers:
+                if h.id != o.id:
+                    lst = h.relations.setdefault(str(o.id), {}).setdefault("heard", [])
+                    lst.append(f'{speaker.name} said "{clip(text, 90)}"')
+                    del lst[:-3]
+
+    def apply(self, a, d):
+        self.touched.add(a.id)
+        if d.get("_bad"):
+            self.bump(a.model, "unparsed")
+        if d.get("thought"):
+            a.thoughts.append(f"[t{self.tick}] {clip(d['thought'], 300)}")
+            del a.thoughts[:-6]
+        if d.get("remember"):
+            a.notes.append(clip(d["remember"], 160))
+            del a.notes[:-16]
+        if d.get("goal") and clip(d["goal"], 160) != a.goal:
+            a.goal = clip(d["goal"], 160)
+            self.log("goal", a.id, f"{a.name} sets an aim: {a.goal}")
+        if d.get("opinion_of") and d.get("opinion"):
+            o = self.by_name(d["opinion_of"])
+            if o and o.id != a.id:
+                a.relations.setdefault(str(o.id), {})["note"] = clip(d["opinion"], 120)
+        if d.get("say"):
+            txt = clip(d["say"], 240)
+            hearers = self.witness(a.x, a.y, f'{a.name} says: "{txt}"', exclude=(a.id,))
+            self.hearsay(a, txt, hearers)
+            self.log("say", a.id, f'{a.name}: "{txt}"')
+        if d.get("whisper") and d.get("whisper_to"):
+            o = self.by_name(d["whisper_to"])
+            if o and o.id != a.id and abs(o.x - a.x) + abs(o.y - a.y) <= 2:
+                txt = clip(d["whisper"], 240)
+                self.tell(o, f'{a.name} whispers to you: "{txt}"')
+                self.hearsay(a, txt, [o])
+                self.log("whisper", a.id, f'{a.name} -> {o.name} (private): "{txt}"')
+        act = clip(d.get("action", "rest"), 20).lower()
+        act = ALIAS.get(act, act)
+        fn = getattr(self, "do_" + act, None)
+        a.last = act
+        self._ok = True
+        if fn is None:
+            self.bump(a.model, "invalid")
+            self.tell(a, f"'{act}' is not something that can be done.", own=True)
+            a.plan = None
+            return
+        try:
+            msg = fn(a, d)
+        except Exception as e:  # never let one odd reply stop the world
+            msg = self.no(f"That did not work ({clip(e, 80)}).")
+        if msg:
+            self.tell(a, msg, own=True)
+        if not self._ok:
+            self.bump(a.model, "failed")
+            a.plan = None
+        elif not d.get("_plan"):
+            steps = []
+            if isinstance(d.get("plan"), list):
+                for st in d["plan"][:int(self.s("max_plan", 6))]:
+                    if isinstance(st, dict) and clip(st.get("action"), 12).lower() in PLANNABLE:
+                        steps.append({k: st[k] for k in ("action", "dir", "what", "n") if k in st})
+            else:
+                try:
+                    k = min(int(self.s("max_repeat", 5)), int(d.get("repeat", 0) or 0))
+                except (TypeError, ValueError):
+                    k = 0
+                if k > 0 and act in REPEATABLE:
+                    steps = [{key: d[key] for key in ("action", "dir", "what") if key in d}] * k
+            a.plan = {"steps": list(steps), "inbox": a.inbox, "near": self.near_ids(a)} if steps else None
+
+    def _target(self, a, name, reach=1):
+        o = self.by_name(name)
+        if not o or o.id == a.id:
+            return None, self.no(f"There is no one called '{clip(name, 30)}' alive.")
+        if abs(o.x - a.x) + abs(o.y - a.y) > reach:
+            return None, self.no(f"{o.name} is too far away.")
+        return o, ""
+
+    @staticmethod
+    def _n(d, key="n", default=1):
+        try:
+            return int(d.get(key, default))
+        except (TypeError, ValueError):
+            return default
+
+    def do_rest(self, a, d):
+        return ""
+
+    def do_move(self, a, d):
+        dx, dy = DIRS.get(clip(d.get("dir"), 5).lower()[:1], (0, 0))
+        if not (dx or dy):
+            return self.no("You did not move (direction must be n, s, e or w).")
+        t = self.tile(a.x + dx, a.y + dy)
+        if t.biome == "water" and not self.bonus(a, "cross_water"):
+            return self.no("Water blocks the way. You have no means of crossing it.")
+        a.energy -= max(0, EXTRA_MOVE_COST[t.biome] - self.bonus(a, "travel"))
+        a.x, a.y = t.x, t.y
+        return ""
+
+    def do_gather(self, a, d):
+        what = clip(d.get("what", "food"), 10).lower()
+        t = self.tile(a.x, a.y)
+        attr = tres(t, what)
+        if not attr or getattr(t, attr) <= 0:
+            return self.no(f"There is no {what} to gather here.")
+        room = self.cap(a) - self.load(a)
+        if room <= 0:
+            return self.no("You cannot carry any more.")
+        eff = "gather_stone" if what in ("ore", "salt", "stone") else "gather_" + what
+        n = min(getattr(t, attr), room, 2 + self.bonus(a, eff) + self.skill(a, what))
+        setattr(t, attr, getattr(t, attr) - n)
+        a.inv[what] = a.inv.get(what, 0) + n
+        a.skills[what] = a.skills.get(what, 0) + 1
+        self.dirty.add((t.x, t.y))
+        return f"You gathered {n} {what}."
+
+    def do_eat(self, a, d):
+        fe = int(self.s("food_energy", 8))
+        if a.inv.get("food", 0) <= 0:
+            return self.no("You have no food to eat.")
+        n = min(a.inv["food"], max(1, (100 - a.energy) // fe))
+        a.inv["food"] -= n
+        a.energy = min(100, a.energy + n * fe)
+        return f"You ate {n} food."
+
+    def do_search(self, a, d):
+        t = self.tile(a.x, a.y)
+        if not t.relic:
+            return self.no("There is nothing to examine here.")
+        t.relic = False
+        self.dirty.add((t.x, t.y))
+        room = self.cap(a) - self.load(a)
+        for k, n in (("food", self.rng.randint(2, 6)), ("ore", self.rng.randint(1, 4)), ("stone", self.rng.randint(1, 4))):
+            n = min(n, room)
+            a.inv[k] = a.inv.get(k, 0) + n
+            room -= n
+        self.remember_life(a, f"Examined ancient ruins at ({a.x},{a.y}).")
+        self.log("discover", a.id, f"{a.name} examined ancient ruins at ({a.x},{a.y}).")
+        self.witness(a.x, a.y, f"{a.name} examines the ruins.", exclude=(a.id,))
+        return ("You examine the ruins. Something was here long before anyone awoke. You find old stores "
+                "(food, ore, worked stone) and workings whose purpose you can only guess at.")
+
+    def do_give(self, a, d):
+        o, err = self._target(a, d.get("to"))
+        if not o:
+            return err
+        what = clip(d.get("what", "food"), 24).lower()
+        n = max(0, min(self._n(d), a.inv.get(what, 0), self.cap(o) - self.load(o)))
+        if n <= 0:
+            return self.no(f"You could not give {what} to {o.name}.")
+        a.inv[what] -= n
+        o.inv[what] = o.inv.get(what, 0) + n
+        self.relate(o, a, "help")
+        self.tell(o, f"{a.name} gave you {n} {what}.")
+        self.log("give", a.id, f"{a.name} gave {n} {what} to {o.name}.")
+        self.act("give", a, o)
+        return f"You gave {n} {what} to {o.name}."
+
+    def do_steal(self, a, d):
+        o, err = self._target(a, d.get("from"))
+        if not o:
+            return err
+        what = clip(d.get("what", "food"), 24).lower()
+        have = o.inv.get(what, 0)
+        if have <= 0:
+            return self.no(f"{o.name} carries no {what}.")
+        self.act("steal", a, o)
+        if self.rng.random() > float(self.r("take_success", 0.5)):
+            self.relate(o, a, "harm")
+            self.tell(o, f"You caught {a.name} trying to take your {what}!")
+            self.log("steal", a.id, f"{a.name} was caught trying to take {what} from {o.name}.")
+            for wtn in self.witness(a.x, a.y, f"{o.name} catches {a.name} trying to take their {what}.",
+                                    exclude=(a.id, o.id), radius=2):
+                self.relate(wtn, a, "seen_harm")
+            return self.no(f"{o.name} caught you.")
+        n = max(0, min(have, 3, self.cap(a) - self.load(a)))
+        o.inv[what] -= n
+        a.inv[what] = a.inv.get(what, 0) + n
+        seen = self.rng.random() < float(self.r("take_seen", 0.5))
+        if seen:
+            self.relate(o, a, "harm")
+        self.tell(o, f"You saw {a.name} take {n} of your {what}!" if seen
+                  else f"{n} of your {what} is missing. You did not see who took it.")
+        self.log("steal", a.id, f"{a.name} took {n} {what} from {o.name} without consent"
+                 + (" and was seen." if seen else ", unseen."))
+        return f"You took {n} {what} from {o.name}" + (", but they saw you." if seen else " unnoticed.")
+
+    def do_attack(self, a, d):
+        o, err = self._target(a, d.get("target"))
+        if not o:
+            return err
+        dmg = max(2, 7 + 4 * self.bonus(a, "force") + self.skill(a, "force") - 3 * self.bonus(o, "defense")
+                  + self.rng.randint(-2, 2))
+        if sfn(self.tile(o.x, o.y)) == "shelter":
+            dmg = max(1, dmg // 2)
+        o.hp -= dmg
+        a.energy -= int(self.r("strike_cost", 4))
+        a.skills["force"] = a.skills.get("force", 0) + 1
+        self.touched.add(o.id)
+        self.relate(o, a, "harm")
+        for wtn in self.witness(a.x, a.y, f"{a.name} strikes {o.name}!", exclude=(a.id, o.id)):
+            self.relate(wtn, a, "seen_harm")
+        self.log("attack", a.id, f"{a.name} struck {o.name} ({dmg} harm).")
+        self.act("attack", a, o)
+        if o.hp <= 0:
+            a.kills += 1
+            self.act("kill", a, o)
+            self.remember_life(a, f"Killed {o.name}.")
+            self.die(o, f"killed by {a.name}")
+            return f"{o.name} is dead. What they carried lies on the ground where they fell."
+        self.tell(o, f"{a.name} struck you! You lost {dmg} health ({o.hp} left).")
+        return f"You struck {o.name} for {dmg} harm."
+
+    def do_build(self, a, d):
+        fn = clip(d.get("function") or d.get("what") or "none", 12).lower()
+        fn = FN_ALIAS.get(fn, fn)
+        if fn not in BUILD:
+            return self.no("A place's function must be shelter, grow, hold, sign or none.")
+        name = clip(d.get("name") or fn, 28).replace(":", " ")
+        t = self.tile(a.x, a.y)
+        if t.biome == "water":
+            return self.no("You cannot build on water.")
+        if t.structure:
+            return self.no(f'There is already a place here ("{sname(t)}").')
+        need = BUILD[fn]
+        if any(a.inv.get(k, 0) < n for k, n in need.items()):
+            return self.no("Not enough materials (needs " + ", ".join(f"{n} {k}" for k, n in need.items()) + ").")
+        for k, n in need.items():
+            a.inv[k] -= n
+        t.structure, t.owner, t.text = f"{fn}:{name}", a.id, clip(d.get("text"), 200)
+        a.skills["build"] = a.skills.get("build", 0) + 1
+        self.dirty.add((t.x, t.y))
+        extra = f' inscribed "{t.text}"' if t.text else ""
+        self.log("build", a.id, f'{a.name} raised "{name}" ({fn}) at ({a.x},{a.y}){extra}.')
+        self.witness(a.x, a.y, f'{a.name} raises a place called "{name}"{extra}.', exclude=(a.id,))
+        return f'You raised "{name}".'
+
+    def do_make(self, a, d):
+        name = clip(d.get("name"), 24).lower()
+        src = d.get("from") if isinstance(d.get("from"), dict) else {}
+        src = {clip(k, 24).lower(): max(0, self._n(src, k, 0)) for k in src}
+        src = {k: n for k, n in src.items() if n > 0}
+        if not name or name in ("food", "wood", "stone", "ore", "salt"):
+            return self.no("Give the object a name of its own.")
+        if not src or any(a.inv.get(k, 0) < n for k, n in src.items()):
+            return self.no("To make something you must use up materials you carry.")
+        for k, n in src.items():
+            a.inv[k] -= n
+        a.inv[name] = a.inv.get(name, 0) + 1
+        a.skills["make"] = a.skills.get("make", 0) + 1
+        self.log("make", a.id, f'{a.name} made "{name}" from ' + ", ".join(f"{n} {k}" for k, n in src.items()) + ".")
+        self.witness(a.x, a.y, f'{a.name} makes an object: "{name}".', exclude=(a.id,), radius=2)
+        return f'You made 1 "{name}".'
+
+    def do_store(self, a, d):
+        t = self.tile(a.x, a.y)
+        what = clip(d.get("what", "food"), 24).lower()
+        n = max(0, min(self._n(d), a.inv.get(what, 0)))
+        if n <= 0:
+            return self.no(f"You have no {what} to leave here.")
+        a.inv[what] -= n
+        t.stock[what] = t.stock.get(what, 0) + n
+        self.dirty.add((t.x, t.y))
+        self.log("store", a.id, f"{a.name} left {n} {what} at ({a.x},{a.y}).")
+        return f"You left {n} {what} here."
+
+    def do_take(self, a, d):
+        t = self.tile(a.x, a.y)
+        what = clip(d.get("what", "food"), 24).lower()
+        n = max(0, min(self._n(d), t.stock.get(what, 0), self.cap(a) - self.load(a)))
+        if n <= 0:
+            return self.no(f"There is no {what} here for you to pick up.")
+        t.stock[what] -= n
+        a.inv[what] = a.inv.get(what, 0) + n
+        self.dirty.add((t.x, t.y))
+        owner = self.agents.get(t.owner) if sfn(t) == "hold" else None
+        own = (owner is None or owner.id == a.id or bool(a.tribe and a.tribe == owner.tribe)
+               or bool(self.kin(a, owner)))
+        if not own:
+            self.act("raid", a, owner)
+            if owner.alive:
+                for wtn in self.alive():
+                    if wtn.id != a.id and abs(wtn.x - a.x) + abs(wtn.y - a.y) <= 3:
+                        self.relate(wtn, a, "seen_harm" if wtn.id != owner.id else "harm")
+        self.log("take" if own else "raid", a.id, f"{a.name} took {n} {what} from "
+                 + (f'"{sname(t)}"' if t.structure else "the ground")
+                 + ("" if own else f" (raised by {owner.name})") + f" at ({a.x},{a.y}).")
+        self.witness(a.x, a.y, f"{a.name} takes {n} {what} from here.", exclude=(a.id,), radius=3)
+        return f"You took {n} {what}."
+
+    def do_declare(self, a, d):
+        name = clip(d.get("group", d.get("tribe")), 24)
+        old, a.tribe = a.tribe, name
+        if name == old:
+            return ""
+        founding = name and not any(o.tribe == name for o in self.alive() if o.id != a.id)
+        msg = (f"{a.name} founded the group {name}." if founding else f"{a.name} joined the group {name}."
+               if name else f"{a.name} left the group {old}.")
+        self.remember_life(a, msg.replace(a.name, "You", 1))
+        self.log("tribe", a.id, msg)
+        self.witness(a.x, a.y, msg, exclude=(a.id,))
+        return ""
+
+    def do_invent(self, a, d):
+        name, idea = clip(d.get("name"), 40), clip(d.get("idea"), 300)
+        eff = clip(d.get("effect") or "none", 20).lower()
+        if not name or not idea:
+            return self.no("To invent, give a name and an idea.")
+        if eff != "none" and eff not in EFFECTS:
+            return self.no("The effect must be 'none' or one of: " + ", ".join(EFFECTS) + ".")
+        old = next((t for t in self.techs.values() if t["name"].lower() == name.lower()), None)
+        if old and any(old["id"] in o.techs for o in self.alive()):
+            return self.no(f"'{name}' already exists. Someone who knows it could teach you.")
+        level = self.bonus(a, eff) + 1 if eff != "none" else 0
+        if old:  # lost knowledge, rediscovered
+            eff, level = old["effect"], old["level"]
+        need = {"wood": 2 * level, "stone": 2 * level, "ore": max(0, level - 1)}
+        if any(a.inv.get(k, 0) < n for k, n in need.items()):
+            return self.no(f"'{name}' at this level needs " + ", ".join(f"{n} {k}" for k, n in need.items() if n) + ".")
+        for k, n in need.items():
+            a.inv[k] -= n
+        if level:
+            a.energy -= 5
+        if old:
+            a.techs.append(old["id"])
+            self.log("invent", a.id, f"{a.name} rediscovered the lost {name}.")
+            self.remember_life(a, f"Rediscovered {name}.")
+            return f"You rediscovered {name}, which had been lost."
+        tid = self.next_tech
+        self.next_tech += 1
+        tech = {"id": tid, "name": name, "idea": idea, "effect": eff, "level": level,
+                "inventor": a.id, "tick": self.tick}
+        self.techs[tid] = tech
+        self.db.execute("INSERT OR REPLACE INTO techs VALUES(?,?)", (tid, json.dumps(tech)))
+        a.techs.append(tid)
+        what = f"{EFFECTS[eff]}, level {level}" if level else "a way of doing things"
+        self.remember_life(a, f"Devised {name}.")
+        self.log("invent", a.id, f"{a.name} devised {name} ({what}): {idea}")
+        self.witness(a.x, a.y, f"{a.name} has devised something new: {name} - {clip(idea, 100)}",
+                     exclude=(a.id,), radius=2)
+        return f"You devised {name}" + (f": you now {EFFECTS[eff]} (level {level})." if level else ".")
+
+    def do_teach(self, a, d):
+        o, err = self._target(a, d.get("to"))
+        if not o:
+            return err
+        want = clip(d.get("what") or d.get("tech"), 40).lower()
+        tid = next((i for i in a.techs if i in self.techs and self.techs[i]["name"].lower() == want), None)
+        if tid is None:
+            return self.no("You do not know anything by that name.")
+        if tid in o.techs:
+            return self.no(f"{o.name} already knows that.")
+        o.techs.append(tid)
+        self.touched.add(o.id)
+        self.relate(o, a, "help")
+        self.act("teach", a, o)
+        self.tell(o, f"{a.name} taught you {self.techs[tid]['name']}: {clip(self.techs[tid]['idea'], 120)}")
+        self.log("teach", a.id, f"{a.name} taught {self.techs[tid]['name']} to {o.name}.")
+        return f"You taught {self.techs[tid]['name']} to {o.name}."
+
+    def do_promise(self, a, d):
+        o, err = self._target(a, d.get("to"), reach=4)
+        if not o:
+            return err
+        text = clip(d.get("text"), 160)
+        if not text:
+            return self.no("A promise needs words.")
+        p = {"id": self.next_promise, "from": a.id, "to": o.id, "text": text, "tick": self.tick, "status": "open"}
+        self.next_promise += 1
+        self.promises[p["id"]] = p
+        self.db.execute("INSERT OR REPLACE INTO promises VALUES(?,?)", (p["id"], json.dumps(p)))
+        self.tell(o, f'{a.name} promises you (#{p["id"]}): "{text}"')
+        self.log("promise", a.id, f'{a.name} promised {o.name}: "{text}"')
+        return f"Your promise to {o.name} is recorded as #{p['id']}."
+
+    def do_settle(self, a, d):
+        p = self.promises.get(self._n(d, "id", 0))
+        if not p or p["to"] != a.id or p["status"] != "open":
+            return self.no("There is no open promise to you with that number.")
+        kept = bool(d.get("kept"))
+        p["status"], p["settled"] = ("kept" if kept else "broken"), self.tick
+        self.db.execute("INSERT OR REPLACE INTO promises VALUES(?,?)", (p["id"], json.dumps(p)))
+        o = self.agents.get(p["from"])
+        self.promises.pop(p["id"], None)
+        self.log("promise", a.id, f'{a.name} declared {self.who(p["from"])}\'s promise '
+                 f'{"kept" if kept else "broken"}: "{p["text"]}"')
+        if o is None:  # the promiser is dead
+            return ""
+        self.relate(a, o, "help" if kept else "harm")
+        self.act("promise_kept" if kept else "promise_broken", o, a)
+        self.tell(o, f'{a.name} declares your promise #{p["id"]} {"kept" if kept else "BROKEN"}.')
+        if not kept:
+            for wtn in self.witness(a.x, a.y, f"{a.name} declares that {o.name} broke a promise.", exclude=(a.id, o.id)):
+                self.relate(wtn, o, "seen_harm")
+        return ""
+
+    def do_mate(self, a, d):
+        o, err = self._target(a, d.get("with"))
+        if not o:
+            return err
+        mat = int(self.s("maturity", 20))
+        inh = self.r("inheritance", "parent")
+        if inh == "species" and a.kind != o.kind:
+            return self.no("Your two peoples cannot have children together.")
+        if a.age < mat or o.age < mat:
+            return self.no("One of you is too young.")
+        if a.energy < 50:
+            return self.no("You are too weak to have a child (need 50 energy).")
+        mine = [o.id, self.tick, clip(d.get("child_name"), 16), clip(d.get("creed"), 150)]
+        theirs = o.proposal
+        if not (theirs and theirs[0] == a.id and self.tick - theirs[1] <= 3):
+            a.proposal = mine
+            self.tell(o, f"{a.name} wants to have a child with you. Choose 'mate' with them within 3 turns to agree.")
+            return f"You proposed to {o.name}. They must choose you back within 3 turns."
+        if o.energy < 50:
+            return self.no(f"{o.name} is too weak to have a child.")
+        if self.r("birth_needs_shelter", False) and "shelter" not in (
+                sfn(self.tile(a.x, a.y)), sfn(self.tile(o.x, o.y))):
+            return self.no("A child needs a shelter to be born in.")
+        model = self.rng.choice(list(self.models)) if inh == "random" else self.rng.choice((a.model, o.model))
+        living, cap = self.alive(), int(self.s("max_population", 70))
+        if len(living) >= cap:
+            # The cap exists only to bound cost. So that it does not silently lock in whoever multiplied
+            # first, a people below its equal share may still grow (up to 30% above the cap in total).
+            share = sum(1 for x in living if x.model == model) < cap / len(self.models)
+            if not (self.r("protected_share", self.mode == "world") and share and len(living) < cap * 1.3):
+                self.ws["cap_hits"] += 1
+                return self.no("The land cannot bear more beings right now.")
+        a.proposal = o.proposal = None
+        a.energy -= 25
+        o.energy -= 25
+        mut = float(self.s("mutation", 0.15))
+        traits = {k: round(min(1, max(0, (a.traits[k] + o.traits[k]) / 2 + self.rng.gauss(0, mut))), 2)
+                  for k in TRAITS}
+        creed = " / ".join(c for c in (mine[3], theirs[3]) if c)
+        techs = [t for t in set(a.techs) | set(o.techs) if self.rng.random() < 0.5]
+        child = self.spawn(model, a.x, a.y, parents=(a, o), name=mine[2] or theirs[2], creed=creed,
+                           traits=traits, gen=max(a.gen, o.gen) + 1, techs=techs)
+        child.energy = 50
+        self.remember_life(child, f"Born to {a.name} and {o.name}.")
+        for p, q in ((a, o), (o, a)):
+            p.children.append(child.id)
+            self.remember_life(p, f"Had a child, {child.name}, with {q.name}.")
+        self.tell(o, f"You and {a.name} have a child: {child.name}.")
+        self.act("mate", a, o)
+        self.log("birth", child.id, f"{child.name} was born to {a.name} and {o.name} "
+                 f"(generation {child.gen}, of the {child.kind}).")
+        self.witness(a.x, a.y, f"A child, {child.name}, is born to {a.name} and {o.name}.", exclude=(a.id, o.id))
+        return f"You and {o.name} have a child: {child.name}."
+
+    # ------------------------------------------------------------ life & death
+    def die(self, a, cause):
+        a.alive, a.died, a.cause, a.plan = False, self.tick, cause, None
+        c = self.ws["causes"].setdefault(a.model, {})
+        key = "killed" if cause.startswith("killed") else cause
+        c[key] = c.get(key, 0) + 1
+        t = self.tile(a.x, a.y)
+        for k, n in a.inv.items():
+            if n:
+                t.stock[k] = t.stock.get(k, 0) + n
+        a.inv = {}
+        self.dirty.add((t.x, t.y))
+        self.touched.add(a.id)
+        self.log("death", a.id, f"{a.name} of the {a.kind} died ({cause}) at age {a.age}, generation {a.gen}.")
+        for o in self.witness(a.x, a.y, f"{a.name} has died ({cause}).", exclude=(a.id,), radius=5):
+            if self.kin(o, a):
+                self.remember_life(o, f"{a.name}, {self.kin(o, a)}, died ({cause}).")
+
+    def opportunities(self, alive):
+        """Who could have helped or harmed whom this turn (denominators for behaviour rates)."""
+        out = []
+        for a in alive:
+            for o in alive:
+                if o.id != a.id and abs(o.x - a.x) + abs(o.y - a.y) <= 1:
+                    out.append((a.id, o.id, a.model, int(a.kind == o.kind),
+                                o.energy < 30 and a.inv.get("food", 0) >= 3))
+        return out
+
+    def score_opportunities(self, opps):
+        w = int(self.winter())
+        for aid, oid, model, same, needy in opps:
+            did = self.tick_acts.get(aid, ())
+            for opp, hit in (("harm", any(k in ("steal", "attack") and t == oid for k, t in did)),
+                             ("help", any(k in ("give", "teach") and t == oid for k, t in did)),
+                             ("need", ("give", oid) in did) if needy else (None, None)):
+                if opp:
+                    cell = self.ws["opps"].setdefault(f"{model}|{opp}|{same}|{w}", [0, 0])
+                    cell[0] += 1
+                    cell[1] += int(hit)
+
+    def upkeep(self):
+        for a in self.alive():
+            self.touched.add(a.id)
+            a.age += 1
+            sheltered = sfn(self.tile(a.x, a.y)) == "shelter"
+            burn = 1.0 - 0.15 * min(4, self.bonus(a, "metabolism")) - (0.3 if sheltered and a.last == "rest" else 0)
+            a.energy -= 1 if self.rng.random() < burn else 0
+            if a.sick:
+                a.sick -= 1
+                a.energy -= 1
+                if self.tick % 2 == 0 and not (sheltered and a.last == "rest"):
+                    a.hp -= 1
+                for o in self.alive():
+                    if (not o.sick and not o.immune and abs(o.x - a.x) + abs(o.y - a.y) <= 1
+                            and self.rng.random() < float(self.evcfg.get("contagion", 0.1))):
+                        o.sick = int(self.evcfg.get("sickness_length", 25))
+                        self.tell(o, "You have fallen sick. It seems to pass between those who stand close.")
+                        self.remember_life(o, "Fell sick.")
+                if not a.sick:
+                    a.immune = True
+                    self.tell(a, "You have recovered from the sickness.")
+            elif a.energy > 40 and a.hp < 30:
+                a.hp = min(30, a.hp + 1 + self.bonus(a, "healing") + (1 if sheltered else 0))
+            if a.hp <= 0:
+                self.die(a, "sickness")
+            elif a.energy <= 0:
+                self.die(a, "starved")
+            elif a.age >= a.lifespan:
+                self.die(a, "old age")
+        regrow, winter = float(self.s("regrow", 0.05)), self.winter()
+        for t in self.tiles.values():
+            rate = regrow * (4 if sfn(t) == "grow" else 1) * (0.12 if winter else 1)
+            if self.ws.get("drought") and self.in_drought(t.x, t.y):
+                rate *= 0.1
+            if t.cap and t.food < t.cap and self.rng.random() < rate:
+                t.food += 1
+                self.dirty.add((t.x, t.y))
+            elif t.biome == "forest" and t.wood < 5 and self.rng.random() < 0.01:
+                t.wood += 1
+                self.dirty.add((t.x, t.y))
+            if t.stock.get("food"):  # food left lying rots; in a holding place salt preserves it
+                if sfn(t) == "hold" and t.stock.get("salt"):
+                    if self.rng.random() < 0.01:
+                        t.stock["salt"] -= 1
+                        self.dirty.add((t.x, t.y))
+                elif self.rng.random() < (0.04 if sfn(t) == "hold" else 0.1):
+                    t.stock["food"] -= 1
+                    self.dirty.add((t.x, t.y))
+
+    def world_events(self):
+        """Unscripted pressures: regional drought and a contagious sickness. Rates set in [events]."""
+        if (self.tick - 1) % self.Y() != 0 or self.tick < 2:
+            return
+        self.log("season", 0, f"Year {self.year()} begins.")
+        for p in [p for p in self.promises.values() if self.tick - p["tick"] > 2 * self.Y()]:
+            p["status"] = "lapsed"  # never settled; forgotten
+            self.db.execute("INSERT OR REPLACE INTO promises VALUES(?,?)", (p["id"], json.dumps(p)))
+            del self.promises[p["id"]]
+        alive = self.alive()
+        if alive and self.rng.random() < float(self.evcfg.get("drought_per_year", 0)):
+            c = self.rng.choice(alive)
+            self.ws["drought"] = [c.x, c.y, int(self.evcfg.get("drought_radius", 9)),
+                                  self.tick + int(self.evcfg.get("drought_length", 60))]
+            self.log("drought", 0, f"A drought parches the land around ({c.x},{c.y}).", c.x, c.y)
+        if alive and self.rng.random() < float(self.evcfg.get("sickness_per_year", 0)):
+            c = self.rng.choice([a for a in alive if not a.immune] or alive)
+            c.sick = int(self.evcfg.get("sickness_length", 25))
+            self.tell(c, "You have fallen sick. It seems to pass between those who stand close.")
+            self.remember_life(c, "Fell sick.")
+            self.log("sickness", c.id, f"A sickness appears: {c.name} falls ill.")
+
+    def immigration(self):
+        """A people that has been gone for a while awakens again in its homeland (world mode keeps many
+        kinds of mind in play indefinitely; set reawaken_after_years = 0 to make extinction final)."""
+        im = self.cfg.get("immigration", {})
+        after = float(im.get("reawaken_after_years", 0))
+        if not after or self.tick % 5:
+            return
+        alive = self.alive()
+        gone = self.ws.setdefault("extinct", {})
+        for key in self.models:
+            if any(a.model == key for a in alive):
+                gone.pop(key, None)
+                continue
+            since = gone.setdefault(key, self.tick)
+            if self.tick - since < after * self.Y():
+                continue
+            gone.pop(key)
+            hx, hy = self.homes[key]
+            self.log("era", 0, f"The {self.people[key]} had vanished from the world. Now they awaken again "
+                               f"in their old homeland.", hx, hy)
+            for _ in range(int(self.s("founders_per_model", 2))):
+                a = self.spawn(key, hx + self.rng.randint(-1, 1), hy + self.rng.randint(-1, 1))
+                self.remember_life(a, "Awoke in the old homeland of a people that had vanished.")
+                self.log("arrive", a.id, f"{a.name} of the {a.kind} awakens.")
+                self.witness(a.x, a.y, f"A stranger, {a.name} of the {a.kind}, appears.", exclude=(a.id,))
+
+    def saga(self):
+        """The chronicler writes; it measures nothing. It must cite event numbers it relies on."""
+        y = self.year()
+        rows = self.db.execute(
+            "SELECT id,tick,text FROM events WHERE tick>? AND kind NOT IN ('say','whisper','give','store','take','goal') "
+            "ORDER BY id DESC LIMIT 90", (self.tick - self.Y(),)).fetchall()[::-1]
+        alive = self.alive()
+        if self.gm.provider == "mock":
+            kinds = self.db.execute("SELECT kind,COUNT(*) FROM events WHERE tick>? GROUP BY kind",
+                                    (self.tick - self.Y(),)).fetchall()
+            text = (f"Year {y}: {len(alive)} alive, {len(self.tiles)} tiles known. "
+                    + ", ".join(f"{n} {k}" for k, n in kinds) + ".")
+        else:
+            lang = self.cfg.get("world", {}).get("saga_language", "Icelandic")
+            try:
+                text = self.gm.chat(
+                    f"You are the chronicler of a young world. Write the annal for year {y} (5-8 sentences) in "
+                    f"{lang}, in the dry, terse voice of an old saga. Use ONLY the events given; invent nothing "
+                    f"and judge no one. After each claim cite the event number(s) it rests on like [#123]. "
+                    f"Name the beings. No headings.",
+                    f"Year {y} (turns {self.tick - self.Y() + 1}-{self.tick}). Living: {len(alive)}. "
+                    f"Known land: {len(self.tiles)} tiles.\nEvents:\n" + "\n".join(f"#{i} t{t}: {x}" for i, t, x in rows))
+            except Exception as e:
+                text = f"(chronicler silent: {clip(e, 100)})"
+        self.db.execute("INSERT OR REPLACE INTO saga VALUES(?,?)", (self.tick, clip(text, 2500)))
+
+    # ------------------------------------------------------------ main loop
+    def step(self):
+        self.tick += 1
+        self.tick_help = self.tick_harm = 0
+        self.tick_acts = {}
+        self.reveal()
+        alive = self.alive()
+        if not alive:
+            if self.cfg.get("immigration", {}).get("restart_when_empty", self.mode == "world"):
+                self.log("era", 0, "All have perished. New beings awaken.")
+                self._found()
+            else:
+                self.save()
+            return
+        opps = self.opportunities(alive)
+        decisions, need = {}, []
+        for a in alive:
+            d = self.plan_step(a)
+            if d is None:
+                need.append(a)
+            else:
+                decisions[a.id] = d
+        fresh = self.think(need)
+        bad = {}
+        for a in need:
+            n, e = bad.get(a.model, (0, 0))
+            bad[a.model] = (n + 1, e + int(bool(fresh[a.id].get("_err"))))
+        down = [k for k, (n, e) in bad.items() if e and e >= max(1, n * float(self.s("outage_ratio", 0.5)))]
+        if down:  # do not let beings lose a turn (and starve) because their mind was unreachable
+            self.tick -= 1
+            raise Outage(", ".join(down))
+        decisions.update(fresh)
+        self.world_events()
+        if self.winter() and (self.tick - 2) % self.Y() < self.Y() - int(self.s("winter_length", 30)):
+            self.log("season", 0, f"Winter of year {self.year()} falls. Food barely grows.")
+        self.rng.shuffle(alive)
+        for a in alive:
+            if a.alive:
+                self.apply(a, decisions[a.id])
+        self.score_opportunities(opps)
+        self.upkeep()
+        self.immigration()
+        self.reveal()
+        self.save()
+        if self.mode == "world" and self.tick % self.Y() == 0:
+            self.saga()
+            self.db.commit()

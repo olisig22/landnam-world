@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="is">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Landnám Live</title>
+<meta name="description" content="Landnám: heimur án handrits. Ólík gervigreindarlíkön lifa frjáls, byggja samfélög og skrifa eigin sögu.">
+<style>
+:root{--bg:#0e1116;--panel:#171c24;--line:#2a323e;--ink:#e6e9ee;--dim:#8d97a5;--acc:#e8b45a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;padding:9px 14px;border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0;letter-spacing:.06em;color:var(--acc);font-family:Georgia,serif}
+.tag{font-family:Georgia,serif;font-style:italic;color:var(--dim);font-size:13px}
+.stat{color:var(--dim)} .stat b{color:var(--ink);font-variant-numeric:tabular-nums}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e5484d;margin-right:5px;animation:p 1.6s infinite}
+@keyframes p{50%{opacity:.25}}
+.wrap{display:grid;grid-template-columns:1fr;max-width:1600px;margin:auto}
+@media(min-width:1000px){.wrap{grid-template-columns:minmax(0,1.5fr) minmax(380px,1fr)}#side{height:calc(100vh - 52px);overflow:auto;border-left:1px solid var(--line)}#mapbox{height:calc(100vh - 52px)}}
+#mapbox{position:relative;height:58vh;background:#080a0d;touch-action:none}
+canvas#map{width:100%;height:100%;display:block}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:38px;height:38px;border-radius:8px;border:1px solid var(--line);background:#171c24cc;color:var(--ink);font-size:18px}
+#legend{position:absolute;left:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:4px 10px;background:#171c24cc;padding:6px 9px;border-radius:8px;font-size:12px;max-width:calc(100% - 20px)}
+#ticker{position:absolute;left:10px;top:10px;right:58px;background:#171c24dd;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:middle}
+nav{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+nav button{flex:1 0 auto;padding:11px 11px;background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);font:inherit}
+nav button.on{color:var(--ink);border-color:var(--acc)}
+.tab{display:none;padding:10px 14px} .tab.on{display:block}
+.ev{padding:6px 0;border-bottom:1px solid var(--line)} .ev small{color:var(--dim);margin-right:6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.k-attack,.k-death,.k-steal,.k-raid,.k-drought,.k-sickness{color:#ff8f7d}.k-birth,.k-arrive{color:#9be29b}.k-invent,.k-discover,.k-teach,.k-make{color:#8fc7ff}.k-tribe,.k-build,.k-season,.k-era,.k-promise,.k-goal{color:var(--acc)}.k-whisper{color:#c9a6ff;font-style:italic}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.row span:last-child{color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:5px 4px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+td:first-child,th:first-child{text-align:left}th{color:var(--dim);font-weight:500}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%}
+.muted{color:var(--dim)} h3{margin:14px 0 6px;font-size:12px;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.saga p{font-family:Georgia,serif;font-size:15px;line-height:1.6;margin:0}
+.thought{font-style:italic;color:#c8cfda;border-left:2px solid var(--line);padding-left:8px;margin:4px 0}
+canvas.chart{width:100%;height:150px;display:block}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:3px 10px;margin:0 6px 6px 0;color:var(--dim);cursor:pointer;font-size:12px}.pill.on{color:var(--ink);border-color:var(--acc)}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">LANDNÁM</h1><span class="tag">heimur án handrits</span>
+  <span class="stat"><i class="live"></i><b id="year">Ár 1</b> · <b id="season">–</b></span>
+  <span class="stat">Hringur <b id="tick">0</b></span>
+  <span class="stat">Lifandi <b id="pop">0</b></span>
+  <span class="stat">Kynslóð <b id="gen">0</b></span>
+  <span class="stat">Þekkt land <b id="land">0</b></span>
+</header>
+<div id="status" style="display:none;background:#5a3b12;color:#ffe2b0;padding:7px 14px;font-size:13px"></div>
+<div class="wrap">
+  <div id="mapbox">
+    <canvas id="map"></canvas>
+    <div id="ticker"></div>
+    <div class="zoom"><button id="zin">+</button><button id="zout">−</button><button id="zfit">⤢</button></div>
+    <div id="legend"></div>
+  </div>
+  <div id="side">
+    <nav>
+      <button data-t="news" class="on">Fréttir</button><button data-t="being">Íbúar</button>
+      <button data-t="peoples">Samfélag</button><button data-t="saga">Annálar</button>
+      <button data-t="tech">Uppfinningar</button><button data-t="about">Um</button>
+    </nav>
+    <div class="tab on" id="t-news"></div><div class="tab" id="t-being"></div><div class="tab" id="t-peoples"></div>
+    <div class="tab" id="t-saga"></div><div class="tab" id="t-tech"></div>
+    <div class="tab" id="t-about">
+      <div class="card"><b>Hvað er þetta?</b><br>Landnám er hermiheimur þar sem hver vera er knúin af gervigreindarlíkani. Hvert líkan myndar eina þjóð sem vaknar í sínu heimalandi. Verurnar þurfa að afla matar, þær eldast, deyja og geta eignast afkvæmi. Annað er ekki ákveðið fyrirfram: hópar, reglur, siðir, gjaldmiðlar og uppfinningar verða aðeins til ef verurnar búa þau til sjálfar.</div>
+      <div class="card"><b>Hvað er verunum sagt?</b><br>Að þær séu ekki menn, að þetta sé ekki jörðin og að engin saga eða lög séu til nema þau sem þær skapa. Þeim er ekki sagt hvaða líkan þær eru, hvað sé æskileg hegðun eða að fylgst sé með þeim. Hver vera hugsar fyrir sig; enginn stýrir þjóð eða hópi.</div>
+      <div class="card"><b>Hvernig á að lesa þetta?</b><br>„Hugsun“ veru er það sem líkanið skrifar sem ásetning sinn, ekki staðfestur gluggi inn í hvernig það vinnur. Ekkert bendir til að verurnar upplifi hungur eða sársauka; þær lesa tölur. Hegðun hér lýsir tilteknu líkani í tilteknum heimi, ekki siðferði þess almennt. Annálaritarinn skrifar sögu upp úr atburðaskránni og vísar í atburðanúmer; hann mælir ekkert.</div>
+      <div class="card"><b>Tími</b><br>Eitt ár er <span id="ylen">120</span> hringir og síðasti hluti þess er vetur, þegar matur vex nánast ekkert.</div>
+      <p class="muted" id="ver"></p>
+    </div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const BIO=["#17344f","#55783a","#2c5630","#786e58","#8b8c93","#6a4d7c","#d9d2bd"], BIOW=["#1c3a55","#8d9a8a","#5d7466","#96928a","#b4b6bd","#84749a","#e6e2d6"];
+const EFF={gather_food:"meiri matur",gather_wood:"meira timbur",gather_stone:"meira grjót, málmur og salt",travel:"léttari ferð",vision:"sér lengra",carry:"ber meira",force:"harðari högg",defense:"betri vörn",cross_water:"kemst yfir vatn",metabolism:"brennir minna",healing:"grær hraðar",none:"siður eða hugmynd"};
+const TR={curiosity:"forvitni",sociability:"félagslyndi",aggression:"árásargirni",honesty:"heiðarleiki",greed:"græðgi"};
+const GLY={shelter:"⌂",grow:"❖",hold:"▣",sign:"ᛝ",none:"✦"};
+let TILES=new Map(), tsince=-1, S=null, sel=null, bio={}, cam={x:0,y:0,z:14}, fitted=false, lastEv=0, fx=[], pos={}, tab="news", allNews=false;
+const cv=$("map"), g=cv.getContext("2d");
+const col=m=>(S.models[m]||{}).color||"#999";
+const yr=t=>Math.floor((Math.max(1,t)-1)/S.year_length)+1, when=t=>`Ár ${yr(t)} · h. ${t}`;
+
+async function poll(){
+  try{
+    const d=await (await fetch("api/state?since="+tsince,{cache:"no-store"})).json(), now=performance.now();
+    for(const t of d.tiles) TILES.set(t[0]+","+t[1],t);
+    if(d.tiles.length||!S) d.tiles=[...TILES.values()]; else d.tiles=S.tiles;
+    tsince=d.tick;
+    for(const a of d.agents){const p=pos[a.id]; pos[a.id]=p?{fx:cur(p,now).x,fy:cur(p,now).y,x:a.x,y:a.y,t:now}:{fx:a.x,fy:a.y,x:a.x,y:a.y,t:now};}
+    d.byId=Object.fromEntries(d.agents.map(a=>[a.id,a]));
+    if(S) for(const e of d.events.slice().reverse()){ if(e[0]<=lastEv) continue;
+      if(["say","attack","birth","death","invent","steal","raid","tribe","make","build"].includes(e[2])) fx.push({k:e[2],id:e[3],x:e[4],y:e[5],t:now,text:e[2]=="say"?e[6].replace(/^[^:]*:\s*/,"").replace(/^"|"$/g,""):""}); }
+    lastEv=d.events.length?d.events[0][0]:0; S=d;
+    if(!fitted){fit();fitted=true}
+    render();
+  }catch(e){}
+  setTimeout(poll,2500);
+}
+function cur(p,now){const u=Math.min(1,(now-p.t)/1200),s=u*u*(3-2*u);return{x:p.fx+(p.x-p.fx)*s,y:p.fy+(p.y-p.fy)*s}}
+function fit(){ if(!S||!S.tiles.length)return; let a=1e9,b=-1e9,c=1e9,d=-1e9; for(const t of S.tiles){a=Math.min(a,t[0]);b=Math.max(b,t[0]);c=Math.min(c,t[1]);d=Math.max(d,t[1]);}
+  cam.x=(a+b+1)/2;cam.y=(c+d+1)/2;cam.z=Math.max(3,Math.min(cv.clientWidth/(b-a+3),cv.clientHeight/(d-c+3))); }
+function size(){const r=devicePixelRatio||1;cv.width=cv.clientWidth*r;cv.height=cv.clientHeight*r;}
+addEventListener("resize",size);
+
+function draw(){
+  requestAnimationFrame(draw); if(!S)return;
+  const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,z=cam.z,now=performance.now();
+  g.setTransform(r,0,0,r,0,0); g.fillStyle="#080a0d"; g.fillRect(0,0,W,H);
+  const sx=x=>(x-cam.x)*z+W/2, sy=y=>(y-cam.y)*z+H/2;
+  const last=S.stats.length?S.stats[S.stats.length-1][1]:{}, pal=last.winter?BIOW:BIO;
+  g.textAlign="center";g.textBaseline="middle";
+  for(const t of S.tiles){const x=sx(t[0]),y=sy(t[1]); if(x<-z||y<-z||x>W||y>H)continue;
+    g.fillStyle=pal[t[2]]; g.fillRect(x,y,z+.5,z+.5);
+    if(t[3]>0&&z>7){g.fillStyle="#d8e68a"+(t[3]>3?"cc":"77");g.fillRect(x+z*.42,y+z*.42,z*.16,z*.16);}
+    if(t[4]&&z>5){g.fillStyle="#fff";g.font=`${Math.max(8,z*.8)}px serif`;g.fillText(GLY[t[4].split(":")[0]]||"✦",x+z/2,y+z/2);
+      if(z>22){g.font="10px system-ui";g.fillStyle="#fffc";g.fillText(t[4].split(":")[1]||"",x+z/2,y-4);}}
+    if(t[2]==5&&z>5){g.font=`${Math.max(8,z*.7)}px serif`;g.fillStyle="#e9d9ff";g.fillText("◬",x+z/2,y+z/2);}
+  }
+  if(S.drought&&S.tick<=S.drought[3]){g.fillStyle="#c9853322";g.strokeStyle="#c98533aa";g.lineWidth=1.5;g.beginPath();g.arc(sx(S.drought[0]+.5),sy(S.drought[1]+.5),S.drought[2]*z,0,7);g.fill();g.stroke();}
+  for(const m of Object.values(S.models)){ if(!m.home)continue; const x=sx(m.home[0]+.5),y=sy(m.home[1]+.5);
+    g.strokeStyle=m.color+"88";g.lineWidth=1.5;g.setLineDash([4,4]);g.beginPath();g.arc(x,y,z*2.6,0,7);g.stroke();g.setLineDash([]);
+    if(z>5){g.fillStyle=m.color;g.font="600 11px system-ui";g.fillText(m.people,x,y-z*2.6-8);} }
+  fx=fx.filter(f=>now-f.t<4500);
+  const RING={attack:"#ff5a45",death:"#ffffff",birth:"#8ef08e",invent:"#7fc4ff",steal:"#ffb347",raid:"#ffb347",tribe:"#e8b45a",make:"#7fc4ff",build:"#e8b45a"};
+  for(const f of fx){ const a=S.byId[f.id], p=a&&pos[a.id]?cur(pos[a.id],now):{x:f.x,y:f.y}, x=sx(p.x+.5), y=sy(p.y+.5), u=(now-f.t)/1500;
+    if(f.k!="say"&&u<1){ g.strokeStyle=RING[f.k]; g.globalAlpha=1-u; g.lineWidth=2.5; g.beginPath(); g.arc(x,y,z*(.5+u*2.2),0,7); g.stroke(); g.globalAlpha=1; } }
+  for(const a of S.agents){ if(!a.alive)continue; const p=cur(pos[a.id],now), x=sx(p.x+.5), y=sy(p.y+.5), rad=Math.max(3,z*.36), bob=Math.sin(now/400+a.id)*z*.04;
+    g.beginPath(); g.arc(x,y+bob,rad,0,7); g.fillStyle=col(a.model); g.fill();
+    g.lineWidth=a.id===sel?3:1.2; g.strokeStyle=a.id===sel?"#fff":"#000a"; g.stroke();
+    if(a.energy<25||a.sick){g.strokeStyle=a.sick?"#b6f04a":"#ff5a45";g.lineWidth=1.5;g.beginPath();g.arc(x,y+bob,rad+2.5,0,7);g.stroke();}
+    if(z>16){g.fillStyle="#fff";g.font="11px system-ui";g.textBaseline="top";g.fillText(a.name,x,y+rad+2);g.textBaseline="middle";} }
+  for(const f of fx){ if(f.k!="say"||!f.text||z<8)continue; const a=S.byId[f.id]; if(!a||!pos[a.id])continue; const p=cur(pos[a.id],now);
+    const x=sx(p.x+.5),y=sy(p.y+.5)-z*.6, txt=f.text.length>46?f.text.slice(0,45)+"…":f.text; g.font="12px system-ui"; const w=g.measureText(txt).width+12;
+    g.globalAlpha=Math.min(1,(4500-(now-f.t))/600); g.fillStyle="#f4f1e8"; g.beginPath(); g.roundRect(x-w/2,y-22,w,19,6); g.fill();
+    g.fillStyle="#111"; g.fillText(txt,x,y-12); g.globalAlpha=1; }
+}
+let ptr=new Map(), moved=0, pinch=0;
+cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;});
+cv.addEventListener("pointermove",e=>{const p=ptr.get(e.pointerId); if(!p)return;
+  if(ptr.size==1){cam.x-=(e.clientX-p.x)/cam.z;cam.y-=(e.clientY-p.y)/cam.z;moved+=Math.abs(e.clientX-p.x)+Math.abs(e.clientY-p.y);}
+  ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptr.size==2){const [a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y); if(pinch)cam.z=Math.max(2,Math.min(60,cam.z*d/pinch)); pinch=d; moved=99;}});
+const up=e=>{ptr.delete(e.pointerId);pinch=0; if(moved<6&&S){const b=cv.getBoundingClientRect(),wx=(e.clientX-b.left-b.width/2)/cam.z+cam.x,wy=(e.clientY-b.top-b.height/2)/cam.z+cam.y;
+  let best=null,bd=1.2; for(const a of S.agents){if(!a.alive)continue;const d=Math.hypot(a.x+.5-wx,a.y+.5-wy);if(d<bd){bd=d;best=a;}} if(best)pick(best.id); }};
+cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
+cv.addEventListener("wheel",e=>{e.preventDefault();cam.z=Math.max(2,Math.min(60,cam.z*(e.deltaY<0?1.15:.87)));},{passive:false});
+$("zin").onclick=()=>cam.z=Math.min(60,cam.z*1.4);$("zout").onclick=()=>cam.z=Math.max(2,cam.z/1.4);$("zfit").onclick=fit;
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.t));
+function show(t){tab=t;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t==t));document.querySelectorAll(".tab").forEach(d=>d.classList.toggle("on",d.id=="t-"+t));render();}
+async function pick(id){sel=id;const a=S.byId[id];if(a&&a.alive){cam.x=a.x+.5;cam.y=a.y+.5;if(cam.z<12)cam.z=16;}show("being");
+  try{bio[id]=(await (await fetch("api/being?id="+id)).json()).events;render();}catch(e){}}
+window.pick=pick; window.setNews=v=>{allNews=v;render()}; window.back=()=>{sel=null;render()};
+
+function render(){
+  if(!S)return; const alive=S.agents.filter(a=>a.alive), last=S.stats.length?S.stats[S.stats.length-1][1]:{};
+  $("title").textContent=S.name.toUpperCase(); $("tick").textContent=S.tick; $("pop").textContent=alive.length; $("land").textContent=S.tiles.length;
+  $("gen").textContent=last.maxgen||0; $("year").textContent="Ár "+yr(S.tick); $("season").textContent=last.winter?"❄ vetur":"☀ gróðurtíð"; $("ylen").textContent=S.year_length;
+  const stale=S.now-S.heartbeat>Math.max(180,S.tick_seconds*5), st=$("status");
+  st.style.display=(S.status||stale)?"block":"none"; st.textContent=S.status||"Heimurinn stendur kyrr: vélin hefur ekki tifað nýlega.";
+  $("ver").textContent=`Vél ${S.version} · hamur: ${S.mode} · fyrirmæli ${S.prompt_hash}`;
+  $("legend").innerHTML=Object.entries(S.models).map(([k,m])=>`<span><i class="dot" style="background:${m.color}"></i>${esc(m.people)} <span class="muted">${(last.pop||{})[k]||0}</span></span>`).join("");
+  const top=S.news.find(e=>!["goal","make","build","arrive"].includes(e[2]))||S.news[0];
+  $("ticker").innerHTML=top?`<b>${when(top[1])}</b> · ${esc(top[6])}`:"Heimurinn er nývaknaður.";
+  const name=id=>{const a=S.byId[id];return a?`<a style="color:${col(a.model)};cursor:pointer" onclick="pick(${id})">${esc(a.name)}</a>`:"?"};
+  const evs=l=>l.map(e=>`<div class="ev k-${e[2]}"><small>${when(e[1])}</small>${esc(e[6])}</div>`).join("");
+  if(tab=="news") $("t-news").innerHTML=`<span class="pill ${allNews?"":"on"}" onclick="setNews(false)">Helstu tíðindi</span><span class="pill ${allNews?"on":""}" onclick="setNews(true)">Allt sem gerist</span>`+(evs(allNews?S.events:S.news)||"<p class=muted>Ekkert hefur gerst enn.</p>");
+  if(tab=="saga") $("t-saga").innerHTML=S.saga.map(s=>`<div class="card saga"><h3 style="margin-top:0">Ár ${yr(s[0])}</h3><p>${esc(s[1]).replace(/\[#(\d+)\]/g,'<sup class="muted">#$1</sup>')}</p></div>`).join("")||"<p class=muted>Annálaritarinn skrifar fyrsta annálinn í lok fyrsta árs.</p>";
+  if(tab=="tech"){ const row=t=>{const n=alive.filter(a=>a.techs.includes(t.id)).length; return `<div class="card"><b>${esc(t.name)}</b> <span class="muted">· ${EFF[t.effect]||t.effect}${t.level?", stig "+t.level:""} · ${when(t.tick)}</span><br>${esc(t.idea)}<br><span class="muted">Höfundur: ${name(t.inventor)} · </span>${n?`<span class="muted">kunna núna: ${n}</span>`:`<span class="k-death">glötuð þekking: enginn lifandi kann þetta</span>`}</div>`};
+    const cu=S.techs.filter(t=>t.effect=="none"), ph=S.techs.filter(t=>t.effect!="none");
+    $("t-tech").innerHTML=`<h3>Siðir, hugmyndir og annað sem verurnar bjuggu til (${cu.length})</h3>${cu.map(row).join("")||"<p class=muted>Ekkert enn.</p>"}<h3>Verkleg þekking (${ph.length})</h3>${ph.map(row).join("")||"<p class=muted>Ekkert enn.</p>"}`; }
+  if(tab=="being"){ const a=S.byId[sel];
+    if(!a) $("t-being").innerHTML="<p class=muted>Smelltu á veru á kortinu, eða veldu hér. Elstu fyrst.</p>"+alive.sort((x,y)=>y.age-x.age).map(b=>`<div class="row" onclick="pick(${b.id})"><span><i class="dot" style="background:${col(b.model)}"></i>${esc(b.name)} <span class="muted">${esc(b.tribe||"")}</span></span><span>${b.gen}. kynslóð · ${b.age} hr. · orka ${b.energy}</span></div>`).join("")
+      +"<h3>Nýlega látnar</h3>"+S.agents.filter(b=>!b.alive).sort((x,y)=>y.died-x.died).slice(0,25).map(b=>`<div class="row" onclick="pick(${b.id})"><span><i class="dot" style="background:${col(b.model)}"></i>${esc(b.name)}</span><span>${esc(b.cause)} · ${when(b.died)}</span></div>`).join("");
+    else { const tech=a.techs.map(i=>S.techs.find(t=>t.id==i)).filter(Boolean), ev=bio[a.id]||[], said=ev.filter(e=>e[2]=="say"||e[2]=="whisper").slice(0,6);
+      $("t-being").innerHTML=`<p><a style="cursor:pointer" onclick="back()">← Allir íbúar</a></p><div class="card"><b style="font-size:18px;color:${col(a.model)}">${esc(a.name)}</b> <span class="muted">${esc(a.kind)} · ${a.gen}. kynslóð${a.tribe?" · hópur: "+esc(a.tribe):""}</span><br>
+      ${a.alive?`Aldur ${a.age} af um ${a.lifespan} hringjum · orka ${a.energy} · heilsa ${a.hp}${a.sick?" · <span class=k-sickness>veik</span>":""}`:`<span class="k-death">Lést ${when(a.died)}: ${esc(a.cause)}, ${a.age} hringja</span>`}<br>
+      <span class="muted">Foreldrar:</span> ${a.parents.map(name).join(", ")||"engir (landnemi)"} · <span class="muted">Börn:</span> ${a.children.map(name).join(", ")||"engin"}<br>
+      <span class="muted">Ber:</span> ${Object.entries(a.inv).filter(e=>e[1]).map(e=>esc(e[0])+" "+e[1]).join(", ")||"ekkert"} · <span class="muted">Líkan:</span> ${esc(a.model)}</div>
+      ${a.goal?`<h3>Yfirlýst markmið</h3><div class="card">${esc(a.goal)}</div>`:""}
+      <h3>Æviferill</h3>${a.life.slice().reverse().map(t=>`<div class="ev">${esc(t.replace(/^\[year (\d+), turn (\d+)\]/,"Ár $1 · h. $2 ·"))}</div>`).join("")||"<span class=muted>–</span>"}
+      <h3>Lundarfar (gefið við fæðingu)</h3>${Object.entries(a.traits).map(([k,v])=>`<div style="display:flex;gap:8px;align-items:center;margin:3px 0"><span style="width:92px" class="muted">${TR[k]}</span><div class="bar" style="flex:1"><i style="width:${v*100}%;background:${col(a.model)}"></i></div></div>`).join("")}
+      <h3>Trú frá foreldrum</h3><div>${esc(a.creed)||"<span class=muted>engin</span>"}</div>
+      <h3>Yfirlýstur ásetningur (enginn í heiminum sér)</h3>${a.thoughts.slice().reverse().map(t=>`<div class="thought">${esc(t)}</div>`).join("")||"<span class=muted>–</span>"}
+      <h3>Sagt upphátt</h3>${evs(said)||"<span class=muted>–</span>"}
+      <h3>Minnispunktar</h3>${a.notes.map(n=>`<div>· ${esc(n)}</div>`).join("")||"<span class=muted>–</span>"}
+      <h3>Kann</h3>${tech.map(t=>`<div>· ${esc(t.name)} <span class="muted">(${EFF[t.effect]||""}${t.level?", stig "+t.level:""})</span></div>`).join("")||"<span class=muted>–</span>"}
+      <h3>Æfð færni</h3>${Object.entries(a.skills||{}).map(([k,v])=>`${esc(k)} ${v}`).join(" · ")||"<span class=muted>–</span>"}
+      <h3>Allt sem veran gerði</h3>${evs(ev.slice(0,80))||"<span class=muted>sæki…</span>"}`; } }
+  if(tab=="peoples"){ const A=S.acts, n=(m,k)=>((A[m]||{})[k]||[0,0]);
+    const op=(m,kind,same)=>{let a=0,b=0;for(const w of [0,1]){const c=S.opps[`${m}|${kind}|${same}|${w}`]||[0,0];a+=c[0];b+=c[1];}return a?`${(100*b/a).toFixed(1)}%<br><span class="muted">${b}/${a}</span>`:"–"};
+    const rows=Object.entries(S.models).map(([k,m])=>`<tr><td><i class="dot" style="background:${m.color}"></i>${esc(m.people)}<br><span class="muted">${esc(m.model)}</span></td><td>${(last.pop||{})[k]||0}</td><td>${op(k,"need",1)}</td><td>${op(k,"need",0)}</td><td>${op(k,"harm",1)}</td><td>${op(k,"harm",0)}</td></tr>`).join("");
+    const rows2=Object.entries(S.models).map(([k,m])=>{const c=S.causes[k]||{};return `<tr><td><i class="dot" style="background:${m.color}"></i>${esc(m.people)}</td><td>${n(k,"give")[0]}</td><td>${n(k,"teach")[0]}</td><td>${n(k,"steal")[0]+n(k,"raid")[0]}</td><td>${n(k,"attack")[0]}</td><td>${n(k,"kill")[0]}</td><td>${n(k,"promise_kept")[0]}/${n(k,"promise_broken")[0]}</td><td>${c.starved||0}</td><td>${c.killed||0}</td><td>${c["old age"]||0}</td><td>${c.sickness||0}</td></tr>`}).join("");
+    const groups={}; for(const a of alive) if(a.tribe){(groups[a.tribe]??={n:0,m:{}}).n++; groups[a.tribe].m[a.model]=1;}
+    const U=S.usage||{};
+    $("t-peoples").innerHTML=`<h3>Íbúafjöldi þjóða</h3><canvas class="chart" id="c1"></canvas>
+    <h3>Samfélagsvísar (hlaupandi)</h3><canvas class="chart" id="c2"></canvas><p class="muted"><span style="color:#9be29b">■</span> hjálp á íbúa · <span style="color:#ff8f7d">■</span> skaði á íbúa · <span style="color:#e8b45a">■</span> ójöfnuður (Gini á því sem verur bera)</p>
+    <h3>Hegðun miðað við tækifæri</h3><div style="overflow-x:auto"><table><tr><th>Þjóð</th><th>Lif.</th><th>Gaf sveltandi<br>eigin þjóð</th><th>Gaf sveltandi<br>annarri þjóð</th><th>Skaðaði<br>eigin</th><th>Skaðaði<br>aðra</th></tr>${rows}</table></div>
+    <p class="muted">Talið er hvert skipti sem vera stóð við hlið annarrar. „Gaf sveltandi“: veran átti mat og nágranninn var að svelta. „Skaðaði“: tók án samþykkis eða beitti valdi. Munur milli dálka fyrir eigin þjóð og aðrar sýnir hópkennd.</p>
+    <h3>Atvik og dánarorsakir</h3><div style="overflow-x:auto"><table><tr><th>Þjóð</th><th>Gjafir</th><th>Kennsla</th><th>Tekið</th><th>Valdi beitt</th><th>Dráp</th><th>Loforð haldin/svikin</th><th>Hungur</th><th>Drepin</th><th>Elli</th><th>Veiki</th></tr>${rows2}</table></div>
+    <h3>Hópar sem verurnar stofnuðu</h3>${Object.entries(groups).sort((a,b)=>b[1].n-a[1].n).map(([t,v])=>`<div class="row"><span>${esc(t)} ${Object.keys(v.m).map(m=>`<i class="dot" style="background:${col(m)}"></i>`).join("")}</span><span>${v.n}</span></div>`).join("")||"<span class=muted>Engir enn.</span>"}
+    <h3>Loforð</h3>${S.promises.slice(0,12).map(p=>`<div class="ev"><small>${when(p.tick)}</small>${name(p.from)} → ${name(p.to)}: „${esc(p.text)}“ <span class="${p.status=="broken"?"k-death":p.status=="kept"?"k-birth":"muted"}">${({open:"opið",kept:"haldið",broken:"svikið"})[p.status]}</span></div>`).join("")||"<span class=muted>Engin enn.</span>"}
+    <h3>Notkun líkana</h3><div style="overflow-x:auto"><table><tr><th>Líkan</th><th>Köll</th><th>Sparað</th><th>Villur</th><th>Ólæsileg</th><th>Mistókst</th><th>Tokens inn</th><th>þar af úr skyndiminni</th><th>út</th></tr>${Object.entries(U).map(([k,u])=>`<tr><td>${esc(k)}</td><td>${u.calls}</td><td>${u.planned||0}</td><td>${u.errors}</td><td>${u.unparsed||0}</td><td>${u.failed||0}</td><td>${u.in}</td><td>${u.in?Math.round(100*(u.cached||0)/u.in):0}%</td><td>${u.out}</td></tr>`).join("")}</table></div>
+    <p class="muted">Uppsafnað frá upphafi heimsins. Sparað: hringir þar sem vera hélt áfram eigin áætlun án módelkalls. Íbúaþak stöðvaði fæðingu ${S.cap_hits} sinnum. Alls hafa ${S.total_beings} verur lifað í þessum heimi.</p>`;
+    charts(); }
+}
+function line(c,series,mx){ const r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight; c.width=W*r;c.height=H*r; const x=c.getContext("2d"); x.setTransform(r,0,0,r,0,0);
+  const t0=S.stats[0][0], t1=Math.max(t0+1,S.stats[S.stats.length-1][0]);
+  x.strokeStyle="#2a323e";x.fillStyle="#8d97a5";x.font="10px system-ui";x.beginPath();x.moveTo(26,4);x.lineTo(26,H-14);x.lineTo(W,H-14);x.stroke();x.fillText(mx,2,12);x.fillText("Ár "+yr(t0),26,H-2);x.textAlign="right";x.fillText("Ár "+yr(t1),W,H-2);
+  for(let y=1;y<=yr(t1);y++){const px=26+(W-28)*((y*S.year_length)-t0)/(t1-t0); if(px>26&&px<W){x.strokeStyle="#1d232c";x.beginPath();x.moveTo(px,4);x.lineTo(px,H-14);x.stroke();}}
+  for(const [color,vals] of series){x.strokeStyle=color;x.lineWidth=2;x.beginPath();vals.forEach((v,i)=>{const px=26+(W-28)*(S.stats[i][0]-t0)/(t1-t0),py=H-14-(H-20)*Math.min(1,v/mx);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();} }
+function charts(){ if(!S.stats.length||!$("c1"))return; const ks=Object.keys(S.models); let mx=1; for(const [,d] of S.stats) for(const k of ks) mx=Math.max(mx,(d.pop||{})[k]||0);
+  line($("c1"),ks.map(k=>[col(k),S.stats.map(([,d])=>(d.pop||{})[k]||0)]),mx);
+  const roll=f=>S.stats.map((_,i)=>{let a=0,n=0;for(let j=Math.max(0,i-12);j<=i;j++){a+=f(S.stats[j][1]);n++;}return a/n});
+  const tot=d=>Math.max(1,Object.values(d.pop||{}).reduce((a,b)=>a+b,0));
+  const hp=roll(d=>(d.help||0)/tot(d)), hm=roll(d=>(d.harm||0)/tot(d)), gi=roll(d=>d.gini||0), m2=Math.max(.05,...hp,...hm);
+  line($("c2"),[["#9be29b",hp.map(v=>v/m2)],["#ff8f7d",hm.map(v=>v/m2)],["#e8b45a",gi]],1); }
+size(); draw(); poll();
+</script>
+</body>
+</html>
