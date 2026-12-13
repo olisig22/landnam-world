@@ -198,3 +198,16 @@ aðeins til lestrar. Lyklar eru í `.env`, sem er í `.gitignore`.
 `gpu_gate.py` hlið fyrir GPU-vélina · `config.toml` stillingar · `landnam/engine.py` reglur heimsins · `landnam/world.py` landslag ·
 `landnam/llm.py` líkanatengingar og fastregluverur · `web/index.html` vefsýn · `deploy/` uppsetning ·
 `MIN-VERK.md` það sem eigandinn þarf að gera
+
+## v3: a world that has to be found out
+
+- **Hidden physics** (`landnam/craft.py`): every material has six natures; working two together (mix, heat, shape, soak)
+  gives a result that follows from fixed, seeded rules nobody is told. Abilities (gathering more, carrying, crossing
+  water, digging, keeping food, healing, writing, a far-carrying voice) exist only as things beings have managed to make.
+  How to make a thing is knowledge: it can be taught, and is lost if all who know it die. `rules.discovery = false`
+  restores the v2 behaviour.
+- **No words from our world**: each world gives its raw things and kinds of land made-up words; beings never see ours
+  (`rules.strange_names`). The log and the page keep plain words, with a glossary.
+- **Writing must be invented**: no words can be put on a place until someone has made a thing to write with.
+- **Joint works**: `add` puts materials into a place; places many have added to grow greater and do more.
+- **Upheavals**: quakes, floods and ashfall strike at random (`[events]`), besides drought and sickness.

@@ -15,7 +15,7 @@ from .craft import NATURES, PROCESSES, SYL as CSYL, USES, Craft, hf, words
 from .llm import Model, parse_json
 from .world import DIRS, EXTRA_MOVE_COST, Tile, _h, gen_tile
 
-VERSION = "2.5"
+VERSION = "3.0"
 EFFECTS = {
     "gather_food": "gather more food per turn",
     "gather_wood": "gather more wood per turn",
@@ -517,6 +517,11 @@ class Engine:
         d = self.ws.get("drought")
         return bool(d and self.tick <= d[3] and math.hypot(x - d[0], y - d[1]) <= d[2]) or self.in_ash(x, y)
 
+    def great(self, t):
+        """How great a place has been made by what beings have added to it: 0 for a plain place, then 1, 2, 3..."""
+        w = self.ws.get("works", {}).get(f"{t.x},{t.y}")
+        return int(math.log2(1 + w["pts"] / 8)) if w and t.structure else 0
+
     def in_ash(self, x, y):
         d = self.ws.get("ash")
         return bool(d and self.tick <= d[3] and math.hypot(x - d[0], y - d[1]) <= d[2])
@@ -539,6 +544,7 @@ class Engine:
                     if t.structure and self.rng.random() < 0.6:
                         fallen += 1
                         t.structure, t.owner, t.text = "", 0, ""  # what was kept there now lies in the open
+                        self.ws.get("works", {}).pop(f"{t.x},{t.y}", None)
                         self.dirty.add((t.x, t.y))
                 for a in near(r):
                     a.hp = max(1, a.hp - self.rng.randint(2, 7))
@@ -823,6 +829,10 @@ Actions:
                 'be given, taken, kept and lost like anything else. How to make it is knowledge that can be taught, and is '
                 'lost if everyone who knows it dies. Other things than those named above lie on the land in places\n'
                 ' dig - bring up what lies deep under you, if you carry something that lets you\n'
+                ' add {"what":thing,"n":k} - add wood, stone, ore or made things you carry to the place you stand on. A '
+                'place that many have added to grows greater: a greater shelter also shelters those standing near it, a '
+                'greater growing place yields more, a greater holding place keeps food longer; any place may be made great '
+                'for its own sake. It takes far more than one being can carry\n'
                 ' invent {"name":"...","idea":"<what it is>"} - create a custom, rite, game, office, idea or anything else '
                 'that is not a physical thing. It costs nothing, can be taught and adopted, and is lost if everyone who '
                 'knows it dies. No physical ability can be had this way')
@@ -838,8 +848,11 @@ Actions:
             bits.append("unexamined ruins")
         if t.structure:
             nm, fn = sname(t), sfn(t)
+            w = self.ws.get("works", {}).get(f"{t.x},{t.y}")
             bits.append(f'a place called "{nm}"' + (f" ({fn})" if fn not in ("none", nm) else "")
-                        + f" raised by {self.who(t.owner)}")
+                        + f" raised by {self.who(t.owner)}"
+                        + (f", made greater by {len(w['by'])} being{'s' if len(w['by']) != 1 else ''} (greatness {self.great(t)})"
+                           if w else ""))
         goods = ", ".join(f"{k} {n}" for k, n in t.stock.items() if n)
         if goods:
             bits.append(("kept here: " if sfn(t) == "hold" else "lying here: ") + goods)
@@ -1314,6 +1327,38 @@ Actions:
         self.witness(a.x, a.y, f'{a.name} raises a place called "{name}"{extra}.', exclude=(a.id,))
         return f'You raised "{name}".' + unwritten
 
+    def do_add(self, a, d):
+        """Add materials to a place that stands here. Many hands over many years can make a place great."""
+        t = self.tile(a.x, a.y)
+        what, n = clip(d.get("what"), 24).lower(), max(1, self._n(d, "n", 1))
+        if not t.structure:
+            return self.no("There is no place here to add to.")
+        m = self.mats.get(what)
+        if not m or what == "food" or a.inv.get(what, 0) < 1:
+            return self.no("You can add wood, stone, ore or made things that you carry.")
+        n = min(n, a.inv[what])
+        a.inv[what] -= n
+        w = self.ws.setdefault("works", {}).setdefault(f"{t.x},{t.y}", {"pts": 0, "by": {}})
+        before = self.great(t)
+        w["pts"] += n * (1 + m["tier"])
+        w["by"][str(a.id)] = w["by"].get(str(a.id), 0) + n
+        a.skills["build"] = a.skills.get("build", 0) + 1
+        self.dirty.add((t.x, t.y))
+        nm, now = sname(t), self.great(t)
+        self.log("build", a.id, f'{a.name} added {n} {what} to "{nm}".', imp=1)
+        if len(w["by"]) > 1:
+            self.first("joint", a.id, f'a place is the work of more than one being: "{nm}", now added to by {a.name}.')
+        if len({self.agents[int(i)].model for i in w["by"] if int(i) in self.agents}) > 1:
+            self.first("joint_peoples", a.id, f'a place is the work of more than one people: "{nm}".')
+        if now > before:
+            self.log("build", a.id, f'"{nm}" at ({t.x},{t.y}) has grown to greatness {now}, the work of '
+                                    f'{len(w["by"])} being{"s" if len(w["by"]) != 1 else ""}.', imp=2 if now < 3 else 3)
+            if now >= 3:
+                self.first(f"great{now}", a.id, f'a great work stands in the world: "{nm}" (greatness {now}), '
+                                               f'the work of {len(w["by"])} beings.')
+            self.witness(a.x, a.y, f'The place "{nm}" has become greater than it was.', exclude=(a.id,))
+        return f'You added {n} {what} to "{nm}".' + (f" It has grown to greatness {now}." if now > before else "")
+
     def do_work(self, a, d):
         """Work two carried materials together. What comes of it follows from hidden, fixed rules."""
         if not self.discovery:
@@ -1727,7 +1772,11 @@ Actions:
         for a in self.alive():
             self.touched.add(a.id)
             a.age += 1
-            sheltered = sfn(self.tile(a.x, a.y)) == "shelter"
+            here = self.tile(a.x, a.y)
+            sheltered = sfn(here) == "shelter" or any(
+                sfn(n) == "shelter" and self.great(n) >= max(abs(n.x - a.x), abs(n.y - a.y))
+                for n in (self.tiles.get((a.x + dx, a.y + dy)) for dx in (-2, -1, 0, 1, 2) for dy in (-2, -1, 0, 1, 2))
+                if n is not None and n.structure)
             burn = 1.0 - 0.15 * min(4, self.bonus(a, "metabolism")) - (0.3 if sheltered and a.last == "rest" else 0)
             a.energy -= 1 if self.rng.random() < burn else 0
             if a.sick:
@@ -1754,7 +1803,7 @@ Actions:
                 self.die(a, "old age")
         regrow, winter = float(self.s("regrow", 0.05)), self.winter()
         for t in self.tiles.values():
-            rate = regrow * (4 if sfn(t) == "grow" else 1) * (0.12 if winter else 1)
+            rate = regrow * (4 + 2 * self.great(t) if sfn(t) == "grow" else 1) * (0.12 if winter else 1)
             if (self.ws.get("drought") or self.ws.get("ash")) and self.in_drought(t.x, t.y):
                 rate *= 0.1
             if t.cap and t.food < t.cap and self.rng.random() < rate:
@@ -1770,7 +1819,7 @@ Actions:
                     if self.rng.random() < 0.01:
                         t.stock[keeper] -= 1
                         self.dirty.add((t.x, t.y))
-                elif self.rng.random() < (0.04 if sfn(t) == "hold" else 0.1):
+                elif self.rng.random() < (0.04 / (1 + self.great(t)) if sfn(t) == "hold" else 0.1):
                     t.stock["food"] -= 1
                     self.dirty.add((t.x, t.y))
 

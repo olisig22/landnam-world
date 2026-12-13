@@ -228,6 +228,9 @@ def mock_reply(ctx, style="mixed"):
         if len(carried) >= 2 and q < 0.04 + 0.08 * t["curiosity"]:
             x, y = rnd.sample(carried, 2)
             return act(action="work", a=x, b=y, how=rnd.choice(("mix", "heat", "shape", "soak")))
+        if here.structure and q > 0.8 and (a.inv.get("wood", 0) >= 3 or a.inv.get("stone", 0) >= 3) and style != "raider":
+            k = "wood" if a.inv.get("wood", 0) >= 3 else "stone"
+            return act(action="add", what=k, n=2)
         if q > 0.95 and (here.wood or here.stone) and sum(a.inv.values()) < 14:
             return act(action="gather", what="wood" if here.wood else "stone")
     p = rnd.random()
