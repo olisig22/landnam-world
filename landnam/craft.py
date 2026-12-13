@@ -16,10 +16,10 @@ USES = {
     "gather_stone": "gather more stone, ore and salt per turn", "force": "strike harder",
     "defense": "take less harm when struck", "carry": "carry more", "travel": "rough ground costs less energy",
     "cross_water": "cross water", "dig": "reach what lies deep under hills and mountains",
-    "ration": "can be eaten, and feeds better than raw food", "preserve": "keeps stored food from rotting",
+    "ration": "it can be eaten, and feeds better than raw food", "preserve": "kept in a holding place, it keeps the food there from rotting",
     "warmth": "use less energy per turn", "healing": "recover health faster",
-    "record": "lets its bearer set knowledge down on a sign for others to read",
-    "signal": "lets its bearer be heard much further away",
+    "record": "set knowledge down on a sign for others to read",
+    "signal": "be heard much further away",
 }
 BASE = {  # what lies on the ground everywhere
     "food": dict(hard=.1, burns=.2, sticky=.2, wet=.5, light=.5, nourishing=.9),
@@ -94,7 +94,7 @@ class Craft:
                 "soak": hi["wet"] >= .6, "shape": hi["hard"] >= .55}[process]
         key = f"{self.seed}|{process}|{ins[0]['id']}+{ins[1]['id']}"
         tier = max(s["tier"] for s in ins) + 1
-        if not need or hf(key, "luck") > (0.8 if tier == 1 else 0.65 if tier == 2 else 0.55):
+        if not need or hf(key, "luck") > (0.55 if tier == 1 else 0.42 if tier == 2 else 0.36):
             return None, "Nothing comes of it."
         m = {k: (ins[0]["nat"].get(k, 0) + ins[1]["nat"].get(k, 0)) / 2 for k in NATURES}
         if process == "heat":

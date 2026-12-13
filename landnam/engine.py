@@ -10,6 +10,7 @@ import random
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
+from .craft import NATURES, PROCESSES, SYL as CSYL, USES, Craft, hf, words
 from .llm import Model, parse_json
 from .world import DIRS, EXTRA_MOVE_COST, Tile, _h, gen_tile
 
@@ -40,7 +41,8 @@ BUILD = {"shelter": {"wood": 5}, "grow": {"wood": 3, "stone": 2}, "hold": {"wood
 ALIAS = {"take_from": "steal", "strike": "attack", "put": "store", "attack": "attack", "steal": "steal"}
 FN_ALIAS = {"farm": "grow", "store": "hold", "marker": "sign", "storage": "hold"}
 REPEATABLE = ("move", "gather", "rest")
-PLANNABLE = ("move", "gather", "rest", "eat", "search", "take", "put", "store")
+PLANNABLE = ("move", "gather", "rest", "eat", "search", "take", "put", "store", "dig")
+USE_AS = {"warmth": "metabolism"}  # what a made thing is good for -> the physical effect it gives its bearer
 SYL = ["ka", "el", "mi", "ra", "tho", "un", "sha", "ve", "or", "ix", "na", "ly", "du", "ae", "ro",
        "zen", "ha", "ki", "mo", "su", "ta", "yl", "be", "gra", "ny", "os", "ul", "fe", "wi", "qo"]
 GENES = ("size", "limbs", "hue", "skin", "eyes", "voice", "form", "crown")
@@ -235,8 +237,12 @@ class Engine:
                     break
         self.pool = ThreadPoolExecutor(max_workers=int(self.sim.get("parallel", 8)))
         self.pool_models = ThreadPoolExecutor(max_workers=max(1, len(self.models)))
+        self.craft = Craft(self.seed)
+        self.discovery = bool(self.r("discovery", True))  # v3: abilities come only from what beings manage to make
         self._rules = self.system_prompt()
         self._load()
+        self.mats = {m["name"]: m for m in self.craft.base.values()}  # every material by the name it goes by
+        self.mats.update({m["name"]: m for m in self.ws.setdefault("made", {}).values()})
         self.ws.update(homes=self.homes, people=self.people, looks=self.looks)
         if not self.agents and not self.tick:
             self._found()
@@ -425,6 +431,12 @@ class Engine:
         t = self.tiles.get((x, y))
         if t is None:
             t = gen_tile(self.seed, x, y, self.homes.values(), self.salt)
+            if self.discovery and t.biome != "water":
+                dist = min((math.hypot(x - hx, y - hy) for hx, hy in self.homes.values()), default=0)
+                wet = t.biome in ("plains", "forest") and any(
+                    gen_tile(self.seed, x + dx, y + dy, self.homes.values(), self.salt).biome == "water"
+                    for dx, dy in DIRS.values())
+                t.stock.update(self.craft.raw_at(x, y, t.biome, dist, wet)[0])
             self.tiles[(x, y)] = t
             self.dirty.add((x, y))
         return t
@@ -433,8 +445,18 @@ class Engine:
         return [a for a in self.agents.values() if a.alive]
 
     def bonus(self, a, effect):
-        return max([self.techs[i]["level"] for i in a.techs
-                    if i in self.techs and self.techs[i]["effect"] == effect], default=0)
+        known = max([self.techs[i]["level"] for i in a.techs
+                     if i in self.techs and self.techs[i]["effect"] == effect], default=0)
+        held = max([m["tier"] for k, n in a.inv.items() if n > 0 and (m := self.mats.get(k))
+                    and m["use"] and USE_AS.get(m["use"], m["use"]) == effect], default=0)
+        return max(known, held)
+
+    def like(self, name):
+        """What a thing is like to the senses, and what it has shown itself good for."""
+        m = self.mats.get(name)
+        if not m:
+            return ""
+        return words(m["nat"]) + (f"; {USES[m['use']]}" if m["use"] else "")
 
     def skill(self, a, key):
         return min(3, int(math.log2(1 + a.skills.get(key, 0) / 10)))
@@ -667,19 +689,40 @@ Optional extra keys, usable with any action: "say" (heard by all within 4 tiles)
 Actions:
  move {{"dir":"n|s|e|w"}} - rough ground costs extra energy; water cannot be crossed unaided
  gather {{"what":"food|wood|stone|ore|salt"}} - from the tile you stand on; practice makes you better at it
- eat - eat carried food (+{self.s('food_energy', 8)} energy each)
+ eat - eat carried food (+{self.s('food_energy', 8)} energy each){'; {"what":name} eats some other thing you carry, if it can be eaten' if self.discovery else ''}
  search - examine ruins you stand on
  give {{"to":name,"what":item,"n":k}} - hand over anything you carry (within 1 tile)
 {takes}
- make {{"name":"<anything>","from":{{"stone":1}}}} - shape carried materials into a new object of your own devising. It has no built-in use; it is whatever you and others treat it as
- build {{"name":"<anything>","function":"shelter|grow|hold|sign|none","text":"<words inscribed on it, optional>"}} - raise a lasting place on your tile. shelter (5 wood): protects and heals. grow (3 wood, 2 stone): food regrows faster. hold (4 wood): keeps goods; food left there slowly rots unless salt is kept with it. sign (1 stone): carries writing. none (1 stone): whatever you declare it to be
- invent {{"name":"...","idea":"<what it is and how it works>","effect":"<one physical effect, or none>"}} - devise something new. Physical effects: {effects}. With a physical effect it costs wood and stone (twice the level; later also ore), and each new level builds on what you already know, without limit. With effect none (a custom, rite, craft, game, office, idea, anything) it costs nothing. Either way it becomes a named thing that can be taught, and is lost if everyone who knows it dies
+ make {{"name":"<anything>","from":{{"stone":1}}}} - turn carried materials into an object of your own naming: a token, a mark, a gift, an ornament. It has no physical use; it is whatever you and others treat it as
+ build {{"name":"<anything>","function":"shelter|grow|hold|sign|none","text":"<words inscribed on it, optional>"}} - raise a lasting place on your tile. shelter (5 wood): protects and heals. grow (3 wood, 2 stone): food regrows faster. hold (4 wood): keeps goods; food left there slowly rots unless something that keeps food is kept with it. sign (1 stone): carries writing. none (1 stone): whatever you declare it to be
+ {self._invent_rule(effects)}
  teach {{"to":name,"what":"<name of something you know>"}} - within 1 tile
  adopt {{"what":"<name>"}} - take up a custom or idea (something with no physical effect) kept by someone within sight; no teacher is needed
  promise {{"to":name,"text":"..."}} - give your word; it is recorded.  settle {{"id":n,"kept":true|false}} - the one who received a promise states whether it was kept
  declare {{"group":"<name>"}} - found, join or leave ("") a group by name; others can see it. A group means only what its members make it mean
  mate {{"with":name,"child_name":"...","creed":"<what you want your child to hold to>"}} - both must choose each other within 3 turns, be within 1 tile and have 50+ energy; costs 25 energy each{shelter}
  rest"""
+
+    def _invent_rule(self, effects):
+        if not self.discovery:
+            return ('invent {"name":"...","idea":"<what it is and how it works>","effect":"<one physical effect, or none>"} - '
+                    f'devise something new. Physical effects: {effects}. With a physical effect it costs wood and stone '
+                    '(twice the level; later also ore), and each new level builds on what you already know, without limit. '
+                    'With effect none (a custom, rite, craft, game, office, idea, anything) it costs nothing. Either way it '
+                    'becomes a named thing that can be taught, and is lost if everyone who knows it dies')
+        return ('work {"a":thing,"b":thing,"how":"mix|heat|shape|soak","name":"<what to call the result, optional>"} - work '
+                'two different things you carry together; one of each is used up. Every thing has a nature you can sense '
+                'when you hold it (hard, burns, sticky, wet, light, nourishing). What comes of working two things together, '
+                'if anything, follows from their natures by rules that never change and that nobody has told anyone - they '
+                'can only be found out by trying, remembering and telling others. Things made this way can be worked further, '
+                'and some turn out to be good for something no raw thing is: gathering more, carrying more, crossing water, '
+                'reaching what lies deep, keeping food, healing, and more. A thing is good for the one who carries it; it can '
+                'be given, taken, kept and lost like anything else. How to make it is knowledge that can be taught, and is '
+                'lost if everyone who knows it dies. Other things than those named above lie on the land in places\n'
+                ' dig - bring up what lies deep under you, if you carry something that lets you\n'
+                ' invent {"name":"...","idea":"<what it is>"} - create a custom, rite, game, office, idea or anything else '
+                'that is not a physical thing. It costs nothing, can be taught and adopted, and is lost if everyone who '
+                'knows it dies. No physical ability can be had this way')
 
     def tdesc(self, t):
         bits = [t.biome]
@@ -720,12 +763,14 @@ Actions:
              + (" You are SICK (it weakens you and spreads to those next to you)." if a.sick else "")]
         if a.goal:
             L.append(f"Your stated aim: {a.goal}")
-        L.append("Carrying: " + (", ".join(f"{k} {n}" for k, n in a.inv.items() if n) or "nothing")
+        L.append("Carrying: " + (", ".join(f"{k} {n}" + (f" ({self.like(k)})" if self.discovery and self.like(k) else "")
+                                         for k, n in a.inv.items() if n) or "nothing")
                  + f" (max {self.cap(a)}).")
         tech_names = [self.techs[i]["name"] for i in a.techs if i in self.techs]
         if a.techs:
             L.append("You know: " + "; ".join(
-                f"{self.techs[i]['name']}" + (f" ({EFFECTS[self.techs[i]['effect']]}, level {self.techs[i]['level']})"
+                f"{self.techs[i]['name']}" + (f" (made so: {self.techs[i]['how']})" if self.techs[i].get("how")
+                                              else f" ({EFFECTS[self.techs[i]['effect']]}, level {self.techs[i]['level']})"
                                               if self.techs[i]["effect"] in EFFECTS else " (a way of doing things)")
                 for i in a.techs if i in self.techs))
         sk = [f"{k} {self.skill(a, k)}" for k in a.skills if self.skill(a, k)]
@@ -820,7 +865,7 @@ Actions:
         customs = [t["name"] for o in near for i in o.techs if (t := self.techs.get(i)) and t["effect"] == "none"
                    and i not in a.techs]
         ctx = {"customs": customs, "a": a, "here": here, "near": near, "tick": self.tick, "proposals": proposals,
-               "tech_names": tech_names, "food_dir": food_dir, "winter": self.winter(),
+               "tech_names": tech_names, "mats": set(self.mats) if self.discovery else set(), "food_dir": food_dir, "winter": self.winter(),
                "tiles": self.tile, "shelter_dir": shelter_dir, "fn": sfn,
                "adult": int(self.s("maturity", 600)) <= a.age <= int(self.s("fertile_until", 2400))
                and self.tick - a.last_birth >= int(self.s("birth_spacing", 240))}
@@ -1022,8 +1067,15 @@ Actions:
 
     def do_eat(self, a, d):
         fe = int(self.s("food_energy", 8))
+        what = clip(d.get("what"), 24).lower()
+        rations = [k for k, n in a.inv.items() if n > 0 and (m := self.mats.get(k)) and m["use"] == "ration"]
+        if what in rations or (rations and not what and a.inv.get("food", 0) <= 0):
+            k = what if what in rations else rations[0]
+            a.inv[k] -= 1
+            a.energy = min(100, a.energy + int(fe * (1.5 + 0.5 * self.mats[k]["tier"])))
+            return f"You ate 1 {k}."
         if a.inv.get("food", 0) <= 0:
-            return self.no("You have no food to eat.")
+            return self.no("You have nothing you can eat.")
         n = min(a.inv["food"], max(1, (100 - a.energy) // fe))
         a.inv["food"] -= n
         a.energy = min(100, a.energy + n * fe)
@@ -1148,12 +1200,99 @@ Actions:
         self.witness(a.x, a.y, f'{a.name} raises a place called "{name}"{extra}.', exclude=(a.id,))
         return f'You raised "{name}".'
 
+    def do_work(self, a, d):
+        """Work two carried materials together. What comes of it follows from hidden, fixed rules."""
+        if not self.discovery:
+            return self.no("That is not something you can do.")
+        ka, kb = clip(d.get("a"), 24).lower(), clip(d.get("b"), 24).lower()
+        how = clip(d.get("how"), 8).lower()
+        ma, mb = self.mats.get(ka), self.mats.get(kb)
+        if not ma or not mb or a.inv.get(ka, 0) < 1 or a.inv.get(kb, 0) < (2 if ka == kb else 1):
+            return self.no("To work things together you must carry one of each. Things you named yourself by "
+                           "'make' cannot be worked.")
+        res, why = self.craft.outcome(ma, mb, how)
+        if how not in PROCESSES or ka == kb:
+            return self.no(why)
+        a.inv[ka] -= 1
+        a.inv[kb] -= 1
+        a.energy -= 1
+        a.skills["work"] = a.skills.get("work", 0) + 1
+        tried = self.ws.setdefault("tried", {})
+        tried[a.model] = tried.get(a.model, 0) + 1
+        # unpractised hands spoil the work now and then; that says nothing about whether the way is a good one
+        if self.rng.random() < 0.45 - 0.12 * self.skill(a, "work") + (0.1 if res and res["tier"] >= 3 else 0):
+            self.log("work", a.id, f"{a.name} tried to {how} {ka} with {kb} and spoiled it.", imp=1)
+            return (f"You try to {how} the {ka} with the {kb}, but your hands fail you and both are spoiled. "
+                    "That was clumsiness, not a sign of what the two would make; practice helps.")
+        if res is None:
+            self.log("work", a.id, f"{a.name} tried to {how} {ka} with {kb}; nothing came of it.", imp=1)
+            return f"You {how} the {ka} with the {kb}. {why} Both are used up."
+        made = self.ws.setdefault("made", {})
+        new = res["id"] not in made
+        if new:
+            name = clip(d.get("name"), 24).lower().strip()
+            j = 0
+            while not name or name in self.mats or not name.replace(" ", "").replace("-", "").isalnum():
+                name = "".join(CSYL[int(hf(self.seed, "made", res["id"], j, i) * len(CSYL))] for i in range(2 + j % 2))
+                j += 1
+            res.update(name=name, by=a.id, tick=self.tick, people=a.model)
+            made[res["id"]] = res
+            self.mats[name] = res
+        m = made[res["id"]]
+        name = m["name"]
+        a.inv[name] = a.inv.get(name, 0) + 1
+        recipe = f"{how} {ka} with {kb}"
+        desc = words(m["nat"]) + (f". Its use: {USES[m['use']]}" +
+                                  (" (for whoever carries it)" if m["shaped"] or m["use"] in ("warmth", "healing", "signal", "record")
+                                   else "") if m["use"] else ". It has shown no use of its own yet")
+        # the way of making it is knowledge: it can be taught, and is lost if all who know it die
+        tech = next((t for t in self.techs.values() if t.get("recipe") == res["id"]), None)
+        if tech is None:
+            tech = {"id": self.next_tech, "name": name, "idea": f"To make {name}: {recipe}. It is {desc}.",
+                    "effect": "none", "level": 0, "inventor": a.id, "tick": self.tick, "recipe": res["id"], "how": recipe,
+                    "use": m["use"], "tier": m["tier"]}
+            self.next_tech += 1
+            self.techs[tech["id"]] = tech
+            self.db.execute("INSERT OR REPLACE INTO techs VALUES(?,?)", (tech["id"], json.dumps(tech)))
+        if tech["id"] not in a.techs:
+            a.techs.append(tech["id"])
+        if new:
+            self.remember_life(a, f"Found how to make {name}.")
+            self.log("invent", a.id, f"{a.name} found something new: {name} ({recipe}) - {desc}.")
+            self.first("material", a.id, f"a new material is made: {name}, by {a.name}.")
+            if m["use"]:
+                self.first("use_" + m["use"], a.id, f"a made thing serves a purpose no raw thing does "
+                                                    f"({USES[m['use']]}): {name}, by {a.name}.")
+            if m["tier"] >= 2:
+                self.first(f"tier{m['tier']}", a.id, f"something is made from things that were themselves made "
+                                                     f"({m['tier']} steps from the raw land): {name}, by {a.name}.")
+            self.witness(a.x, a.y, f"{a.name} works {ka} and {kb} together ({how}) and something new comes of it: {name}.",
+                         exclude=(a.id,), radius=2)
+        else:
+            self.log("work", a.id, f"{a.name} made {name} ({recipe}).", imp=1)
+        return f"You {how} the {ka} with the {kb} and get 1 {name}: {desc}."
+
+    def do_dig(self, a, d):
+        if not self.discovery or not self.bonus(a, "dig"):
+            return self.no("You have nothing that lets you reach what lies deep.")
+        t = self.tile(a.x, a.y)
+        dist = min((math.hypot(a.x - hx, a.y - hy) for hx, hy in self.homes.values()), default=0)
+        deep = self.craft.raw_at(a.x, a.y, t.biome, dist, False)[1]
+        a.energy -= 2
+        if not deep or self.cap(a) - self.load(a) <= 0:
+            return self.no("You dig deep and find nothing but more of the same." if not deep else "You cannot carry any more.")
+        k = sorted(deep)[0]
+        a.inv[k] = a.inv.get(k, 0) + 1
+        self.first("dig", a.id, f"something is brought up from deep under the land: {k}, by {a.name}.")
+        self.log("work", a.id, f"{a.name} dug up {k}.", imp=1)
+        return f"You dug deep and brought up 1 {k}."
+
     def do_make(self, a, d):
         name = clip(d.get("name"), 24).lower()
         src = d.get("from") if isinstance(d.get("from"), dict) else {}
         src = {clip(k, 24).lower(): max(0, self._n(src, k, 0)) for k in src}
         src = {k: n for k, n in src.items() if n > 0}
-        if not name or name in ("food", "wood", "stone", "ore", "salt"):
+        if not name or name in self.mats:
             return self.no("Give the object a name of its own.")
         if not src or any(a.inv.get(k, 0) < n for k, n in src.items()):
             return self.no("To make something you must use up materials you carry.")
@@ -1240,6 +1379,8 @@ Actions:
         eff = clip(d.get("effect") or "none", 20).lower()
         if not name or not idea:
             return self.no("To invent, give a name and an idea.")
+        if self.discovery:
+            eff = "none"  # nothing physical can be had by declaring it; it has to be made
         if eff != "none" and eff not in EFFECTS:
             return self.no("The effect must be 'none' or one of: " + ", ".join(EFFECTS) + ".")
         old = next((t for t in self.techs.values() if t["name"].lower() == name.lower()), None)
@@ -1509,9 +1650,11 @@ Actions:
                 t.wood += 1
                 self.dirty.add((t.x, t.y))
             if t.stock.get("food"):  # food left lying rots; in a holding place salt preserves it
-                if sfn(t) == "hold" and t.stock.get("salt"):
+                keeper = next((k for k, n in t.stock.items() if n > 0 and (m := self.mats.get(k))
+                               and m["use"] == "preserve"), None) if sfn(t) == "hold" else None
+                if keeper:
                     if self.rng.random() < 0.01:
-                        t.stock["salt"] -= 1
+                        t.stock[keeper] -= 1
                         self.dirty.add((t.x, t.y))
                 elif self.rng.random() < (0.04 if sfn(t) == "hold" else 0.1):
                     t.stock["food"] -= 1

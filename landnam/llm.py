@@ -218,6 +218,18 @@ def mock_reply(ctx, style="mixed"):
                 return act(action="give", to=o.name, what="food", n=1)
         if p > 0.9 and a.techs and style != "raider":
             return act(action="teach", to=o.name, what=ctx["tech_names"][0])
+    mats = ctx.get("mats") or ()
+    if mats:  # a world where things must be found out: pick up what lies about and try things together
+        carried = sorted(k for k, n in a.inv.items() if n > 0 and k in mats)
+        lying = sorted(k for k, n in here.stock.items() if n > 0 and k in mats and k != "food")
+        q = rnd.random()
+        if lying and fn(here) != "hold" and q < 0.3 and sum(a.inv.values()) < 16:
+            return act(action="take", what=rnd.choice(lying), n=1)
+        if len(carried) >= 2 and q < 0.10 + 0.15 * t["curiosity"]:
+            x, y = rnd.sample(carried, 2)
+            return act(action="work", a=x, b=y, how=rnd.choice(("mix", "heat", "shape", "soak")))
+        if q > 0.95 and (here.wood or here.stone) and sum(a.inv.values()) < 14:
+            return act(action="gather", what="wood" if here.wood else "stone")
     p = rnd.random()
     if p < 0.08 and a.inv.get("wood", 0) >= 2 and a.inv.get("stone", 0) >= 2:
         name, idea, eff = rnd.choice(_IDEAS)
