@@ -199,6 +199,7 @@ class Engine:
         rot = int(w.get("home_rotation", 0))
         layout = w.get("home_layout", "ring" if cfg.get("world", {}).get("mode") == "lab" else "scattered")
         scatter = random.Random(self.seed * 104729 + 17)
+        self.seas = float(w.get("seas", 0))  # share of the world that is open sea; 0 = one land with lakes
         self.homes = {k: tuple(v) for k, v in old.get("homes", {}).items()}
         self.people, self.looks = dict(old.get("people", {})), dict(old.get("looks", {}))
         self.new_peoples = []
@@ -244,7 +245,8 @@ class Engine:
         for k in [k for k in cfg["models"] if k not in old.get("homes", {})]:
             others = [h for o, h in self.homes.items() if o != k]
             x0, y0 = self.homes[k]
-            spots = sorted(((x0 + dx, y0 + dy) for dx in range(-9, 10) for dy in range(-9, 10)),
+            reach = 30 if self.seas else 9
+            spots = sorted(((x0 + dx, y0 + dy) for dx in range(-reach, reach + 1) for dy in range(-reach, reach + 1)),
                            key=lambda c: math.hypot(c[0] - x0, c[1] - y0))
             for c in spots:
                 if all(math.hypot(c[0] - h[0], c[1] - h[1]) >= R * 0.6 for h in others) \
@@ -452,11 +454,11 @@ class Engine:
     def tile(self, x, y):
         t = self.tiles.get((x, y))
         if t is None:
-            t = gen_tile(self.seed, x, y, self.homes.values(), self.salt)
+            t = gen_tile(self.seed, x, y, self.homes.values(), self.salt, self.seas)
             if self.discovery and t.biome != "water":
                 dist = min((math.hypot(x - hx, y - hy) for hx, hy in self.homes.values()), default=0)
                 wet = t.biome in ("plains", "forest") and any(
-                    gen_tile(self.seed, x + dx, y + dy, self.homes.values(), self.salt).biome == "water"
+                    gen_tile(self.seed, x + dx, y + dy, self.homes.values(), self.salt, self.seas).biome == "water"
                     for dx, dy in DIRS.values())
                 t.stock.update(self.craft.raw_at(x, y, t.biome, dist, wet)[0])
             self.tiles[(x, y)] = t
@@ -778,7 +780,7 @@ class Engine:
             x, y = todo.pop()
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 c = (x + dx, y + dy)
-                if c not in seen and gen_tile(self.seed, c[0], c[1], homes, self.salt).biome != "water":
+                if c not in seen and gen_tile(self.seed, c[0], c[1], homes, self.salt, self.seas).biome != "water":
                     seen.add(c)
                     todo.append(c)
         return len(seen)

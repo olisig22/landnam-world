@@ -42,7 +42,18 @@ class Tile:
         return t
 
 
-def gen_tile(seed, x, y, homes=(), salt=None):
+SEA = [34, 15]
+
+
+def sea(seed, x, y, seas):
+    """Open sea between the lands: broad shapes with a ragged shore. seas is the share of the world it takes (0 = none)."""
+    if seas <= 0:
+        return False
+    c = 0.55 * _noise(seed + 31, x, y, SEA[0]) + 0.33 * _noise(seed + 37, x, y, SEA[1]) + 0.12 * _noise(seed + 41, x, y, 4)
+    return c < 0.5 + (seas - 0.5) * 0.42
+
+
+def gen_tile(seed, x, y, homes=(), salt=None, seas=0.0):
     """Deterministic terrain. Lands get richer (and stranger) the further from the origin."""
     t = Tile()
     t.x, t.y = x, y
@@ -57,7 +68,7 @@ def gen_tile(seed, x, y, homes=(), salt=None):
     r = _h(seed + 99, x, y)
     if dist <= 1.5 + 1.8 * _h(seed + 5, x, y):  # open ground where a people wakes, ragged at the edges
         biome = "plains"
-    elif elev < 0.33:
+    elif sea(seed, x, y, seas) or elev < (0.27 if seas > 0 else 0.33):  # with seas, fewer lakes inland
         biome = "water"
     elif elev > 0.74:
         biome = "mountain"
