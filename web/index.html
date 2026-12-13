@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Landnám Live</title>
+<title>Landnám · a world without a script</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%230d1117%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%2211.5%22%20fill%3D%22none%22%20stroke%3D%22%23e8b45a%22%20stroke-width%3D%222%22/%3E%3Cpath%20d%3D%22M5.6%2020.5%20Q11%2013.5%2016%2018%20T26.4%2017.5%20A11.5%2011.5%200%200%201%205.6%2020.5Z%22%20fill%3D%22%23e8b45a%22/%3E%3Ccircle%20cx%3D%2220.5%22%20cy%3D%2210.5%22%20r%3D%222.3%22%20fill%3D%22%23e8b45a%22/%3E%3C/svg%3E">
 <meta name="description" content="Landnám: a world without a script. Different AI models live freely, build societies and write their own history.">
 <style>
 :root{--bg:#0e1116;--panel:#171c24;--line:#2a323e;--ink:#e6e9ee;--dim:#8d97a5;--acc:#e8b45a}
@@ -46,7 +47,7 @@ a{color:var(--acc)}
 </head>
 <body>
 <header>
-  <h1 id="title">LANDNÁM</h1><span class="tag">a world without a script</span>
+  <span style="display:inline-flex;width:24px;height:24px;margin-right:8px;vertical-align:middle;flex:none"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11.5" fill="none" stroke="#e8b45a" stroke-width="2"/><path d="M5.6 20.5 Q11 13.5 16 18 T26.4 17.5 A11.5 11.5 0 0 1 5.6 20.5Z" fill="#e8b45a"/><circle cx="20.5" cy="10.5" r="2.3" fill="#e8b45a"/></svg></span><h1 id="title">LANDNÁM</h1><span class="tag">a world without a script</span>
   <span class="stat"><i class="live"></i><b id="year">Year 1</b> · <b id="season">–</b></span>
   <span class="stat">Turn <b id="tick">0</b></span>
   <span class="stat">Alive <b id="pop">0</b></span>
@@ -90,6 +91,21 @@ const body=a=>Object.keys(GW).map(k=>GW[k][Math.min(GW[k].length-1,Math.floor(((
 const GLY={shelter:"⌂",grow:"❖",hold:"▣",sign:"ᛝ",none:"✦"};
 let STATIC=null, TILES=new Map(), tsince=-1, S=null, sel=null, bio={}, cam={x:0,y:0,z:14}, fitted=false, lastEv=0, fx=[], pos={}, tab="news", allNews=false;
 const cv=$("map"), g=cv.getContext("2d");
+const HUES=[[30,6],[42,55],[115,45],[215,55],[275,50],[2,60]];
+function portrait(a,px){ const L=a.look||{}, q=k=>L[k]??.5, b=(k,n)=>Math.min(n-1,Math.floor(q(k)*n));
+  const [h0,sat]=HUES[b("hue",6)], h=h0+(q("hue")*6%1-.5)*14, fill=`hsl(${h} ${sat}% 52%)`, dark=`hsl(${h} ${sat}% 30%)`, lite=`hsl(${h} ${sat}% 70%)`;
+  const sz=[.62,.8,1][b("size",3)], rx=30*sz, ry=38*sz, cx=60, cy=64-ry*.1, nl=[4,6,10][b("limbs",3)], ne=[2,4,7][b("eyes",3)], sk=b("skin",3), vo=b("voice",3);
+  let o=`<svg viewBox="0 0 120 120" width="${px}" height="${px}" style="flex:none;background:#0d1117;border-radius:10px;border:1px solid #232b36">`;
+  for(let i=0;i<nl;i++){ const side=i%2?1:-1, t=(Math.floor(i/2)+.5)/(nl/2), y0=cy-ry*.45+t*ry*1.3, x0=cx+side*rx*Math.sqrt(Math.max(.05,1-((y0-cy)/ry)**2))*.9, len=ry*(.55+.25*t);
+    o+=`<path d="M${x0} ${y0} q${side*len*.7} ${len*.1} ${side*len*.6} ${len*.9}" fill="none" stroke="${dark}" stroke-width="${3.2*sz+1}" stroke-linecap="round"/>`; }
+  if(sk==2) for(let i=0;i<34;i++){ const t=i/34*6.283, x=cx+Math.cos(t)*rx, y=cy+Math.sin(t)*ry; o+=`<path d="M${x} ${y} l${Math.cos(t)*6} ${Math.sin(t)*6}" stroke="${lite}" stroke-width="1.6" stroke-linecap="round"/>`; }
+  o+=`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}" stroke="${dark}" stroke-width="2"/>`;
+  if(sk==1) for(let r=0;r<4;r++) for(let c=-2;c<=2;c++){ const x=cx+c*rx*.36+(r%2?rx*.18:0), y=cy+ry*(.05+r*.2); if(((x-cx)/rx)**2+((y-cy)/ry)**2<.72) o+=`<path d="M${x-5} ${y} q5 6 10 0" fill="none" stroke="${dark}" stroke-width="1.3"/>`; }
+  for(let i=0;i<ne;i++){ const row=ne==7?(i<3?0:i<5?1:2):Math.floor(i/2), n=ne==7?[3,2,2][row]:2, j=ne==7?i-[0,3,5][row]:i%2, x=cx+(j-(n-1)/2)*rx*.5, y=cy-ry*.5+row*ry*.24, r=ne==2?4.6*sz+1:3.2*sz+.8;
+    o+=`<circle cx="${x}" cy="${y}" r="${r}" fill="#f4f1e8"/><circle cx="${x}" cy="${y}" r="${r*.45}" fill="#111"/>`; }
+  const my=cy+ry*.62; for(let i=1;i<=3;i++){ const g=[9,6,3.5][vo]*i; o+=`<path d="M${cx-g*.8} ${my+g} q${g*.8} ${g*.5} ${g*1.6} 0" fill="none" stroke="#9aa6b5" stroke-width="${[2.2,1.5,1][vo]}" opacity="${.8-i*.2}" stroke-linecap="round"/>`; }
+  return o+"</svg>"; }
+const BUILD="__BUILD__";
 const col=m=>(S.models[m]||{}).color||"#999";
 const yr=t=>Math.floor((Math.max(1,t)-1)/S.year_length)+1, when=t=>`Year ${yr(t)} · turn ${t}`;
 
@@ -98,6 +114,7 @@ async function poll(){
     let d; const now=performance.now();
     if(STATIC!==true){ try{ const r=await fetch("api/state?since="+tsince,{cache:"no-store"}); if(!r.ok) throw 0; d=await r.json(); STATIC=false; }catch(e){ if(STATIC===false) throw e; STATIC=true; } }
     if(STATIC===true){ d=await (await fetch("state.json?t="+Date.now(),{cache:"no-store"})).json(); TILES.clear(); }
+    if(d.page&&BUILD[0]!="_"&&d.page!==BUILD&&!location.search.includes(d.page)){ location.replace(location.pathname+"?v="+d.page); return; }
     for(const t of d.tiles) TILES.set(t[0]+","+t[1],t);
     if(d.tiles.length||!S) d.tiles=[...TILES.values()]; else d.tiles=S.tiles;
     tsince=d.tick;
@@ -139,9 +156,9 @@ function draw(){
   const RING={attack:"#ff5a45",death:"#ffffff",birth:"#8ef08e",invent:"#7fc4ff",steal:"#ffb347",raid:"#ffb347",tribe:"#e8b45a",make:"#7fc4ff",build:"#e8b45a"};
   for(const f of fx){ const a=S.byId[f.id], p=a&&pos[a.id]?cur(pos[a.id],now):{x:f.x,y:f.y}, x=sx(p.x+.5), y=sy(p.y+.5), u=(now-f.t)/1500;
     if(f.k!="say"&&u<1){ g.strokeStyle=RING[f.k]; g.globalAlpha=1-u; g.lineWidth=2.5; g.beginPath(); g.arc(x,y,z*(.5+u*2.2),0,7); g.stroke(); g.globalAlpha=1; } }
-  for(const a of S.agents){ if(!a.alive)continue; const p=cur(pos[a.id],now), x=sx(p.x+.5), y=sy(p.y+.5), rad=Math.max(3,z*.36), bob=Math.sin(now/400+a.id)*z*.04;
-    g.beginPath(); g.arc(x,y+bob,rad*(0.8+0.5*((a.look||{}).size??.5)),0,7); g.fillStyle=`hsl(${Math.round(300*((a.look||{}).hue??.5))} 55% 55%)`; g.fill();
-    g.lineWidth=a.id===sel?3.5:2; g.strokeStyle=a.id===sel?"#fff":col(a.model); g.stroke();
+  const occ={}; for(const a of S.agents){ if(!a.alive)continue; const p=cur(pos[a.id],now), kk=Math.round(p.x)+","+Math.round(p.y), nn=occ[kk]=(occ[kk]||0)+1, off=nn>1?(nn%2?1:-1)*Math.ceil((nn-1)/2)*z*.55:0, x=sx(p.x+.5)+off, y=sy(p.y+.5)+(nn>1?(nn%2?-1:1)*z*.3:0), rad=Math.max(3,z*.36), bob=Math.sin(now/400+a.id)*z*.04;
+    g.beginPath(); g.arc(x,y+bob,rad*(0.8+0.5*((a.look||{}).size??.5)),0,7); g.fillStyle=col(a.model); g.fill();
+    g.lineWidth=a.id===sel?3.5:1.5; g.strokeStyle=a.id===sel?"#fff":"#0b0d10"; g.stroke();
     if(a.energy<25||a.sick){g.strokeStyle=a.sick?"#b6f04a":"#ff5a45";g.lineWidth=1.5;g.beginPath();g.arc(x,y+bob,rad+2.5,0,7);g.stroke();}
     if(z>16){g.fillStyle="#fff";g.font="11px system-ui";g.textBaseline="top";g.fillText(a.name,x,y+rad+2);g.textBaseline="middle";} }
   for(const f of fx){ if(f.k!="say"||!f.text||z<8)continue; const a=S.byId[f.id]; if(!a||!pos[a.id])continue; const p=cur(pos[a.id],now);
@@ -190,7 +207,7 @@ function render(){
       $("t-being").innerHTML=`<p><a style="cursor:pointer" onclick="back()">← All beings</a></p><div class="card"><b style="font-size:18px;color:${col(a.model)}">${esc(a.name)}</b> <span class="muted">${esc(a.kind)} · generation ${a.gen}${a.tribe?" · group: "+esc(a.tribe):""}</span><br>
       ${a.alive?`${(a.age/S.year_length).toFixed(1)} years old (lifespan about ${(a.lifespan/S.year_length).toFixed(0)}) · energy ${a.energy} · health ${a.hp}${a.sick?" · <span class=k-sickness>sick</span>":""}`:`<span class="k-death">Died ${when(a.died)}: ${esc(a.cause)}, aged ${(a.age/S.year_length).toFixed(1)}</span>`}<br>
       <span class="muted">Parents:</span> ${a.parents.map(name).join(", ")||"none (first settler)"} · <span class="muted">Children:</span> ${a.children.map(name).join(", ")||"none"}<br>
-      <span class="muted">Carries:</span> ${Object.entries(a.inv).filter(e=>e[1]).map(e=>esc(e[0])+" "+e[1]).join(", ")||"nothing"} · <span class="muted">Mind:</span> ${esc(a.mind||a.model)}<br><span class="muted">Body:</span> ${esc(body(a))}</div>
+      <span class="muted">Carries:</span> ${Object.entries(a.inv).filter(e=>e[1]).map(e=>esc(e[0])+" "+e[1]).join(", ")||"nothing"} · <span class="muted">Mind:</span> ${esc(a.mind||a.model)}</div><div style="display:flex;gap:12px;align-items:center;margin-top:10px">${portrait(a,132)}<div><span class="muted">Body</span><br>${esc(body(a)).replace(/, /g,"<br>")}</div></div>
       ${a.goal?`<h3>Stated aim</h3><div class="card">${esc(a.goal)}</div>`:""}
       <h3>Life so far</h3>${a.life.slice().reverse().map(t=>`<div class="ev">${esc(t.replace(/^\[year (\d+), turn (\d+)\]/,"Year $1 · turn $2 ·"))}</div>`).join("")||"<span class=muted>–</span>"}
       <h3>Temperament (given at birth)</h3>${Object.entries(a.traits).map(([k,v])=>`<div style="display:flex;gap:8px;align-items:center;margin:3px 0"><span style="width:92px" class="muted">${TR[k]}</span><div class="bar" style="flex:1"><i style="width:${v*100}%;background:${col(a.model)}"></i></div></div>`).join("")}

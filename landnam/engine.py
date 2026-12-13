@@ -214,6 +214,18 @@ class Engine:
         self.force_mock = force_mock
         sa = 2 * math.pi * _h(self.seed, 5, 11)
         self.salt = (round(R * 1.7 * math.cos(sa)), round(R * 1.7 * math.sin(sa)))
+        # No people may wake on a scrap of land cut off by water: a new homeland is moved to the nearest
+        # spot from which plenty of land can be walked. Islands still exist out in the world.
+        for k in [k for k in cfg["models"] if k not in old.get("homes", {})]:
+            others = [h for o, h in self.homes.items() if o != k]
+            x0, y0 = self.homes[k]
+            spots = sorted(((x0 + dx, y0 + dy) for dx in range(-9, 10) for dy in range(-9, 10)),
+                           key=lambda c: math.hypot(c[0] - x0, c[1] - y0))
+            for c in spots:
+                if all(math.hypot(c[0] - h[0], c[1] - h[1]) >= R * 0.6 for h in others) \
+                        and self._walkable(c, others + [c]) >= 400:
+                    self.homes[k] = c
+                    break
         self.pool = ThreadPoolExecutor(max_workers=int(self.sim.get("parallel", 8)))
         self.pool_models = ThreadPoolExecutor(max_workers=max(1, len(self.models)))
         self._rules = self.system_prompt()
@@ -600,6 +612,18 @@ class Engine:
         creed = a.creed or "(none - you may form your own)"
         return (f"You are {a.name}.\nYour body: {self.body(a)}.\nYour character: {self.trait_text(a)}\n"
                 f"Creed handed down to you: {creed}")
+
+    def _walkable(self, start, homes, limit=400):
+        """How much land can be reached on foot from a spot (counted up to a limit)."""
+        seen, todo = {start}, [start]
+        while todo and len(seen) < limit:
+            x, y = todo.pop()
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                c = (x + dx, y + dy)
+                if c not in seen and gen_tile(self.seed, c[0], c[1], homes, self.salt).biome != "water":
+                    seen.add(c)
+                    todo.append(c)
+        return len(seen)
 
     def system_prompt(self, a=None):
         """The shared rules. Byte-identical for every being and every turn, so providers can cache it."""

@@ -4,6 +4,7 @@
 #   - a push to main is live within about a minute (the world restarts between turns and carries on)
 #   - changing deploy/WORLD_EPOCH starts a NEW world; the old database is kept in data/old/
 #   - a file named STOP in the data folder keeps the world stopped; delete it to start again
+main() {
 P="${LANDNAM_HOME:-$HOME/projects/landnam}"; REPO="$P/repo"; DATA="$P/data"; LOG="$DATA/landnam.log"
 PY="$P/venv/bin/python"; [ -x "$PY" ] || PY=python3
 cd "$REPO" || exit 0
@@ -25,7 +26,11 @@ if [ $running = 0 ]; then
   set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   cd "$DATA" || exit 0
   nohup setsid "$PY" "$REPO/run.py" --config "${LANDNAM_CONFIG:-$REPO/deploy/config.prufa.toml}" \
-    --db "$DATA/landnam.db" >>"$LOG" 2>&1 &
+    --db "$DATA/landnam.db" >>"$LOG" 2>&1 9>&- &
   echo $! > "$DATA/world.pid"
   echo "$(date -u +%FT%TZ) world started (pid $!)" >>"$LOG"
 fi
+}
+# The whole script is read before any of it runs, so a pull that replaces this file cannot upset it.
+# "9>&-" above: the world must not inherit the lock held by tick.sh, or no later update would ever run.
+main; exit 0
