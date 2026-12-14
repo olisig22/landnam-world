@@ -32,7 +32,7 @@ class Model:
         self.model = f"mock:{cfg.get('mock_style', 'mixed')}" if self.provider == "mock" else cfg.get("model", "")
         self.base_url = cfg.get("base_url", "").rstrip("/")
         self.api_key = os.environ.get(cfg.get("api_key_env", "") or "_", "")
-        self.max_tokens = int(cfg.get("max_tokens", 400))
+        self.max_tokens = int(cfg.get("max_tokens", 700))  # 400 cut off long answers mid-sentence (3.1, first test round)
         self.max_tokens_param = cfg.get("max_tokens_param", "max_tokens")
         self.timeout = int(cfg.get("timeout", 60))
         self.color = cfg.get("color", "#888888")
@@ -158,6 +158,19 @@ def parse_json(text):
                         pass
                     break
         start = text.find("{", start + 1)
+    # An answer cut off by the token limit: keep what was whole. The action and its fields come first and the
+    # free text last, so closing the open string and object usually recovers the action that was meant.
+    start = text.find("{")
+    if start != -1 and '"action"' in text:
+        body = text[start:].rstrip()
+        for tail in ('"}', '}', '""}', 'null}'):
+            try:
+                obj = json.loads(body.rstrip(",") + tail)
+                if isinstance(obj, dict) and obj.get("action"):
+                    obj["_cut"] = True
+                    return obj
+            except ValueError:
+                pass
     return None
 
 

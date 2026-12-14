@@ -2,6 +2,35 @@
 
 One place that says what the numbers are. Change this file whenever a default changes.
 
+## Engine 3.2 (14 Dec 2026, after test round 1)
+
+Test round 1 (engine 3.1, seed 42) was meant to run 72 hours. After 15 hours seven of 36 beings had starved, one people
+(run by qwen3:8b) was gone and another (Grok) stood foodless on an emptied tile. Three faults of ours were found and fixed:
+
+| Change | Why |
+|---|---|
+| An empty tile now says so: `Here: <land>, no <food> left on this tile.` | 3.1 named only the land. Two peoples kept gathering on their emptied home tile while the tiles beside them were full. |
+| A refused gather explains that gather takes only from the tile one stands on | Same fault; the old message only said there was nothing to gather. |
+| `max_tokens` default 400 -> 700; an answer cut off by the limit keeps its action (counted as `cut` per model) | 59% of the Claude people's answers were unreadable by turn 76: long answers were cut mid-sentence and thrown away. |
+| `start_food` 3 -> 8 for founders (setting, default still 3) | Four founders wake on one tile that holds 3 food and regrows slowly. |
+| `world.seas` (0 = off): open sea between the lands; homelands and the salt are kept on inhabited land | Lands were one mass with lakes. With seas, some peoples cannot meet until someone learns to cross water. |
+| `VERSION` | 3.2 |
+
+### How the seed of a world with seas is chosen
+
+Written down before any model had run in such a world. The seed decides only the shape of the lands.
+
+1. `seas = 0.6`, nine peoples, `home_layout = scattered`.
+2. Take seeds 1, 2, 3, ... in order and keep the first where: the homelands lie on exactly two separate lands, five on
+   one and four on the other; each of those lands has at least 800 walkable tiles within 75 tiles of the origin; and
+   the salt lies on one of them.
+3. That seed is 4 (seed 3 fails the size rule: its smaller land has 580 tiles).
+
+Which model wakes on which homeland follows from the order of the models in the config and the seed, as before. No world
+is restarted because its story is dull, and none because a people is doing badly.
+
+Not yet checked: whether the four peoples on the land without salt can reach every use without it.
+
 ## Engine 3.1 (13 Dec 2026)
 
 | Setting | Value | Since |

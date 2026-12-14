@@ -5,13 +5,14 @@
 [world]
 name = "Landnám"
 mode = "world"
-seed = 42
+seed = 4               # chosen for its lands alone, by the rule in SETTINGS.md, before any model had run in it
 home_radius = 14
+seas = 0.6             # open sea between the lands
 saga_language = "English"
 
 [sim]
-tick_seconds = 720
-max_calls_per_day = 7000
+tick_seconds = 144      # test round 2 only: five times the public pace (720)
+max_calls_per_day = 30000
 outage_ratio = 0.5
 backup_every_years = 1
 backup_keep = 3
@@ -25,6 +26,7 @@ birth_spacing = 240
 snapshot_every = 30
 mutation = 0.15
 start_energy = 70
+start_food = 8
 food_energy = 8
 year_length = 120
 winter_length = 30
@@ -66,7 +68,7 @@ model = "claude"
 # The world stops itself, and says so on the page, rather than quietly going wrong.
 [guard]
 min_population = 25      # fewer beings alive than this: stop and wait for the keeper (delete data/HALTED to carry on)
-max_cost_per_day = 10    # dollars of model calls in one day (UTC): pause until midnight
+max_cost_per_day = 20    # dollars of model calls in one day (UTC): pause until midnight
 
 [models.claude]
 provider = "anthropic"

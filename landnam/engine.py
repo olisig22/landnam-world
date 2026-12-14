@@ -15,7 +15,7 @@ from .craft import NATURES, PROCESSES, SYL as CSYL, USES, Craft, hf, words
 from .llm import Model, parse_json
 from .world import DIRS, EXTRA_MOVE_COST, Tile, _h, gen_tile, sea
 
-VERSION = "3.1"
+VERSION = "3.2"
 EFFECTS = {
     "gather_food": "gather more food per turn",
     "gather_wood": "gather more wood per turn",
@@ -243,7 +243,8 @@ class Engine:
         if self.seas:  # salt must lie on land somewhere, though not necessarily on every people's own land
             sx, sy = self.salt
             self.salt = min(((sx + dx, sy + dy) for dx in range(-40, 41) for dy in range(-40, 41)
-                             if not sea(self.seed, sx + dx, sy + dy, self.seas)),
+                             if sum(not sea(self.seed, sx + dx + i, sy + dy + j, self.seas)
+                                    for i in range(-6, 7, 3) for j in range(-6, 7, 3)) >= 20),  # on a real land, not an islet
                             key=lambda c: math.hypot(c[0] - sx, c[1] - sy), default=self.salt)
         # No people may wake on a scrap of land cut off by water: a new homeland is moved to the nearest
         # spot from which plenty of land can be walked. Islands still exist out in the world.
@@ -259,6 +260,17 @@ class Engine:
                         and self._walkable(c, others + [c]) >= 400:
                     self.homes[k] = c
                     break
+        if self.seas:  # and the salt lies on a land where someone lives, so it is a thing to trade or sail for, never out of the world
+            homes, land, todo = list(self.homes.values()), set(), list(self.homes.values())
+            while todo:
+                c = todo.pop()
+                if c in land or max(abs(c[0]), abs(c[1])) > 80 or gen_tile(self.seed, c[0], c[1], homes, None, self.seas).biome == "water":
+                    continue
+                land.add(c)
+                todo += [(c[0] + dx, c[1] + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+            sx, sy = self.salt
+            self.salt = min((c for c in land if all(math.hypot(c[0] - h[0], c[1] - h[1]) > 6 for h in homes)),
+                            key=lambda c: (math.hypot(c[0] - sx, c[1] - sy), c), default=self.salt)
         self.pool = ThreadPoolExecutor(max_workers=int(self.sim.get("parallel", 8)))
         self.pool_models = ThreadPoolExecutor(max_workers=max(1, len(self.models)))
         self.craft = Craft(self.seed)
@@ -703,7 +715,7 @@ class Engine:
                   traits=traits or {k: round(self.rng.random(), 2) for k in TRAITS},
                   creed=clip(creed, 300), techs=list(techs),
                   lifespan=int(self.s("lifespan", 3600) * self.rng.uniform(0.8, 1.2)),
-                  energy=int(self.s("start_energy", 70)), inv={"food": 3}, kind=self.people[model])
+                  energy=int(self.s("start_energy", 70)), inv={"food": int(self.s("start_food", 3))}, kind=self.people[model])
         self.next_id += 1
         self.agents[a.id] = a
         self.names[a.id] = a.name
@@ -923,7 +935,7 @@ Actions:
         sk = [f"{k} {self.skill(a, k)}" for k in a.skills if self.skill(a, k)]
         if sk:
             L.append("Practised skills (0-3): " + ", ".join(sk) + ".")
-        L.append("Here: " + self.tdesc(here) + ".")
+        L.append("Here: " + self.tdesc(here) + ("" if here.food or here.biome == "water" else ", no food left on this tile") + ".")
         L.append("Next to you: " + "; ".join(
             f"{d.upper()} {self.tdesc(self.tile(a.x + dx, a.y + dy))}" for d, (dx, dy) in DIRS.items()) + ".")
         best, marks = {}, []
@@ -1106,6 +1118,8 @@ Actions:
         self.touched.add(a.id)
         if d.get("_bad"):
             self.bump(a.model, "unparsed")
+        if d.get("_cut"):
+            self.bump(a.model, "cut")  # answer hit the token limit; the action was recovered from what was whole
         self.new_decisions.append((self.tick, a.id, a.mind or a.model, int(bool(d.get("_plan"))),
                                    d.get("_raw") or json.dumps({k: v for k, v in d.items() if not k.startswith("_")}),
                                    d.get("_obs", "")))
@@ -1205,7 +1219,8 @@ Actions:
         t = self.tile(a.x, a.y)
         attr = tres(t, what)
         if not attr or getattr(t, attr) <= 0:
-            return self.no(f"There is no {what} to gather here.")
+            return self.no(f"There is no {what} on the tile you stand on. Gather takes only from your own tile; "
+                           "what lies on another tile can be gathered only after you move onto it.")
         room = self.cap(a) - self.load(a)
         if room <= 0:
             return self.no("You cannot carry any more.")
