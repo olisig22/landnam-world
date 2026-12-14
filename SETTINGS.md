@@ -2,6 +2,20 @@
 
 One place that says what the numbers are. Change this file whenever a default changes.
 
+## Engine 3.3 (14 Dec 2026, after test round 2 stopped itself)
+
+Test round 2 (engine 3.2, seed 4, five times the pace) stopped itself at turn 70 with 22 of 36 alive: the guard halts the
+world below 25. All 14 dead had starved, and all were of the four nations run by small local models; the five run by
+cloud models lost no one. The cause was not the land: the last being of one nation stood at energy 1 carrying 20 food.
+These models gathered food and did not eat it; their own notes say they expected gathering to restore energy.
+
+| Change | Why |
+|---|---|
+| Below energy 40 a being is told it is weak with hunger, how much food it carries, and that carried food gives no energy until eaten | The rules say so once, at the top. The small models did not connect it to their own state. |
+| A hungry being that gathers food is told the same | Same. |
+| `reflex_eat` (setting, off by default, on in the world): at energy 8 or less a being that carries food eats one by itself; counted per model as `reflex` and shown in the usage table | A body does not starve with food in its hands. Without it, whole nations die of a misunderstanding in the first year and nothing else about them is ever seen. It is the one place where the world acts for a being, so it is counted and shown. |
+| `VERSION` | 3.3 |
+
 ## Engine 3.2 (14 Dec 2026, after test round 1)
 
 Test round 1 (engine 3.1, seed 42) was meant to run 72 hours. After 15 hours seven of 36 beings had starved, one people

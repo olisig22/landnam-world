@@ -15,7 +15,7 @@ from .craft import NATURES, PROCESSES, SYL as CSYL, USES, Craft, hf, words
 from .llm import Model, parse_json
 from .world import DIRS, EXTRA_MOVE_COST, Tile, _h, gen_tile, sea
 
-VERSION = "3.2"
+VERSION = "3.3"
 EFFECTS = {
     "gather_food": "gather more food per turn",
     "gather_wood": "gather more wood per turn",
@@ -919,7 +919,9 @@ Actions:
              f"{self.yrs(int(self.s('lifespan', 3600)))} years). Energy {a.energy}/100, "
              f"health {a.hp}/30. Position ({a.x},{a.y})."
              + (f" Your group: {a.tribe}." if a.tribe else "")
-             + (" You are SICK (it weakens you and spreads to those next to you)." if a.sick else "")]
+             + (" You are SICK (it weakens you and spreads to those next to you)." if a.sick else "")
+             + ((f" You are weak with hunger. You carry {a.inv['food']} food: carried food gives no energy until you eat it."
+                 if a.inv.get("food", 0) > 0 else " You are weak with hunger and carry no food.") if a.energy < 40 else "")]
         if a.goal:
             L.append(f"Your stated aim: {a.goal}")
         L.append("Carrying: " + (", ".join(f"{k} {n}" + (f" ({self.like(k)})" if self.discovery and self.like(k) else "")
@@ -1230,7 +1232,8 @@ Actions:
         a.inv[what] = a.inv.get(what, 0) + n
         a.skills[what] = a.skills.get(what, 0) + 1
         self.dirty.add((t.x, t.y))
-        return f"You gathered {n} {what}."
+        return f"You gathered {n} {what}." + (" It is in your hands now; it gives energy only when eaten."
+                                              if what == "food" and a.energy < 40 else "")
 
     def do_eat(self, a, d):
         fe = int(self.s("food_energy", 8))
@@ -1867,6 +1870,12 @@ Actions:
                     self.tell(a, "You have recovered from the sickness.")
             elif a.energy > 40 and a.hp < 30:
                 a.hp = min(30, a.hp + 1 + self.bonus(a, "healing") + (1 if sheltered else 0))
+            if a.energy <= 8 and a.inv.get("food", 0) > 0 and self.s("reflex_eat", False):
+                # A body does not starve with food in its hands: at the very edge it eats one, whatever the mind chose.
+                a.inv["food"] -= 1
+                a.energy += int(self.s("food_energy", 8))
+                self.tell(a, "You were close to starving and your body ate 1 food that you carried.")
+                self.bump(a.model, "reflex")
             if a.hp <= 0:
                 self.die(a, "sickness")
             elif a.energy <= 0:

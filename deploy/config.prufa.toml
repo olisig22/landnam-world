@@ -27,6 +27,7 @@ snapshot_every = 30
 mutation = 0.15
 start_energy = 70
 start_food = 8
+reflex_eat = true       # at the edge of starving, a being that carries food eats one by itself
 food_energy = 8
 year_length = 120
 winter_length = 30
