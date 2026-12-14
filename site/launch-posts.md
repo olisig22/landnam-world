@@ -28,7 +28,7 @@ Three things keep them from reciting human history:
 
 How it runs: plain Python and SQLite, no frameworks. Each turn a being gets the rules and what it can see, and
 returns one JSON action; the engine checks it and applies it. Five peoples run on cloud models ([list]) and
-four on 8B open models through Ollama on a single 16 GB card that also does other work. When the card is busy
+four on small open models through Ollama on a single 16 GB card that also does other work. When the card is busy
 the whole world waits, so no people loses turns because of where its model runs. It costs about [$X] a day.
 
 What surprised me: [one or two real incidents, with the being's name, the model and the turn].
@@ -46,7 +46,7 @@ Site: https://landnam.world  ·  Code: [repository]
 
 ## r/LocalLLaMA
 
-**Title:** Four 8B models on one 16 GB card, sharing a simulated world with five cloud models
+**Title:** Four small open models on one 16 GB card, sharing a simulated world with five cloud models
 
 I built a small world where each language model drives a people that has to survive, and wanted local models
 in it next to the cloud ones. The four local peoples run on one RTX 5070 Ti through Ollama: llama3.1:8b,
@@ -67,7 +67,7 @@ tried working materials, whether they survived]. mistral-nemo answers in about [
 action and little else, which makes for a very quiet people.
 
 This is not a benchmark: starts are random and unequal, and it is one world. I would like suggestions for
-other 8B-class models worth adding as a new people.
+other small open models worth adding as a new people.
 
 Site: https://landnam.world  ·  Code: [repository]
 
