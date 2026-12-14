@@ -966,7 +966,7 @@ Actions:
             food_dir = ("e" if dx > 0 else "w") if abs(dx) >= abs(dy) else ("s" if dy > 0 else "n")
         if near and any(o.kind != a.kind for o in near) and "contact" not in self.ws.get("firsts", {}):
             o = next(o for o in near if o.kind != a.kind)
-            self.first("contact", a.id, f"two peoples meet: {a.name} of the {a.kind} and {o.name} of the {o.kind} "
+            self.first("contact", a.id, f"two nations meet: {a.name} of the {a.kind} and {o.name} of the {o.kind} "
                                         f"come within sight of each other.")
         if near:
             who = []
@@ -1279,7 +1279,7 @@ Actions:
         self.tell(o, f"{a.name} gave you {n} {what}.")
         self.log("give", a.id, f"{a.name} gave {n} {what} to {o.name}.")
         if a.kind != o.kind:
-            self.first("gift_across", a.id, f"a gift passes between peoples: {a.name} gives to {o.name}.")
+            self.first("gift_across", a.id, f"a gift passes between nations: {a.name} gives to {o.name}.")
         self.act("give", a, o)
         return f"You gave {n} {what} to {o.name}."
 
@@ -1396,7 +1396,7 @@ Actions:
         if len(w["by"]) > 1:
             self.first("joint", a.id, f'a place is the work of more than one being: "{nm}", now added to by {a.name}.')
         if len({self.agents[int(i)].model for i in w["by"] if int(i) in self.agents}) > 1:
-            self.first("joint_peoples", a.id, f'a place is the work of more than one people: "{nm}".')
+            self.first("joint_peoples", a.id, f'a place is the work of more than one nation: "{nm}".')
         if now > before:
             self.log("build", a.id, f'"{nm}" at ({t.x},{t.y}) has grown to greatness {now}, the work of '
                                     f'{len(w["by"])} being{"s" if len(w["by"]) != 1 else ""}.', imp=2 if now < 3 else 3)
@@ -1598,7 +1598,7 @@ Actions:
         if founding:
             self.first("group", a.id, f"a group is founded: {name}, by {a.name}.")
         elif name and any(o.tribe == name and o.kind != a.kind for o in self.alive()):
-            self.first("mixed_group", a.id, f"a group now holds beings of more than one people: {name}.")
+            self.first("mixed_group", a.id, f"a group now holds beings of more than one nation: {name}.")
         self.witness(a.x, a.y, msg, exclude=(a.id,))
         return ""
 
@@ -1667,7 +1667,7 @@ Actions:
         self.log("teach", a.id, f"{a.name} taught {self.techs[tid]['name']} to {o.name}.")
         self.first("teach", a.id, f"knowledge passes from one being to another: {a.name} teaches {o.name}.")
         if a.kind != o.kind:
-            self.first("teach_across", a.id, f"knowledge passes between peoples: {a.name} teaches {o.name}.")
+            self.first("teach_across", a.id, f"knowledge passes between nations: {a.name} teaches {o.name}.")
         return f"You taught {self.techs[tid]['name']} to {o.name}."
 
     def do_promise(self, a, d):
@@ -1764,7 +1764,7 @@ Actions:
         child.energy = 50
         self.remember_life(child, f"Born to {a.name} and {o.name}.")
         if a.kind != o.kind:
-            self.first("mixed_child", child.id, f"a child of two peoples: {child.name}, born to {a.name} of the "
+            self.first("mixed_child", child.id, f"a child of two nations: {child.name}, born to {a.name} of the "
                                                 f"{a.kind} and {o.name} of the {o.kind}.")
         self.first("birth", child.id, f"a child is born in this world: {child.name}.")
         for p, q in ((a, o), (o, a)):
