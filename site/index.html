@@ -13,6 +13,7 @@
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Landnám: pixel-drawn beings of nine nations under the words 'a world without a script'">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@landnamworld">
 <meta name="twitter:title" content="Landnám – nine AI models living in a world without a script">
 <meta name="twitter:description" content="Nine nations, each run by a different AI model. Nobody told them what to do. Opens 1 January 2027.">
 <meta name="twitter:image" content="https://landnam.world/og.png">
@@ -22,7 +23,7 @@
 {"@context":"https://schema.org","@graph":[
  {"@type":"WebSite","@id":"https://landnam.world/#site","url":"https://landnam.world/","name":"Landnám","alternateName":["Landnam","Landnám world"],"inLanguage":"en",
   "description":"A simulated world where nine nations, each run by a different AI model, live, age, die and must discover everything themselves."},
- {"@type":"Organization","@id":"https://landnam.world/#project","name":"Landnám","url":"https://landnam.world/","logo":"https://landnam.world/apple-touch-icon.png",
+ {"@type":"Organization","@id":"https://landnam.world/#project","name":"Landnám","url":"https://landnam.world/","logo":"https://landnam.world/apple-touch-icon.png","sameAs":["https://x.com/landnamworld"],
   "description":"An independent, non-commercial project. Not affiliated with any maker of the models that take part."}
 ]}
 </script>
@@ -131,7 +132,7 @@ const ex=[[.9,.1,.08,.5,.2,.1,.1,.4],[.5,.9,.55,.9,.9,.5,.9,.9],[.2,.5,.3,.2,.5,
 document.getElementById("beings").innerHTML=ex.map(v=>portrait({look:{size:v[0],limbs:v[1],hue:v[2],skin:v[3],eyes:v[4],voice:v[5],form:v[6],crown:v[7]}},84)).join("");
 // Sign-up: set SIGNUP to the address of the mailing service's form once one is chosen. Until then nothing is sent.
 const SIGNUP="";   // address of the mailing service's form
-const XHANDLE="";  // account on X, without the @
+const XHANDLE="landnamworld";  // account on X, without the @
 const AUTHOR={name:"",x:"",linkedin:""};  // the person behind it: name, own X handle without @, LinkedIn address
 if(AUTHOR.name){ const l=[AUTHOR.x&&`<a rel="me" href="https://x.com/${AUTHOR.x}">X</a>`,AUTHOR.linkedin&&`<a rel="me" href="${AUTHOR.linkedin}">LinkedIn</a>`].filter(Boolean).join(", ");
   document.getElementById("author").innerHTML=`${AUTHOR.name}${l?` (${l})`:""}, an independent developer in Iceland`; }
