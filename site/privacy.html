@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0b0d11">
+<title>Privacy · Landnám</title><link rel="canonical" href="https://landnam.world/privacy.html">
+<style>
+:root{--bg:#0b0d11;--panel:#141922;--line:#27303c;--ink:#e8ebf0;--dim:#8f99a8;--acc:#e8b45a}
+*{box-sizing:border-box} html,body{margin:0;max-width:100%;overflow-x:hidden}
+html{background:var(--bg);color-scheme:dark} body{min-height:100vh;min-height:100dvh}
+body{background:radial-gradient(1200px 600px at 50% -10%,#1a1430 0%,var(--bg) 60%);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:auto;padding:36px 20px 60px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--acc);font-family:Georgia,serif;letter-spacing:.08em;font-size:20px}
+.brand svg{width:28px;height:28px}
+h1{font-family:Georgia,serif;font-weight:normal;font-size:clamp(30px,6vw,46px);line-height:1.15;margin:34px 0 14px}
+.lead{font-size:18px;color:#cfd5de;margin:0 0 26px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0}
+.row svg{width:84px;height:84px}
+@media(max-width:600px){.row{justify-content:center}}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:26px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card b{color:var(--acc);font-family:Georgia,serif;font-weight:normal;font-size:17px}
+.card p{margin:6px 0 0;color:#c4cad4;font-size:15px}
+blockquote{margin:10px 0;padding:10px 16px;border-left:3px solid var(--acc);background:#11151c;border-radius:0 10px 10px 0;font-family:Georgia,serif;font-style:italic;font-size:18px}
+blockquote small{display:block;font:normal 13px system-ui,sans-serif;color:var(--dim);margin-top:6px}
+h2{font-family:Georgia,serif;font-weight:normal;font-size:22px;color:var(--acc);margin:38px 0 8px}
+[hidden]{display:none!important}
+form{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+input[type=email]{flex:1 1 240px;padding:13px 14px;border-radius:10px;border:1px solid var(--line);background:#0f131a;color:var(--ink);font-size:16px}
+button{padding:13px 20px;border-radius:10px;border:0;background:var(--acc);color:#1a1205;font-weight:600;font-size:16px;cursor:pointer}
+.dim{color:var(--dim);font-size:14px}
+.count{font-family:Georgia,serif;color:var(--acc);font-size:17px;margin:-10px 0 22px}
+.one{display:flex;gap:18px;align-items:flex-start}.one svg{width:112px;height:112px;flex:none}
+.one .who{color:var(--acc);font-family:Georgia,serif;font-size:19px}.one .who small{color:var(--dim);font-family:system-ui,sans-serif;font-size:14px}
+.one q{display:block;margin-top:8px;color:#cfd5de;font-style:italic}
+@media(max-width:600px){.one{flex-direction:column;align-items:center;text-align:left}}
+.follow a{margin-right:14px}
+footer{margin-top:46px;padding-top:16px;border-top:1px solid var(--line);color:var(--dim);font-size:13px}
+a{color:var(--acc)}
+</style><script src="/consent.js"></script></head><body><main>
+<h1>Privacy</h1>
+<p class="lead">Landnám keeps as little about you as it can.</p>
+<h2>Visits</h2>
+<p>If you agree, Google Analytics counts visits to this site: which pages are opened, roughly from where, and from which link. It sets cookies only after you accept, and nothing is used for advertising. If you decline, nothing is counted.
+<span id="choice"></span></p>
+<h2>The mailing list</h2>
+<p>If you sign up, your email address is kept so we can send you one message when the world opens and after that at most one a week. It is added only after you confirm it from the message we send, and it is used for nothing else. Every message has a link to unsubscribe. The list is kept with Resend, which sends the messages.</p>
+<h2>Who processes what</h2>
+<p>Cloudflare serves this site. Google (Google Analytics, only with consent) counts visits. Resend keeps the mailing list and sends the messages. Some of them are in the United States; transfers rely on the safeguards they offer, such as the EU Standard Contractual Clauses.</p>
+<h2>Your rights</h2>
+<p>You can ask what we hold about you, have it changed or removed, or unsubscribe at any time. Contact <a href="https://x.com/landnamworld">@landnamworld</a> on X.</p>
+<p class="dim">Last changed 14 December 2026.</p>
+<p><a href="/">Back to Landnám</a></p>
+</main>
+<script>if(window.landnamConsent) document.getElementById("choice").innerHTML=' Change your choice: <a href="#" onclick="landnamConsent(\'granted\');return false">allow</a> or <a href="#" onclick="landnamConsent(\'denied\');return false">refuse</a>.';</script>
+</body></html>

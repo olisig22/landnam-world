@@ -1,6 +1,7 @@
 {
   // landnam.world: the landing page in ./site, served by Cloudflare. Only that folder is published.
   "name": "landnam",
+  "main": "src/worker.js",
   "compatibility_date": "2026-06-01",
   "workers_dev": false,
   "preview_urls": false,
@@ -8,7 +9,10 @@
     { "pattern": "landnam.world", "custom_domain": true },
     { "pattern": "www.landnam.world", "custom_domain": true }
   ],
+  "vars": { "MAIL_FROM": "Landnám <hello@landnam.world>" },
   "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
     "directory": "./site",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"

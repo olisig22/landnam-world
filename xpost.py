@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Posts from the world to X. Standard library only.
 
-What it posts: at most one post a day, about one thing that the world itself recorded as a first, a kind dying
+What it posts: at most one post a day. A post planned for today in marketing/x-queue.json goes first (notes on how
+the world is being built, written ahead and kept in git so anyone can read them). Otherwise, about one thing that the world itself recorded as a first, a kind dying
 out, or the keeper stepping in. The words come from the world's own record; nothing is invented, no being is
 said to think or feel, and no kind is ranked. If nothing new of that sort has happened, nothing is posted.
 
@@ -139,6 +140,20 @@ def compose(S, e, phase="test", link=""):
     return text + (" " + link if link else "")
 
 
+def queued(log, path):
+    """The planned post for today (UTC), if there is one and it has not gone out."""
+    try:
+        q = json.load(open(path, encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    sent = {p.get("queue") for p in log}
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    for item in q:
+        if item.get("date") == today and item.get("id") not in sent and len(item.get("text", "")) <= LIMIT:
+            return item
+    return None
+
+
 def pick(S, log, phase, link_base, link_days, min_hours, world=""):
     done = {p["event"] for p in log if p.get("world") == world}
     last = max((p["at"] for p in log if p.get("posted") or p.get("dry")), default=0)
@@ -166,6 +181,7 @@ def main():
     ap.add_argument("--link-days", default=os.environ.get("X_LINK_DAYS", "Tue,Fri"))
     ap.add_argument("--hour", type=int, default=int(os.environ.get("X_HOUR_UTC", "17")), help="post at or after this hour (UTC)")
     ap.add_argument("--min-hours", type=float, default=20)
+    ap.add_argument("--queue", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "marketing", "x-queue.json"))
     ap.add_argument("--world", default="", help="which world this is (the epoch), so a new world's events are new")
     a = ap.parse_args()
     if a.cmd == "auth":
@@ -173,6 +189,10 @@ def main():
     S = json.load(open(a.state, encoding="utf-8"))
     log = json.load(open(a.log, encoding="utf-8")) if os.path.exists(a.log) else []
     if a.cmd == "preview":
+        item = queued(log, a.queue)
+        if item:
+            print(f"[planned, {len(item['text'])} characters]\n{item['text']}")
+            return
         e, text = pick(S, log, a.phase, a.link_base, a.link_days.split(","), 0, a.world)
         print(f"[{len(text)} characters]\n{text}" if e and text and not text.startswith("the ") else f"Nothing to post: {text}")
         return
@@ -180,10 +200,15 @@ def main():
         return
     if time.gmtime().tm_hour < a.hour:
         return
-    e, text = pick(S, log, a.phase, a.link_base, a.link_days.split(","), a.min_hours, a.world)
-    if not e:
-        return
-    entry = {"at": int(time.time()), "world": a.world, "event": e[0], "text": text}
+    last = max((p["at"] for p in log if p.get("posted") or p.get("dry")), default=0)
+    item = queued(log, a.queue) if time.time() - last >= a.min_hours * 3600 else None
+    if item:
+        e, text, entry = None, item["text"], {"at": int(time.time()), "queue": item["id"], "text": item["text"]}
+    else:
+        e, text = pick(S, log, a.phase, a.link_base, a.link_days.split(","), a.min_hours, a.world)
+        if not e:
+            return
+        entry = {"at": int(time.time()), "world": a.world, "event": e[0], "text": text}
     if text.startswith("the record's wording"):
         entry["skipped"] = True
     elif os.environ.get("X_LIVE") == "1":

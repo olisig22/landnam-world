@@ -14,7 +14,7 @@ old=$(git rev-parse HEAD 2>/dev/null)
 if [ -f "$DATA/FROZEN" ]; then
   # Frozen: the engine, its rules and its settings stay exactly as they were. Only the page (web/) is refreshed,
   # so the site can be worked on without touching the world (and xpost.py, which only tells of the world on X). Delete data/FROZEN to follow the repository again.
-  git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web xpost.py >>"$LOG" 2>&1
+  git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web xpost.py marketing deploy/supervisor.sh >>"$LOG" 2>&1
 else
   git fetch -q origin main >>"$LOG" 2>&1 && git reset -q --hard origin/main >>"$LOG" 2>&1
   if [ -f "$REPO/deploy/FREEZE" ]; then
