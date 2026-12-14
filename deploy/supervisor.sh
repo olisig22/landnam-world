@@ -13,8 +13,8 @@ cd "$REPO" || exit 0
 old=$(git rev-parse HEAD 2>/dev/null)
 if [ -f "$DATA/FROZEN" ]; then
   # Frozen: the engine, its rules and its settings stay exactly as they were. Only the page (web/) is refreshed,
-  # so the site can be worked on without touching the world. Delete data/FROZEN to follow the repository again.
-  git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web >>"$LOG" 2>&1
+  # so the site can be worked on without touching the world (and xpost.py, which only tells of the world on X). Delete data/FROZEN to follow the repository again.
+  git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web xpost.py >>"$LOG" 2>&1
 else
   git fetch -q origin main >>"$LOG" 2>&1 && git reset -q --hard origin/main >>"$LOG" 2>&1
   if [ -f "$REPO/deploy/FREEZE" ]; then
@@ -41,6 +41,11 @@ if [ $running = 0 ]; then
   echo $! > "$DATA/world.pid"
   echo "$(date -u +%FT%TZ) world started (pid $!)" >>"$LOG"
 fi
+# Tell of the world on X: at most one post a day, taken from the world's own record. Without the X keys in .env it
+# does nothing; without X_LIVE=1 it only writes what it would have posted to data/xposts.json. data/X_STOP stops it.
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+  [ -n "$X_API_KEY" ] && cd "$DATA" && "$PY" "$REPO/xpost.py" run --state "${LANDNAM_EXPORT_DIR:-$DATA}/state.json" \
+    --log "$DATA/xposts.json" --world "$(cat "$DATA/epoch" 2>/dev/null)" >>"$LOG" 2>&1 ) || true
 }
 # The whole script is read before any of it runs, so a pull that replaces this file cannot upset it.
 # "9>&-" above: the world must not inherit the lock held by tick.sh, or no later update would ever run.
