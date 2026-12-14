@@ -29,7 +29,8 @@ Written down before any model had run in such a world. The seed decides only the
 Which model wakes on which homeland follows from the order of the models in the config and the seed, as before. No world
 is restarted because its story is dull, and none because a people is doing badly.
 
-Not yet checked: whether the four peoples on the land without salt can reach every use without it.
+Checked for seed 4 (14 Dec): all 15 uses can be reached within three steps of working, with or without salt, when the other raw
+materials are at hand. Not checked: which of those other materials lie on each of the two lands.
 
 ## Engine 3.1 (13 Dec 2026)
 
