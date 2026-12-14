@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Picks one living being a day for the front page of landnam.world and writes featured.json beside state.json.
+
+The kinds take turns (day 1 one kind, day 2 the next, ...), so no model is shown more often than another. Within a
+kind, the being with the most to tell is chosen: things found out, groups, children, age. Only what the world itself
+recorded is written: name, kind, the model behind it, its body, the last lines of its life, and the last thing it gave
+as its intent, word for word. Run it as often as you like; it changes its pick once a day (UTC).
+
+  python featured.py --state <dir>/state.json [--out <dir>/featured.json] [--world "second test world"]
+"""
+import argparse
+import json
+import os
+import re
+import time
+
+
+def score(a):
+    life = a.get("life") or []
+    return (sum("Found how to make" in l for l in life) * 3 + len(a.get("techs") or []) + len(a.get("children") or []) * 2
+            + (2 if a.get("tribe") else 0) + min(len(life), 8) * 0.2 + (a.get("age") or 0) / 10000)
+
+
+def pick(S, day):
+    alive = [a for a in S.get("agents") or [] if a.get("alive")]
+    kinds = [k for k in (S.get("models") or {}) if any(a.get("model") == k for a in alive)]
+    if not kinds:
+        return None
+    k = kinds[day % len(kinds)]
+    return max((a for a in alive if a.get("model") == k), key=score)
+
+
+def clean(text):
+    return re.sub(r"^\[t\d+\]\s*", "", str(text or "")).strip()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--state", default=os.path.join(os.environ.get("LANDNAM_EXPORT_DIR", "."), "state.json"))
+    ap.add_argument("--out", default="")
+    ap.add_argument("--world", default=os.environ.get("LANDNAM_WORLD_LABEL", "the test world"))
+    a = ap.parse_args()
+    out = a.out or os.path.join(os.path.dirname(os.path.abspath(a.state)), "featured.json")
+    S = json.load(open(a.state, encoding="utf-8"))
+    day = int(time.time() // 86400)
+    if os.path.exists(out):
+        try:
+            if json.load(open(out, encoding="utf-8")).get("day") == day:
+                return
+        except ValueError:
+            pass
+    b = pick(S, day)
+    if not b:
+        return
+    m = (S.get("models") or {}).get(b["model"], {})
+    Y = int(S.get("year_length") or 120)
+    words = {v: k for k, v in (S.get("words") or {}).items() if v}
+    intent = clean((b.get("thoughts") or [""])[-1])
+    t = re.match(r"^\[t(\d+)\]", str((b.get("thoughts") or [""])[-1]))
+    turn = int(t.group(1)) if t else S.get("tick", 0)
+    f = {
+        "day": day, "date": time.strftime("%Y-%m-%d", time.gmtime()), "world": a.world,
+        "name": b["name"], "kind": b.get("kind") or m.get("people"), "model": b.get("mind") or m.get("model"),
+        "look": b.get("look") or {}, "age_years": round((b.get("age") or 0) / Y, 1), "group": b.get("tribe") or "",
+        "life": [re.sub(r"^\[[^\]]*\]\s*", "", l) for l in (b.get("life") or [])[-4:]],
+        "intent": intent, "intent_when": f"year {turn // Y + 1}, turn {turn}",
+        "words": {w: plain for w, plain in words.items() if re.search(rf"\b{re.escape(w)}\b", intent + " ".join(b.get("life") or []))},
+    }
+    tmp = out + ".tmp"
+    json.dump(f, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
+    os.replace(tmp, out)
+
+
+if __name__ == "__main__":
+    main()

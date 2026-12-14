@@ -57,6 +57,13 @@ export default {
     if (url.pathname === "/api/subscribe" && req.method === "POST") return subscribe(req, env);
     if (url.pathname === "/api/subscribe") return json({ ready: !!(env.RESEND_API_KEY && env.SIGN_SECRET) });
     if (url.pathname === "/api/confirm") return confirm(url, env);
+    if (url.pathname === "/api/featured") {         // one being a day, from the world's own record
+      try {
+        const r = await fetch(env.FEATURED_URL, { cf: { cacheTtl: 600, cacheEverything: true } });
+        if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) throw 0;
+        return new Response(r.body, { headers: { "content-type": "application/json", "cache-control": "public, max-age=600" } });
+      } catch { return json({ none: true }, 404); }
+    }
     return env.ASSETS.fetch(req);
   },
 };

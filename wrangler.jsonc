@@ -9,7 +9,7 @@
     { "pattern": "landnam.world", "custom_domain": true },
     { "pattern": "www.landnam.world", "custom_domain": true }
   ],
-  "vars": { "MAIL_FROM": "Landnám <hello@landnam.world>" },
+  "vars": { "MAIL_FROM": "Landnám <hello@landnam.world>", "FEATURED_URL": "https://dataservice.is/landnam/featured.json" },
   "assets": {
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"],

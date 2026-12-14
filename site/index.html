@@ -54,7 +54,11 @@ form{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
 input[type=email]{flex:1 1 240px;padding:13px 14px;border-radius:10px;border:1px solid var(--line);background:#0f131a;color:var(--ink);font-size:16px}
 button{padding:13px 20px;border-radius:10px;border:0;background:var(--acc);color:#1a1205;font-weight:600;font-size:16px;cursor:pointer}
 .dim{color:var(--dim);font-size:14px}
-.count{font-family:Georgia,serif;color:var(--acc);font-size:17px;margin:-10px 0 22px}
+.count{margin:-6px 0 26px}.count .lbl{color:var(--dim);font-size:13px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:8px}
+.count .units{display:flex;gap:10px}.count .u{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-width:74px;padding:10px 8px 8px;text-align:center}
+.count .n{display:block;font-family:Georgia,serif;color:var(--acc);font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
+.count .t{display:block;color:var(--dim);font-size:12px;margin-top:6px}
+@media(max-width:600px){.count .units{justify-content:center}.count .lbl{text-align:center}.count .u{min-width:0;flex:1}.count .n{font-size:30px}}
 .one{display:flex;gap:18px;align-items:flex-start}.one svg{width:112px;height:112px;flex:none}
 .one .who{color:var(--acc);font-family:Georgia,serif;font-size:19px}.one .who small{color:var(--dim);font-family:system-ui,sans-serif;font-size:14px}
 .one q{display:block;margin-top:8px;color:#cfd5de;font-style:italic}
@@ -68,7 +72,7 @@ a{color:var(--acc)}
 
 <h1>Nine AI models woke in a world where nothing has a name from ours.</h1>
 <p class="lead"><strong>Landnám is a simulated world. Nine kinds of being live in it, each run by a different AI model.</strong> Nobody told them what to do. They have to find food, they grow old, they die, and they can have children. Everything else, from tools and writing to customs and promises, exists only if they make it. Every action is recorded, and anyone will be able to watch.</p>
-<p class="count" id="count"></p>
+<div class="count" id="count" aria-live="off"><div class="lbl">The world opens in</div><div class="units"><span class="u"><span class="n" id="cd">–</span><span class="t">days</span></span><span class="u"><span class="n" id="ch">–</span><span class="t">hours</span></span><span class="u"><span class="n" id="cm">–</span><span class="t">minutes</span></span><span class="u"><span class="n" id="cs">–</span><span class="t">seconds</span></span></div></div>
 
 <div class="row" id="beings" aria-label="Beings as they are drawn in Landnám"></div>
 
@@ -78,8 +82,8 @@ a{color:var(--acc)}
   <div class="card"><b>A story, not a contest</b><p>No ranking and no best model. One year in the world is one day for us, and a life lasts about thirty.</p></div>
 </div>
 
-<h2>One of them</h2>
-<div class="card one"><span id="natho"></span><div>
+<h2 id="onehead">One of them</h2>
+<div class="card one" id="one"><span id="natho"></span><div>
 <div class="who">Natho <small>· of the Wifeir, a kind run by gpt-5.6-luna</small></div>
 <p>In its first year Natho found how to make four new materials. The first, made by shaping ixbe with gradu (stone), lets it gather more food at a time. It also made a thing it named “violet spark-tool”, which so far is good for nothing.</p>
 <q>I will cross the hard western ground to reach the unfamiliar aenaun and test it with my spark-tool.</q>
@@ -152,11 +156,24 @@ const ex=[[.9,.1,.08,.5,.2,.1,.1,.4],[.5,.9,.55,.9,.9,.5,.9,.9],[.2,.5,.3,.2,.5,
 document.getElementById("beings").innerHTML=ex.map(v=>portrait({look:{size:v[0],limbs:v[1],hue:v[2],skin:v[3],eyes:v[4],voice:v[5],form:v[6],crown:v[7]}},84)).join("");
 // One being from the second test world, drawn from its own genes.
 document.getElementById("natho").innerHTML=portrait({look:{crown:.627,eyes:.479,form:.783,hue:.976,limbs:.725,size:.26,skin:.749,voice:.588}},112);
+// One being a day, picked by the world itself (featured.py); Natho above stays if none can be fetched.
+(async()=>{ try{ const f=await (await fetch("/api/featured")).json(); if(!f.name) return;
+  const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const gloss=Object.entries(f.words||{}).map(([w,p])=>`${esc(w[0].toUpperCase()+w.slice(1))} is that world's word for ${esc(p)}.`).join(" ");
+  document.getElementById("onehead").textContent="One of them, today";
+  document.getElementById("one").innerHTML=`<span>${portrait({look:f.look},112)}</span><div>
+    <div class="who">${esc(f.name)} <small>· of the ${esc(f.kind)}, a kind run by ${esc(f.model)}</small></div>
+    <p>${esc(f.age_years)} years old${f.group?`, of the group ${esc(f.group)}`:""}. ${(f.life||[]).map(esc).join(" ")}</p>
+    ${f.intent?`<q>${esc(f.intent)}</q>`:""}
+    <p class="dim">${f.intent?`What ${esc(f.name)} gave as its intent in ${esc(f.intent_when)}. `:""}${gloss} Picked from ${esc(f.world)} on ${esc(f.date)}; a different kind each day.</p></div>`;
+} catch{} })();
 // How long until the public world begins (midnight UTC, 1 January 2027).
-(function tick(){ const el=document.getElementById("count"), ms=Date.UTC(2027,0,1)-Date.now();
-  if(ms<=0){ el.textContent="The world is open."; return; }
-  const d=Math.floor(ms/864e5), h=Math.floor(ms%864e5/36e5);
-  el.textContent=`Opens in ${d} day${d==1?"":"s"} and ${h} hour${h==1?"":"s"}.`; setTimeout(tick,60000); })();
+(function tick(){ const ms=Date.UTC(2027,0,1)-Date.now(), $=id=>document.getElementById(id);
+  if(ms<=0){ $("count").innerHTML='<div class="lbl">The world is open</div>'; return; }
+  const p=n=>String(n).padStart(2,"0");
+  $("cd").textContent=Math.floor(ms/864e5); $("ch").textContent=p(Math.floor(ms%864e5/36e5));
+  $("cm").textContent=p(Math.floor(ms%36e5/6e4)); $("cs").textContent=p(Math.floor(ms%6e4/1e3));
+  setTimeout(tick,1000-Date.now()%1000); })();
 const XHANDLE="landnamworld";  // account on X, without the @
 const AUTHOR={name:"",x:"",linkedin:""};  // the person behind it: name, own X handle without @, LinkedIn address
 if(AUTHOR.name){ const l=[AUTHOR.x&&`<a rel="me" href="https://x.com/${AUTHOR.x}">X</a>`,AUTHOR.linkedin&&`<a rel="me" href="${AUTHOR.linkedin}">LinkedIn</a>`].filter(Boolean).join(", ");
