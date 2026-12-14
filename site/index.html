@@ -4,6 +4,7 @@
 <meta name="description" content="Landnám is a simulated world where nine kinds of being, each run by a different AI model, live, age, die and must discover everything themselves. A story, not a benchmark. Opens 1 January 2027.">
 <link rel="canonical" href="https://landnam.world/">
 <meta name="theme-color" content="#0b0d11">
+<meta name="color-scheme" content="dark">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Landnám">
 <meta property="og:url" content="https://landnam.world/">
@@ -31,6 +32,7 @@
 <style>
 :root{--bg:#0b0d11;--panel:#141922;--line:#27303c;--ink:#e8ebf0;--dim:#8f99a8;--acc:#e8b45a}
 *{box-sizing:border-box} html,body{margin:0;max-width:100%;overflow-x:hidden}
+html{background:var(--bg);color-scheme:dark} body{min-height:100vh;min-height:100dvh}
 body{background:radial-gradient(1200px 600px at 50% -10%,#1a1430 0%,var(--bg) 60%);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:760px;margin:auto;padding:36px 20px 60px}
 .brand{display:flex;align-items:center;gap:10px;color:var(--acc);font-family:Georgia,serif;letter-spacing:.08em;font-size:20px}
@@ -128,7 +130,7 @@ function portrait(a,px){ const L=a.look||{}; const hc=(l)=>hcol(L,l), b=(k,n)=>M
   return o+"</svg>"; }
 
 // A few bodies as the site draws them. The traits are examples; real beings inherit theirs.
-const ex=[[.9,.1,.08,.5,.2,.1,.1,.4],[.5,.9,.55,.9,.9,.5,.9,.9],[.2,.5,.3,.2,.5,.9,.4,.6],[.9,.9,.72,.5,.1,.5,.6,.1],[.5,.1,.92,.9,.5,.1,.3,.9],[.2,.5,.42,.2,.9,.9,.9,.3],[.9,.5,.62,.5,.5,.5,.1,.6]];
+const ex=[[.9,.1,.08,.5,.2,.1,.1,.4],[.5,.9,.55,.9,.9,.5,.9,.9],[.2,.5,.3,.2,.5,.9,.4,.6],[.9,.9,.72,.5,.1,.5,.6,.1],[.5,.1,.92,.9,.5,.1,.3,.9],[.2,.5,.0,.2,.9,.9,.9,.3],[.9,.5,.62,.5,.5,.5,.1,.6],[.6,.3,.18,.8,.8,.2,.75,.15],[.35,.7,.82,.3,.3,.7,.2,.75]];  // one for each of the nine kinds
 document.getElementById("beings").innerHTML=ex.map(v=>portrait({look:{size:v[0],limbs:v[1],hue:v[2],skin:v[3],eyes:v[4],voice:v[5],form:v[6],crown:v[7]}},84)).join("");
 // Sign-up: set SIGNUP to the address of the mailing service's form once one is chosen. Until then nothing is sent.
 const SIGNUP="";   // address of the mailing service's form
