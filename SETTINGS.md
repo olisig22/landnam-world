@@ -2,6 +2,22 @@
 
 One place that says what the numbers are. Change this file whenever a default changes.
 
+## Engine 3.4 (15 Dec 2026, after test round 2 on 3.3 stopped at year 3)
+
+Round 2 on engine 3.3 ran 287 turns (2.4 years) and stopped itself with 24 of 36 alive. Two things:
+
+- **Not one being, of any of the nine models, ever chose 'mate'.** No child was born, so every death was final and any
+  world must in time fall below the guard. The rules said children were possible, once, at the top.
+- The small local kinds starved again, now with the reflex: it fed qwen3:8b 95 times, llama3.1:8b 47, mistral-nemo 10,
+  but they ran out of food altogether. Two kinds ended (qwen3:8b, mistral-nemo). The cloud kinds lost one being.
+
+| Change | Why |
+|---|---|
+| `say_kin` (setting, off by default, on in the world): a being that could have a child now, with someone beside it who could too, is told so, with their names, how to do it, and that without children a kind ends | Same as hunger in 3.3: the fact was in the rules but nobody connected it to their own state. Nothing chooses for them. |
+| `guard.min_population` 25 -> 12 | 25 stopped both worlds long before births could matter. 12 still catches a real collapse. |
+| Round 2 is run again (epoch 11) with the newer local models planned for round 3: qwen3.5:9b with thinking, gemma4:12b, ministral-3:14b; llama3.1:8b stays until the choice for its place is made | The old ones survived only on the reflex and made nothing. |
+| `VERSION` | 3.4 |
+
 ## Engine 3.3 (14 Dec 2026, after test round 2 stopped itself)
 
 Test round 2 (engine 3.2, seed 4, five times the pace) stopped itself at turn 70 with 22 of 36 alive: the guard halts the

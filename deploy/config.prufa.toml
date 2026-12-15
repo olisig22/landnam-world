@@ -27,7 +27,8 @@ snapshot_every = 30
 mutation = 0.15
 start_energy = 70
 start_food = 8
-reflex_eat = true       # at the edge of starving, a being that carries food eats one by itself
+reflex_eat = true
+say_kin = true          # 3.4: a being is told when a child is possible with someone beside it       # at the edge of starving, a being that carries food eats one by itself
 food_energy = 8
 year_length = 120
 winter_length = 30
@@ -68,7 +69,7 @@ model = "claude"
 # Five peoples, each on a different maker's cheapest text model (chosen 13 Dec 2026 from the lists the keys returned).
 # The world stops itself, and says so on the page, rather than quietly going wrong.
 [guard]
-min_population = 25      # fewer beings alive than this: stop and wait for the keeper (delete data/HALTED to carry on)
+min_population = 12   # 3.4: was 25, which stopped both test worlds before a single birth
 max_cost_per_day = 20    # dollars of model calls in one day (UTC): pause until midnight
 
 [models.claude]
@@ -135,17 +136,17 @@ timeout = 300
 [models.qwen]
 provider = "openai_compat"
 base_url = "https://gpu.dataservice.is/v1"
-model = "qwen3:8b"
+model = "qwen3.5:9b"
 context = 8192       # what Ollama on the GPU machine is set to take in; longer prompts would be cut off
 api_key_env = "LANDNAM_GATE_TOKEN"
 serial = "gpu"
 timeout = 300
-extra_body = { reasoning_effort = "none" }   # answers directly, like the others
+max_tokens = 3000     # it thinks before it answers; the thinking counts against this limit
 
 [models.gemma]
 provider = "openai_compat"
 base_url = "https://gpu.dataservice.is/v1"
-model = "gemma4:e4b"
+model = "gemma4:12b"
 context = 8192       # what Ollama on the GPU machine is set to take in; longer prompts would be cut off
 api_key_env = "LANDNAM_GATE_TOKEN"
 serial = "gpu"
@@ -155,7 +156,7 @@ extra_body = { reasoning_effort = "none" }
 [models.mistral]
 provider = "openai_compat"
 base_url = "https://gpu.dataservice.is/v1"
-model = "mistral-nemo"
+model = "ministral-3:14b"   # check the tag on ollama.com if the pull fails
 context = 8192       # what Ollama on the GPU machine is set to take in; longer prompts would be cut off
 api_key_env = "LANDNAM_GATE_TOKEN"
 serial = "gpu"

@@ -15,7 +15,7 @@ from .craft import NATURES, PROCESSES, SYL as CSYL, USES, Craft, hf, words
 from .llm import Model, parse_json
 from .world import DIRS, EXTRA_MOVE_COST, Tile, _h, gen_tile, sea
 
-VERSION = "3.3"
+VERSION = "3.4"
 EFFECTS = {
     "gather_food": "gather more food per turn",
     "gather_wood": "gather more wood per turn",
@@ -922,6 +922,14 @@ Actions:
              + (" You are SICK (it weakens you and spreads to those next to you)." if a.sick else "")
              + ((f" You are weak with hunger. You carry {a.inv['food']} food: carried food gives no energy until you eat it."
                  if a.inv.get("food", 0) > 0 else " You are weak with hunger and carry no food.") if a.energy < 40 else "")]
+        if self.s("say_kin", False):  # 3.4: say plainly when a child is possible; nobody chose 'mate' in 2.4 years of round 2
+            mat, fert, gap = int(self.s("maturity", 600)), int(self.s("fertile_until", 2400)), int(self.s("birth_spacing", 240))
+            able = lambda b: mat <= b.age <= fert and b.energy >= 50 and self.tick - b.last_birth >= gap
+            if able(a):
+                kin = [o.name for o in self.alive() if o.id != a.id and abs(o.x - a.x) + abs(o.y - a.y) <= 1 and able(o)]
+                if kin:
+                    L.append(f"You and {' or '.join(kin[:3])} could have a child together: choose 'mate' with them; "
+                             "they must choose you back within 3 turns. Nobody lives forever, and without children a kind ends.")
         if a.goal:
             L.append(f"Your stated aim: {a.goal}")
         L.append("Carrying: " + (", ".join(f"{k} {n}" + (f" ({self.like(k)})" if self.discovery and self.like(k) else "")
