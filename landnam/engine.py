@@ -1447,17 +1447,21 @@ Actions:
         a.skills["build"] = a.skills.get("build", 0) + 1
         self.dirty.add((t.x, t.y))
         nm, now = sname(t), self.great(t)
+        # who built it, largest share first, so every work in the record can be traced to its makers (viewers only)
+        ids = sorted(w["by"], key=lambda i: -w["by"][i])
+        nms = [self.agents[int(i)].name if int(i) in self.agents else f"#{i}" for i in ids]
+        who = nms[0] if len(nms) == 1 else ", ".join(nms[:-1]) + " and " + nms[-1]
         self.log("build", a.id, f'{a.name} added {n} {what} to "{nm}".', imp=1)
         if len(w["by"]) > 1:
             self.first("joint", a.id, f'a place is the work of more than one being: "{nm}", now added to by {a.name}.')
         if len({self.agents[int(i)].model for i in w["by"] if int(i) in self.agents}) > 1:
-            self.first("joint_peoples", a.id, f'a place is the work of more than one kind: "{nm}".')
+            self.first("joint_peoples", a.id, f'a place is the work of more than one kind: "{nm}", by {who}.')
         if now > before:
             self.log("build", a.id, f'"{nm}" at ({t.x},{t.y}) has grown to greatness {now}, the work of '
-                                    f'{len(w["by"])} being{"s" if len(w["by"]) != 1 else ""}.', imp=2 if now < 3 else 3)
+                                    f'{len(w["by"])} being{"s" if len(w["by"]) != 1 else ""}: {who}.', imp=2 if now < 3 else 3)
             if now >= 3:
                 self.first(f"great{now}", a.id, f'a great work stands in the world: "{nm}" (greatness {now}), '
-                                               f'the work of {len(w["by"])} beings.')
+                                               f'the work of {len(w["by"])} beings: {who}.')
             self.witness(a.x, a.y, f'The place "{nm}" has become greater than it was.', exclude=(a.id,))
         return f'You added {n} {what} to "{nm}".' + (f" It has grown to greatness {now}." if now > before else "")
 
