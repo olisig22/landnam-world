@@ -58,8 +58,9 @@ fi
   ab=$(git -C "$REPO" show origin/main:deploy/ABTEST 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._-')
   if [ -n "$ab" ] && [ ! -e "$P/abtest/$ab" ]; then
     mkdir -p "$P/abtest/$ab/src" && git -C "$REPO" archive origin/main | tar -x -C "$P/abtest/$ab/src"
-    cd "$P/abtest/$ab" && nohup setsid "$PY" src/abtest.py --db "$DATA/landnam.db" --config src/deploy/config.lota3.toml \
-      --out . >>run.log 2>&1 9>&- &
+    # the whole background group must let go of tick.sh's lock (fd 9), or no later minute would run (15 Dec 2026)
+    ( cd "$P/abtest/$ab" && exec nohup setsid "$PY" src/abtest.py --db "$DATA/landnam.db" \
+      --config src/deploy/config.lota3.toml --out . >>run.log 2>&1 ) 9>&- &
     echo "$(date -u +%FT%TZ) A/B test $ab started" >>"$LOG"
   fi
   if [ -n "$LANDNAM_EXPORT_DIR" ]; then
