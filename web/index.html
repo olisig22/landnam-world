@@ -384,7 +384,7 @@ size(); draw(); poll();
 
 // Music. Off until the visitor turns it on (browsers allow sound only after a click anyway). One theme, written for
 // this world in 7 equal steps to the octave, a tuning no Earth music uses; a version of it for each tab and a colder
-// one in winter; and each kind's call, three notes drawn from its body exactly as its portrait is - never from its model.
+// one in winter and a warm one in good years; and each kind's call, three notes drawn from its body exactly as its portrait is - never from its model.
 window.MUSIC=(()=>{
   const TABS={news:"news",being:"beings",peoples:"society",saga:"annals",tech:"inventions",about:"news"};
   let ctx=null,on=false,cur=null,curName="",master=null; const bufs={}, waves={};
@@ -392,7 +392,11 @@ window.MUSIC=(()=>{
   const btn=document.getElementById("snd");
   const mark=()=>{if(btn){btn.style.color=on?"var(--acc)":"";btn.setAttribute("aria-pressed",on)}};
   const winter=()=>S&&S.year_length&&((S.tick-1)%S.year_length)>=S.year_length-(S.winter_length||30);
-  const want=()=>{let n=TABS[typeof tab=="string"?tab:"news"]||"news"; if(n=="news"&&winter()) n="winter"; return n;};
+  const tot=d=>Object.values((d&&d.pop)||{}).reduce((x,y)=>x+y,0);
+  // good years: more beings alive now than a year ago. Then the front plays "Qoly", warmth and plenty
+  const plenty=()=>{ const st=(S&&S.stats)||[]; if(st.length<2) return false; const now=st[st.length-1], Y=S.year_length||120;
+    const then=st.slice().reverse().find(e=>e[0]<=now[0]-Y); return !!then && tot(now[1])>tot(then[1]); };
+  const want=()=>{let n=TABS[typeof tab=="string"?tab:"news"]||"news"; if(n=="news") n=winter()?"winter":(plenty()?"plenty":"news"); return n;};
   function audio(){ if(!ctx){ ctx=new (window.AudioContext||window.webkitAudioContext)(); master=ctx.createGain(); master.gain.value=.55; master.connect(ctx.destination);} if(ctx.state=="suspended") ctx.resume(); return ctx; }
   async function buf(n){ if(!bufs[n]) bufs[n]=fetch("music/"+n+".mp3").then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>ctx.decodeAudioData(b,ok,no))); return bufs[n]; }
   async function play(n){

@@ -289,12 +289,76 @@ def thulyae(t, s, loop=False):
     return s
 
 
+# ------------------------------------------------------------------ Qoly (good years): warmth and plenty. A dance in 6/8.
+# It starts from one small figure, like a seed; every few bars another voice grows in, until the whole field is
+# dancing; then it is gathered in.
+def qoly(t, s, loop=False):
+    SEED = [(0, 2, 0), (6, 2, 4), (9, 2, 2)]
+    M = [(0, 3, 4), (3, 3, 5), (6, 3, 7), (9, 3, 5), (12, 6, 4), (18, 3, 2), (21, 3, 4), (24, 3, 5), (27, 3, 7),
+         (30, 6, 9), (36, 6, 7), (42, 3, 5), (45, 3, 4), (48, 3, 2), (51, 3, 4), (54, 6, 5), (60, 3, 4), (63, 3, 2),
+         (66, 6, 1), (72, 3, 2), (75, 3, 4), (78, 3, 5), (81, 3, 7), (84, 12, 4)]
+    N = [(0, 6, 9), (6, 3, 8), (9, 3, 7), (12, 6, 8), (18, 6, 9), (24, 3, 11), (27, 3, 9), (30, 6, 8), (36, 12, 7),
+         (48, 6, 9), (54, 3, 8), (57, 3, 7), (60, 6, 5), (66, 6, 4), (72, 6, 5), (78, 6, 7), (84, 12, 7)]
+    rootsA, rootsB = [0, 0, 3, 3, 4, 4, 0, 0], [2, 2, 5, 4, 3, 3, 0, 0]
+
+    def bed(s0, roots, seed=True, drums=0):
+        for b, r in enumerate(roots):
+            t.bass(s0 + b * 12, 4.6, p(r - 14), 0.26)
+            t.bass(s0 + b * 12 + 6, 2.6, p(r - 10), 0.2)
+            t.bass(s0 + b * 12 + 9, 2.6, p(r - 12), 0.18)
+            if seed:
+                for st, du, d in SEED:
+                    t.bell("p2", s0 + b * 12 + st, du, p(r + d + 7), 0.08, 0.125, 2)
+            if drums:
+                t.drum(s0 + b * 12, "kick", 0.16)
+                t.drum(s0 + b * 12 + 3, "hat", 0.025, seed=b)
+                if drums > 1:
+                    t.drum(s0 + b * 12 + 6, "snare", 0.08, seed=b + 6)
+                    t.drum(s0 + b * 12 + 9, "kick", 0.1)
+
+    def mel(s0, m, up=0, vol=0.24, duty=0.5, harm=False, round_=False):
+        for st, du, d in m:
+            t.lead("p1", s0 + st, du, p(d + up), vol, duty)
+            if harm:
+                t.bell("p2", s0 + st, du, p(d + up + 2), 0.1, 0.25, 4)
+        if round_:  # the field full: the tune again, a bar behind, in the bell
+            for st, du, d in m:
+                if st + 12 < 96:
+                    t.bell("p2", s0 + st + 12, du, p(d + up + 7), 0.09, 0.125, 4)
+    plan = ["M", "N", "M+"] if loop else ["seed", "M", "M+", "N", "Mfull", "round", "break", "N", "M7", "round",
+                                           "N", "Mfull", "gather"]
+    for part in plan:
+        if part == "seed":
+            bed(s, rootsA); s += 96
+        elif part == "M":
+            bed(s, rootsA, drums=1); mel(s, M); s += 96
+        elif part == "M+":
+            bed(s, rootsA, drums=1); mel(s, M, harm=True); s += 96
+        elif part == "N":
+            bed(s, rootsB, drums=2); mel(s, N, vol=0.22, duty=0.25); s += 96
+        elif part == "Mfull":
+            bed(s, rootsA, drums=2); mel(s, M, harm=True); s += 96
+        elif part == "M7":
+            bed(s, rootsA, drums=2); mel(s, M, up=7, vol=0.2, duty=0.25); s += 96
+        elif part == "round":
+            bed(s, rootsA, drums=2); mel(s, M, round_=True); s += 96
+        elif part == "break":
+            bed(s, rootsA[:4], drums=0); s += 48
+        elif part == "gather":  # brought in: the last phrase slowly, then rest
+            bed(s, [0, 4, 0, 0], drums=0, seed=False)
+            for st, du, d in [(0, 6, 4), (6, 6, 2), (12, 12, 1), (24, 24, 0)]:
+                t.lead("p1", s + st, du, p(d), 0.22, 0.5)
+            s += 48
+    return s
+
+
 SONGS = {  # file name, page tab, tempo, echo, function
     "02 Nazen": ("beings", 76, 0.35, nazen),
     "03 Aekagra": ("society", 116, 0.25, aekagra),
     "04 Ormi": ("annals", 64, 0.45, ormi),
     "05 Aenaun": ("inventions", 140, 0.2, aenaun),
     "06 Thulyae": ("winter", 70, 0.5, thulyae),
+    "07 Qoly": ("plenty", 92, 0.3, qoly),
 }
 
 
