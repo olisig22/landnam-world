@@ -69,6 +69,10 @@ fi
       [ -f "$d/summary.md" ] && cp "$d/summary.md" "$LANDNAM_EXPORT_DIR/abtest-$n.md"
     done
   fi ) || true
+# The page's music (web/music) beside index.html; the engine itself copies only index.html.
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+  [ -n "$LANDNAM_EXPORT_DIR" ] && [ -d "$REPO/web/music" ] && mkdir -p "$LANDNAM_EXPORT_DIR/music" \
+    && cp -u "$REPO"/web/music/*.mp3 "$LANDNAM_EXPORT_DIR/music/" ) || true
 # One being a day for the front page of landnam.world (featured.json beside state.json).
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$LANDNAM_EXPORT_DIR" ] && "$PY" "$REPO/featured.py" --state "$LANDNAM_EXPORT_DIR/state.json" >>"$LOG" 2>&1 ) || true

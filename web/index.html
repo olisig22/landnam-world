@@ -65,7 +65,7 @@ a{color:var(--acc)}
   <div id="mapbox">
     <canvas id="map"></canvas>
     <div id="ticker"></div>
-    <div class="zoom"><button id="zin">+</button><button id="zout">−</button><button id="zfit">⤢</button></div>
+    <div class="zoom"><button id="zin">+</button><button id="zout">−</button><button id="zfit">⤢</button><button id="snd" title="Music (off until you turn it on)" aria-pressed="false">♪</button></div>
     <div id="legend"></div>
   </div>
   <div id="side">
@@ -170,7 +170,7 @@ async function poll(){
     d.wd=k=>W[k]?`${W[k]} (${k})`:k;
     for(const l of [d.events,d.news,d.milestones]) for(const e of l||[]) if(typeof e[6]=="string") e[6]=e[6].replace(/\b(two|between|of two) (nations|peoples)\b/g,"$1 kinds").replace(/more than one (nation|people)\b/g,"more than one kind");
     S=d; if(first&&location.hash.length>1) route();
-    render(); if(auto)fit();
+    render(); if(auto)fit(); window.MUSIC&&MUSIC.tab();
   }catch(e){}
   setTimeout(poll,2500);
 }
@@ -227,8 +227,8 @@ cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
 cv.addEventListener("wheel",e=>{e.preventDefault();auto=false;cam.z=Math.max(1,Math.min(60,cam.z*(e.deltaY<0?1.15:.87)));},{passive:false});
 $("zin").onclick=()=>{auto=false;cam.z=Math.min(60,cam.z*1.4)};$("zout").onclick=()=>{auto=false;cam.z=Math.max(1,cam.z/1.4)};$("zfit").onclick=()=>{auto=true;fit()};
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.t));
-function show(t){tab=t;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t==t));document.querySelectorAll(".tab").forEach(d=>d.classList.toggle("on",d.id=="t-"+t));render();}
-async function pick0(id){sel=id;const a=S.byId[id];if(a&&a.alive){auto=false;cam.x=a.x+.5;cam.y=a.y+.5;if(cam.z<12)cam.z=16;}show("being");
+function show(t){tab=t;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t==t));document.querySelectorAll(".tab").forEach(d=>d.classList.toggle("on",d.id=="t-"+t));render();window.MUSIC&&MUSIC.tab();}
+async function pick0(id){sel=id;const a=S.byId[id];if(a)window.MUSIC&&MUSIC.call(a.model);if(a&&a.alive){auto=false;cam.x=a.x+.5;cam.y=a.y+.5;if(cam.z<12)cam.z=16;}show("being");
   try{bio[id]=(await (await fetch(STATIC?"being/"+id+".json?t="+Date.now():"api/being?id="+id)).json()).events;render();}catch(e){}}
 function pick(id){ppl=null;setHash("being/"+id);return pick0(id)}
 window.pick=pick; window.setNews=v=>{allNews=v;render()}; window.back=()=>{sel=null;ppl=null;setHash("");render()};
@@ -242,7 +242,7 @@ function route(){ const h=decodeURIComponent(location.hash.slice(1)), [k,v]=h.sp
   else if(k=="drafts"){ drafts=true; show("news"); }
   else if(k=="tab"&&v&&document.getElementById("t-"+v)) show(v); }
 window.addEventListener("hashchange",route);
-window.people=k=>{ppl=k;sel=null;setHash("people/"+k);show("being")};
+window.people=k=>{window.MUSIC&&MUSIC.call(k);ppl=k;sel=null;setHash("people/"+k);show("being")};
 window.copyText=(t,el)=>{ const done=()=>{ if(el){const o=el.textContent; el.textContent="Copied"; setTimeout(()=>el.textContent=o,1200);} };
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(done,()=>{ const a=document.createElement("textarea"); a.value=t; document.body.appendChild(a); a.select(); try{document.execCommand("copy")}catch(e){} a.remove(); done(); }); };
 // A picture to share: the being as drawn here, its name, its kind and the last thing it said.
@@ -381,6 +381,52 @@ function charts(){ if(!S.stats.length||!$("c1"))return; const ks=Object.keys(S.m
   const hp=roll(d=>(d.help||0)/tot(d)), hm=roll(d=>(d.harm||0)/tot(d)), gi=roll(d=>d.gini||0), m2=Math.max(.05,...hp,...hm);
   line($("c2"),[["#9be29b",hp.map(v=>v/m2)],["#ff8f7d",hm.map(v=>v/m2)],["#e8b45a",gi]],1); }
 size(); draw(); poll();
+
+// Music. Off until the visitor turns it on (browsers allow sound only after a click anyway). One theme, written for
+// this world in 7 equal steps to the octave, a tuning no Earth music uses; a version of it for each tab and a colder
+// one in winter; and each kind's call, three notes drawn from its body exactly as its portrait is - never from its model.
+window.MUSIC=(()=>{
+  const TABS={news:"news",being:"beings",peoples:"society",saga:"annals",tech:"inventions",about:"news"};
+  let ctx=null,on=false,cur=null,curName="",master=null; const bufs={}, waves={};
+  try{on=localStorage.getItem("landnam_music")==="on"}catch(e){}
+  const btn=document.getElementById("snd");
+  const mark=()=>{if(btn){btn.style.color=on?"var(--acc)":"";btn.setAttribute("aria-pressed",on)}};
+  const winter=()=>S&&S.year_length&&((S.tick-1)%S.year_length)>=S.year_length-(S.winter_length||30);
+  const want=()=>{let n=TABS[typeof tab=="string"?tab:"news"]||"news"; if(n=="news"&&winter()) n="winter"; return n;};
+  function audio(){ if(!ctx){ ctx=new (window.AudioContext||window.webkitAudioContext)(); master=ctx.createGain(); master.gain.value=.55; master.connect(ctx.destination);} if(ctx.state=="suspended") ctx.resume(); return ctx; }
+  async function buf(n){ if(!bufs[n]) bufs[n]=fetch("music/"+n+".mp3").then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>ctx.decodeAudioData(b,ok,no))); return bufs[n]; }
+  async function play(n){
+    if(!on||n==curName) return; curName=n;
+    let b; try{ b=await buf(n); }catch(e){ return; }
+    if(!on||curName!=n) return;
+    const src=ctx.createBufferSource(), g=ctx.createGain(); src.buffer=b; src.loop=true; src.connect(g); g.connect(master);
+    const t=ctx.currentTime; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(1,t+2.5); src.start();
+    if(cur){ const o=cur; o.g.gain.cancelScheduledValues(t); o.g.gain.setValueAtTime(o.g.gain.value,t); o.g.gain.linearRampToValueAtTime(0,t+2.5); o.src.stop(t+2.6); }
+    cur={src,g};
+  }
+  function stop(){ if(cur&&ctx){ const t=ctx.currentTime; cur.g.gain.setValueAtTime(cur.g.gain.value,t); cur.g.gain.linearRampToValueAtTime(0,t+.8); cur.src.stop(t+.9);} cur=null; curName=""; }
+  function pulse(duty){ // a square wave of the given width, as the old sound chips had
+    if(waves[duty]) return waves[duty]; const N=48, re=new Float32Array(N), im=new Float32Array(N);
+    for(let k=1;k<N;k++) re[k]=2/(k*Math.PI)*Math.sin(Math.PI*k*duty); return waves[duty]=ctx.createPeriodicWave(re,im); }
+  const hz=deg=>293.66*Math.pow(2,deg/7);
+  function call(k){
+    if(!on||!S||!S.models[k]) return; const L=S.models[k].look||{}; audio();
+    const n1=Math.floor((L.hue||0)*7)%7, n2=n1+(1+Math.floor((L.limbs||0)*3))*((L.eyes||0)>.5?1:-1), n3=n1+Math.floor((L.crown||0)*5)-1;
+    const oct=(L.size||0)>.66?-7:((L.size||0)<.2?7:0), duty=[.125,.25,.5][Math.min(2,Math.floor((L.voice||0)*3))];
+    const rh=(L.form||0)<.5?[[0,2],[2,2],[4,6]]:[[0,3],[3,1],[4,6]], step=60/100/4, t0=ctx.currentTime+.05;
+    if(cur){ cur.g.gain.setTargetAtTime(.3,t0,.05); cur.g.gain.setTargetAtTime(1,t0+2,.4); }
+    [n1,n2,n3].forEach((n,i)=>{ const o=ctx.createOscillator(), g=ctx.createGain(), t=t0+rh[i][0]*step, d=rh[i][1]*step;
+      o.setPeriodicWave(pulse(duty)); o.frequency.value=hz(n+oct); o.connect(g); g.connect(master);
+      g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.22,t+.004); g.gain.setTargetAtTime(0,t+.01,d*.6+.05); o.start(t); o.stop(t+d+1); });
+  }
+  function toggle(){ on=!on; try{localStorage.setItem("landnam_music",on?"on":"off")}catch(e){} mark();
+    if(on){ audio(); curName=""; play(want()); } else stop(); }
+  if(btn) btn.onclick=e=>{e.stopPropagation();toggle();};
+  // turned on in an earlier visit: start at the first click anywhere, as browsers require
+  if(on) document.addEventListener("pointerdown",()=>{ if(on&&!cur){ audio(); play(want()); } },{once:true});
+  mark();
+  return {tab:()=>{ if(on&&ctx) play(want()); }, call};
+})();
 </script>
 </body>
 </html>
