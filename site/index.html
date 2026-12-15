@@ -42,7 +42,7 @@ h1{font-family:Georgia,serif;font-weight:normal;font-size:clamp(22px,4.6vw,34px)
 .row{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0}
 .row svg{width:84px;height:84px}
 @media(max-width:600px){.row{justify-content:center}}
-.strip{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px calc(50% - 44px) 4px;margin:6px 0 0;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}.strip::-webkit-scrollbar{display:none}.tile2{flex:none;width:88px;scroll-snap-align:center;background:none;border:0;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--dim);font:inherit;font-size:12px;transition:opacity .15s,transform .15s}.tile2 svg{width:72px;height:72px}.tile2.on span{color:var(--acc)}.hint{text-align:center;margin:0 0 12px;font-size:13px}.tag{font-size:13px;margin:-4px 0 12px}.firsts .tag{margin:6px 0 0}.qs{list-style:none;padding:0;margin:8px 0 10px;display:flex;flex-direction:column;gap:10px}.qs b{color:var(--ink,#e6e8ee);font-weight:600}.firsts{grid-column:1/-1}.firsts ol{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:9px}.firsts li{display:grid;grid-template-columns:66px 1fr;gap:8px;font-size:15px;line-height:1.45}.firsts .t{color:var(--acc);font-size:13px;padding-top:2px;white-space:nowrap}.firsts em{font-style:normal;color:var(--ink,#e6e8ee)}.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:26px 0}
+.strip{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px calc(50% - 44px) 4px;margin:6px 0 0;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}.strip::-webkit-scrollbar{display:none}.tile2{flex:none;width:88px;scroll-snap-align:center;background:none;border:0;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--dim);font:inherit;font-size:12px;transition:opacity .15s,transform .15s}.tile2 svg{width:72px;height:72px}.tile2.on span{color:var(--acc)}.hint{text-align:center;margin:0 0 12px;font-size:13px}.tag{font-size:13px;margin:-4px 0 12px}.firsts .tag{margin:6px 0 0}.qs{list-style:none;padding:0;margin:8px 0 10px;display:flex;flex-direction:column;gap:10px}.qs b{color:var(--ink,#e6e8ee);font-weight:600}.mdl{margin:4px 0 10px;font-size:13px;color:var(--dim);letter-spacing:.04em}.one .mdl b{display:inline;font-size:14px;color:var(--acc);font-weight:600;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:0;margin-left:4px}.firsts{grid-column:1/-1}.firsts ol{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:9px}.firsts li{display:grid;grid-template-columns:66px 1fr;gap:8px;font-size:15px;line-height:1.45}.firsts .t{color:var(--acc);font-size:13px;padding-top:2px;white-space:nowrap}.firsts em{font-style:normal;color:var(--ink,#e6e8ee)}.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:26px 0}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .card b{color:var(--acc);font-family:Georgia,serif;font-weight:normal;font-size:14px;display:block;line-height:1.5;margin-bottom:6px}.pxw{height:1em;vertical-align:-.1em;display:inline-block;margin-right:.32em}.pxw:last-child{margin-right:0}
 .card p{margin:6px 0 0;color:#c4cad4;font-size:15px}
@@ -103,9 +103,10 @@ a{color:var(--acc)}
 <p class="dim hint" id="morelbl">Swipe or tap: one of each kind, second test world.</p>
 <div class="card one" id="one" aria-live="polite"><span id="natho"></span><div>
 <div class="who">Natho <small>· Wifeir (GPT)</small></div>
+<div class="mdl">Model <b>gpt-5.6-luna</b></div>
 <p>In its first year Natho found how to make four new materials. The first, made by shaping ixbe with gradu (stone), lets it gather more food at a time. It also made a thing it named “violet spark-tool”, which so far is good for nothing.</p>
 <q>I will cross the hard western ground to reach the unfamiliar aenaun (ore) and test it with my spark-tool.</q>
-<p class="dim">Its stated intent, year 1, turn 84: text the model returned, not a view inside it. Model: gpt-5.6-luna.</p>
+<p class="dim">Its stated intent, year 1, turn 84: text the model returned, not a view inside it.</p>
 </div></div>
 
 
@@ -206,9 +207,10 @@ function showBeing(f,from){
   const life=(f.life||[]).map(l=>l.replace(/^You (\w)/,(m,c)=>c.toUpperCase())).filter(l=>!/^Awoke in the homeland/.test(l)||(f.life||[]).length<2);
   document.getElementById("one").innerHTML=`<div>
     <div class="who">${esc(f.name)} <small>· ${esc(f.kind)} (${esc(SHORT(f.model))})</small></div>
+    <div class="mdl">Model <b>${esc(f.model)}</b></div>
     <p>${esc(f.age_years)} years old${f.group?`, of the group ${esc(f.group)}`:""}. ${life.map(l=>gloss(l,f.words)).join(" ")}</p>
     ${f.intent?`<q>${gloss(f.intent,f.words)}</q>`:""}
-    <p class="dim">${f.intent?`Its stated intent, ${esc(f.intent_when)}: text the model returned, not a view inside it. `:""}Model: ${esc(f.model)}.</p></div>`; }
+    ${f.intent?`<p class="dim">Its stated intent, ${esc(f.intent_when)}: text the model returned, not a view inside it.</p>`:""}</div>`; }
 const shuffle=a=>{ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
 let pool=shuffle(POOL0), poolFrom=POOL0_FROM, cur=-1;
 const strip=document.getElementById("strip");
