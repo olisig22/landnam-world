@@ -154,6 +154,11 @@ async function poll(){
       if(["say","attack","birth","death","invent","steal","raid","tribe","make","build"].includes(e[2])) fx.push({k:e[2],id:e[3],x:e[4],y:e[5],t:now,text:e[2]=="say"?e[6].replace(/^[^:]*:\s*/,"").replace(/^"|"$/g,""):""}); }
     lastEv=d.events.length?d.events[0][0]:0; const first=!S;
     // worlds begun before 15 Dec 2026 wrote "peoples" or "nations" in their events; the word is "kinds"
+    // the engine wrote some events with our words (wood, food...); the page uses the world's own, as the beings hear them
+    const W=d.words||{}, wre=Object.keys(W).length?new RegExp("\\b("+Object.keys(W).join("|")+")(s?)\\b","gi"):null;
+    const own=t=>wre?t.replace(wre,(m,k,pl)=>{const w=W[k.toLowerCase()]; if(!w) return m; const v=w+(k.toLowerCase()=="hills"?"":pl); return k[0]==k[0].toUpperCase()?v[0].toUpperCase()+v.slice(1):v;}):t;
+    for(const l of [d.events,d.news,d.milestones]) for(const e of l||[]) if(typeof e[6]=="string") e[6]=own(e[6]);
+    if(Array.isArray(d.saga)) for(const r of d.saga) if(Array.isArray(r)&&typeof r[1]=="string") r[1]=own(r[1]);
     for(const l of [d.events,d.news,d.milestones]) for(const e of l||[]) if(typeof e[6]=="string") e[6]=e[6].replace(/\b(two|between|of two) (nations|peoples)\b/g,"$1 kinds").replace(/more than one (nation|people)\b/g,"more than one kind");
     S=d; if(first&&location.hash.length>1) route();
     render(); if(auto)fit();
