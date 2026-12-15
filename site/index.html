@@ -216,7 +216,7 @@ if(XHANDLE) document.getElementById("contact").innerHTML=`Questions and correcti
 // Headings in Landnám's own pixel letters (5x7, drawn here). The plain text stays for screen readers and search.
 const PG={"A":["01110","10001","10001","11111","10001","10001","10001"],"B":["11110","10001","11110","10001","10001","10001","11110"],"C":["01111","10000","10000","10000","10000","10000","01111"],"D":["11110","10001","10001","10001","10001","10001","11110"],"E":["11111","10000","11110","10000","10000","10000","11111"],"F":["11111","10000","11110","10000","10000","10000","10000"],"G":["01111","10000","10000","10011","10001","10001","01111"],"H":["10001","10001","11111","10001","10001","10001","10001"],"I":["11111","00100","00100","00100","00100","00100","11111"],"J":["00111","00001","00001","00001","10001","10001","01110"],"K":["10001","10010","11100","10010","10001","10001","10001"],"L":["10000","10000","10000","10000","10000","10000","11111"],"M":["10001","11011","10101","10001","10001","10001","10001"],"N":["10001","11001","10101","10011","10001","10001","10001"],"O":["01110","10001","10001","10001","10001","10001","01110"],"P":["11110","10001","10001","11110","10000","10000","10000"],"Q":["01110","10001","10001","10001","10101","10010","01101"],"R":["11110","10001","10001","11110","10100","10010","10001"],"S":["01111","10000","10000","01110","00001","00001","11110"],"T":["11111","00100","00100","00100","00100","00100","00100"],"U":["10001","10001","10001","10001","10001","10001","01110"],"V":["10001","10001","10001","10001","01010","01010","00100"],"W":["10001","10001","10001","10101","10101","11011","10001"],"X":["10001","10001","01010","00100","01010","10001","10001"],"Y":["10001","10001","01010","00100","00100","00100","00100"],"Z":["11111","00001","00010","00100","01000","10000","11111"],"0":["01110","10011","10101","10101","11001","10001","01110"],"1":["00100","01100","00100","00100","00100","00100","01110"],"2":["01110","10001","00001","00110","01000","10000","11111"],"3":["11110","00001","00001","01110","00001","00001","11110"],"4":["00010","00110","01010","10010","11111","00010","00010"],"5":["11111","10000","11110","00001","00001","10001","01110"],"6":["01110","10000","10000","11110","10001","10001","01110"],"7":["11111","00001","00010","00100","01000","01000","01000"],"8":["01110","10001","10001","01110","10001","10001","01110"],"9":["01110","10001","10001","01111","00001","00001","01110"],".":["0","0","0","0","0","0","1"],",":["00","00","00","00","00","01","10"],":":["0","0","1","0","0","1","0"],"'":["1","1","0","0","0","0","0"],"-":["000","000","000","111","000","000","000"],"?":["01110","10001","00001","00110","00100","00000","00100"],"!":["1","1","1","1","1","0","1"],"(":["01","10","10","10","10","10","01"],")":["10","01","01","01","01","01","10"],"/":["00001","00010","00010","00100","01000","01000","10000"]};
 const ACC={"Á":"A","É":"E","Í":"I","Ó":"O","Ú":"U","Ý":"Y"};
-PG["♪"]=["00110","00101","00100","00100","01100","11100","01000"];
+PG["♪"]=["00110","00101","00100","00100","01100","11100","01000"];PG["■"]=["00000","11111","11111","11111","11111","11111","00000"];
 function pixWord(w){ const cols=[]; let tall=false;
   for(const ch0 of w.toUpperCase()){ const acc=!!ACC[ch0]; const ch=ACC[ch0]||ch0; const g=PG[ch]||PG["?"]; if(acc) tall=true; cols.push([g,acc]); }
   let x=0, r=""; for(const [g,acc] of cols){ g.forEach((row,y)=>{ for(let i=0;i<row.length;i++) if(row[i]=="1") r+=`<rect x="${x+i}" y="${y+2}" width="1" height="1"/>`; });
@@ -227,15 +227,10 @@ function pixHead(el){ if(!el||el.dataset.px==el.textContent) return; const t=el.
 function pixAll(){ document.querySelectorAll("h1,h2,.card>b,.scene>b,.count .lbl,.pbtn").forEach(pixHead); }
 window.pxReady=true; pixAll(); document.querySelectorAll(".count .n").forEach(e=>{ if(e.dataset.v) e.innerHTML=pixWord(e.dataset.v); });
 
-// The main theme, off until the visitor turns it on (and remembered if they did). Seamless loop through Web Audio.
-(()=>{ const b=document.getElementById("snd"); let ctx=null,src=null,g=null,buf=null,on=false;
-  const mark=()=>{ b.setAttribute("aria-pressed",on); b.classList.toggle("on",on); };
-  async function start(){ ctx=ctx||new (window.AudioContext||window.webkitAudioContext)(); if(ctx.state=="suspended") await ctx.resume();
-    if(!buf){ const ab=await (await fetch("/music/landnam.mp3")).arrayBuffer(); buf=await new Promise((ok,no)=>ctx.decodeAudioData(ab,ok,no)); }
-    if(!on) return; src=ctx.createBufferSource(); g=ctx.createGain(); src.buffer=buf; src.loop=true; src.connect(g); g.connect(ctx.destination);
-    const t=ctx.currentTime; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.55,t+2); src.start(); }
-  function stop(){ if(src&&ctx){ const t=ctx.currentTime; g.gain.setValueAtTime(g.gain.value,t); g.gain.linearRampToValueAtTime(0,t+.6); src.stop(t+.7); src=null; } }
-  b.onclick=()=>{ on=!on; try{localStorage.setItem("landnam_music",on?"on":"off")}catch(e){} mark(); on?start():stop(); };
-  try{ if(localStorage.getItem("landnam_music")==="on"){ on=true; mark(); document.addEventListener("pointerdown",()=>{ if(on&&!src) start(); },{once:true}); } }catch(e){}
+// The main theme, off until the visitor turns it on. A plain <audio> element: on iPhones Web Audio is muted by the silent switch, and play() must start inside the tap.
+(()=>{ const b=document.getElementById("snd"); const a=new Audio("/music/landnam.mp3"); a.loop=true; a.preload="none"; let on=false;
+  const mark=()=>{ b.setAttribute("aria-pressed",on); b.classList.toggle("on",on); b.innerHTML=on?"■ STOP MUSIC":"♪ MUSIC"; if(window.pxReady) pixHead(b); };
+  b.onclick=()=>{ on=!on; mark(); if(on){ a.play().catch(()=>{ on=false; mark(); }); } else a.pause(); };
+  a.addEventListener("pause",()=>{ if(on&&!a.ended){ on=false; mark(); } });
 })();
 </script></body></html>
