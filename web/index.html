@@ -246,7 +246,15 @@ window.shareCard=async id=>{ const a=S.byId[id]; if(!a)return; const M=S.models[
   c.toBlob(b=>{ const u=URL.createObjectURL(b), l=document.createElement("a"); l.href=u; l.download=`landnam-${a.name}.png`; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); }); };
 
 let seenTimer=0;
-function render(){
+// A refresh rebuilds the panels; keep where the reader had scrolled sideways in each table, and the page itself.
+function keepScroll(fn){ const sel='[style*="overflow-x:auto"], .scrollx';
+  const before=[...document.querySelectorAll(sel)].map(e=>[e.closest("[id]")?.id||"",e.scrollLeft]);
+  fn();
+  const after=[...document.querySelectorAll(sel)];
+  const seen={}; for(const e of after){ const id=e.closest("[id]")?.id||""; const i=seen[id]=(seen[id]||0)+1;
+    const m=before.filter(b=>b[0]==id)[i-1]; if(m&&m[1]) e.scrollLeft=m[1]; } }
+function render(){ keepScroll(renderNow); }
+function renderNow(){
   if(!S)return; if(!seenTimer) seenTimer=setTimeout(()=>{try{localStorage.setItem("ln_seen",S.tick)}catch(e){}},30000); const alive=S.agents.filter(a=>a.alive), last=S.stats.length?S.stats[S.stats.length-1][1]:{};
   $("title").textContent=S.name.toUpperCase(); $("tick").textContent=S.tick; $("pop").textContent=alive.length; $("land").textContent=S.tiles.length;
   $("gen").textContent=last.maxgen||0; $("year").textContent="Year "+yr(S.tick); $("season").textContent=last.winter?"❄ winter":"☀ growing season"; $("ylen").textContent=S.year_length;
