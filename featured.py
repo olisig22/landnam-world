@@ -52,23 +52,30 @@ def main():
     b = pick(S, day)
     if not b:
         return
+    f = dict(card(S, b), day=day, date=time.strftime("%Y-%m-%d", time.gmtime()), world=a.world)
+    # "Another one" on the front page: the most eventful living being of each kind, today
+    alive = [x for x in S.get("agents") or [] if x.get("alive")]
+    f["more"] = [card(S, max((x for x in alive if x.get("model") == k), key=score))
+                 for k in (S.get("models") or {}) if any(x.get("model") == k for x in alive)]
+    tmp = out + ".tmp"
+    json.dump(f, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
+    os.replace(tmp, out)
+
+
+def card(S, b):
     m = (S.get("models") or {}).get(b["model"], {})
     Y = int(S.get("year_length") or 120)
     words = {v: k for k, v in (S.get("words") or {}).items() if v}
     intent = clean((b.get("thoughts") or [""])[-1])
     t = re.match(r"^\[t(\d+)\]", str((b.get("thoughts") or [""])[-1]))
     turn = int(t.group(1)) if t else S.get("tick", 0)
-    f = {
-        "day": day, "date": time.strftime("%Y-%m-%d", time.gmtime()), "world": a.world,
+    return {
         "name": b["name"], "kind": b.get("kind") or m.get("people"), "model": b.get("mind") or m.get("model"),
         "look": b.get("look") or {}, "age_years": round((b.get("age") or 0) / Y, 1), "group": b.get("tribe") or "",
         "life": [re.sub(r"^\[[^\]]*\]\s*", "", l) for l in (b.get("life") or [])[-4:]],
         "intent": intent, "intent_when": f"year {turn // Y + 1}, turn {turn}",
         "words": {w: plain for w, plain in words.items() if re.search(rf"\b{re.escape(w)}\b", intent + " ".join(b.get("life") or []))},
     }
-    tmp = out + ".tmp"
-    json.dump(f, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
-    os.replace(tmp, out)
 
 
 if __name__ == "__main__":
