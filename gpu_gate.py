@@ -38,7 +38,21 @@ ap.add_argument("--pause", default=os.path.join(os.path.dirname(os.path.abspath(
 ap.add_argument("--away", type=float, default=0, help="Windows: serve only after this many minutes without keyboard or mouse (0 = off)")
 ap.add_argument("--video", action="store_true", help="Windows: yield while any program keeps the screen awake (a playing video)")
 args = ap.parse_args()
-STATUS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gate-status.txt")
+HERE = os.path.dirname(os.path.abspath(__file__))
+STATUS = os.path.join(HERE, "gate-status.txt")
+SETTINGS = os.path.join(HERE, "gate-settings.json")  # optional: {"away": 5, "video": true}; read every 2 s
+STARTED_MTIME = os.path.getmtime(os.path.abspath(__file__))
+
+
+def setting(key, default):
+    """A value from gate-settings.json if it holds one, else the command line. Lets the keeper change the gate
+    without restarting it."""
+    try:
+        with open(SETTINGS, encoding="utf-8") as f:
+            v = json.load(f).get(key)
+        return default if v is None else v
+    except (OSError, ValueError):
+        return default
 TOKEN = os.environ.get("GATE_TOKEN", "")
 if not TOKEN:
     raise SystemExit("Set GATE_TOKEN first (a long random string).")
@@ -75,11 +89,12 @@ def busy():
     why = [p for p in args.lock if os.path.exists(p)]
     if os.path.exists(args.pause):
         why.append("paused by owner")
-    if args.away:
+    away = float(setting("away", args.away))
+    if away:
         m = _idle_minutes()
-        if m is not None and m < args.away:
+        if m is not None and m < away:
             why.append(f"owner at the computer ({m:.0f} min since last input)")
-    if args.video and _screen_kept_awake():
+    if setting("video", args.video) and _screen_kept_awake():
         why.append("a video or presentation is playing")
     return why
 
@@ -110,6 +125,19 @@ def watch():
     was_busy = False
     while True:
         time.sleep(2)
+        try:  # a new gpu_gate.py was put in place: start it in this one's stead, with the same arguments
+            if os.path.getmtime(os.path.abspath(__file__)) != STARTED_MTIME:
+                print(time.strftime("%H:%M:%S"), "new version of the gate found, restarting it", flush=True)
+                time.sleep(1)
+                import subprocess
+                import sys
+                cmd = [sys.executable, os.path.abspath(sys.argv[0])] + sys.argv[1:]
+                if os.name == "nt":  # same minimised window title as start.cmd, so restart-gate.cmd still finds it
+                    cmd = ["cmd", "/c", "start", "landnam-gate", "/min"] + cmd
+                subprocess.Popen(cmd)
+                os._exit(0)
+        except OSError:
+            pass
         why = busy(); b = bool(why)
         try:
             with open(STATUS, "w") as f:
@@ -167,4 +195,12 @@ class H(BaseHTTPRequestHandler):
 
 threading.Thread(target=watch, daemon=True).start()
 print(f"GPU gate on :{args.port} -> {args.ollama}; lock files: {args.lock or 'none'}")
-ThreadingHTTPServer((args.host, args.port), H).serve_forever()
+for attempt in range(30):  # after a self-restart the old gate may still hold the port for a moment
+    try:
+        server = ThreadingHTTPServer((args.host, args.port), H)
+        break
+    except OSError:
+        time.sleep(1)
+else:
+    raise SystemExit(f"port {args.port} stays taken")
+server.serve_forever()
