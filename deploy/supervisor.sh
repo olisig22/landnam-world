@@ -51,6 +51,23 @@ if [ $running = 0 ]; then
   echo $! > "$DATA/world.pid"
   echo "$(date -u +%FT%TZ) world started (pid $!)" >>"$LOG"
 fi
+# A one-off test, such as the A/B micro-test of 15 Dec 2026 (abtest.py): when deploy/ABTEST on main names a run not seen
+# before, it runs from its own copy of main against a copy of the world's database, so the world itself is never touched.
+# Its progress and, at the end, its summary are copied beside state.json as abtest-<name>.txt / .md.
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+  ab=$(git -C "$REPO" show origin/main:deploy/ABTEST 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._-')
+  if [ -n "$ab" ] && [ ! -e "$P/abtest/$ab" ]; then
+    mkdir -p "$P/abtest/$ab/src" && git -C "$REPO" archive origin/main | tar -x -C "$P/abtest/$ab/src"
+    cd "$P/abtest/$ab" && nohup setsid "$PY" src/abtest.py --db "$DATA/landnam.db" --config src/deploy/config.lota3.toml \
+      --out . >>run.log 2>&1 9>&- &
+    echo "$(date -u +%FT%TZ) A/B test $ab started" >>"$LOG"
+  fi
+  if [ -n "$LANDNAM_EXPORT_DIR" ]; then
+    for d in "$P"/abtest/*/; do [ -d "$d" ] || continue; n=$(basename "$d")
+      echo "$(date -u +%FT%TZ) $( [ -f "$d/calls.jsonl" ] && wc -l <"$d/calls.jsonl" || echo 0) calls done; $(tail -1 "$d/run.log" 2>/dev/null | cut -c1-200)" >"$LANDNAM_EXPORT_DIR/abtest-$n.txt"
+      [ -f "$d/summary.md" ] && cp "$d/summary.md" "$LANDNAM_EXPORT_DIR/abtest-$n.md"
+    done
+  fi ) || true
 # One being a day for the front page of landnam.world (featured.json beside state.json).
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$LANDNAM_EXPORT_DIR" ] && "$PY" "$REPO/featured.py" --state "$LANDNAM_EXPORT_DIR/state.json" >>"$LOG" 2>&1 ) || true
