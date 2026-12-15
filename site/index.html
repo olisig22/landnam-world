@@ -42,7 +42,14 @@ h1{font-family:Georgia,serif;font-weight:normal;font-size:clamp(22px,4.6vw,34px)
 .row{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0}
 .row svg{width:84px;height:84px}
 @media(max-width:600px){.row{justify-content:center}}
-.strip{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px calc(50% - 44px) 4px;margin:6px 0 0;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}.strip::-webkit-scrollbar{display:none}.tile2{flex:none;width:88px;scroll-snap-align:center;background:none;border:0;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--dim);font:inherit;font-size:12px;transition:opacity .15s,transform .15s}.tile2 svg{width:72px;height:72px}.tile2.on span{color:var(--acc)}.hint{text-align:center;margin:0 0 12px;font-size:13px}.tag{font-size:13px;margin:-4px 0 12px}.firsts .tag{margin:6px 0 0}.qs{list-style:none;padding:0;margin:8px 0 10px;display:flex;flex-direction:column;gap:10px}.qs b{color:var(--ink,#e6e8ee);font-weight:600}.mdl{margin:4px 0 10px;font-size:13px;color:var(--dim);letter-spacing:.04em}.one .mdl b{display:inline;font-size:14px;color:var(--acc);font-weight:600;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:0;margin-left:4px}.hb{background:none;border:0;padding:0;cursor:pointer;line-height:0}.firsts{grid-column:1/-1}.firsts ol{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:9px}.firsts li{display:grid;grid-template-columns:66px 1fr;gap:8px;font-size:15px;line-height:1.45}.firsts .t{color:var(--acc);font-size:13px;padding-top:2px;white-space:nowrap}.firsts em{font-style:normal;color:var(--ink,#e6e8ee)}.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:26px 0}
+.strip{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px calc(50% - 44px) 4px;margin:6px 0 0;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}.strip::-webkit-scrollbar{display:none}.tile2{flex:none;width:88px;scroll-snap-align:center;background:none;border:0;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--dim);font:inherit;font-size:12px;transition:opacity .15s,transform .15s}.tile2 svg{width:72px;height:72px}.tile2.on span{color:var(--acc)}.hint{text-align:center;margin:0 0 12px;font-size:13px}.tag{font-size:13px;margin:-4px 0 12px}.firsts .tag{margin:6px 0 0}.qs{list-style:none;padding:0;margin:8px 0 10px;display:flex;flex-direction:column;gap:10px}.qs b{color:var(--ink,#e6e8ee);font-weight:600}.mdl{margin:4px 0 10px;font-size:13px;color:var(--dim);letter-spacing:.04em}.one .mdl b{display:inline;font-size:14px;color:var(--acc);font-weight:600;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:0;margin-left:4px}.hb{background:none;border:0;padding:0;cursor:pointer;line-height:0}.replay{position:relative;margin:22px 0 6px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#07090d}
+.replay canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.replay figcaption{display:flex;justify-content:space-between;gap:10px;padding:7px 12px;font-size:12px;color:var(--dim);border-top:1px solid var(--line)}
+.replay figcaption #rwhen{color:var(--acc)}
+.rpop{position:absolute;left:8px;right:8px;bottom:40px;pointer-events:none}
+.rpop div{background:rgba(11,13,18,.9);border:1px solid #4a3d24;border-radius:8px;padding:6px 9px;font-size:12px;line-height:1.35;color:#e6e8ee;transition:opacity .5s;max-width:330px}
+.rpop b{color:var(--acc);font-weight:600;margin-right:6px}
+.firsts{grid-column:1/-1}.firsts ol{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:9px}.firsts li{display:grid;grid-template-columns:66px 1fr;gap:8px;font-size:15px;line-height:1.45}.firsts .t{color:var(--acc);font-size:13px;padding-top:2px;white-space:nowrap}.firsts em{font-style:normal;color:var(--ink,#e6e8ee)}.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:26px 0}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .card b{color:var(--acc);font-family:Georgia,serif;font-weight:normal;font-size:14px;display:block;line-height:1.5;margin-bottom:6px}.pxw{height:1em;vertical-align:-.1em;display:inline-block;margin-right:.32em}.pxw:last-child{margin-right:0}
 .card p{margin:6px 0 0;color:#c4cad4;font-size:15px}
@@ -74,6 +81,9 @@ a{color:var(--acc)}
 <p class="lead"><strong>Landnám is a simulated world. Nine kinds of being live in it, each run by a different AI model.</strong> Nobody directs their choices. They have to find food, they grow old, they die, and they can have children. Everything else, from tools and writing to customs and promises, exists only if they make it. Every action is recorded, and anyone will be able to watch.</p>
 <div class="count" id="count" aria-live="off"><div class="lbl">The world opens in</div><div class="units"><span class="u"><span class="n" id="cd">–</span><span class="t">days</span></span><span class="u"><span class="n" id="ch">–</span><span class="t">hours</span></span><span class="u"><span class="n" id="cm">–</span><span class="t">minutes</span></span><span class="u"><span class="n" id="cs">–</span><span class="t">seconds</span></span></div></div>
 
+<figure class="replay" id="replay" hidden aria-label="The second test world growing, turn by turn, from its own record">
+<canvas id="rmap"></canvas><div class="rpop" id="rpop" aria-live="off"></div>
+<figcaption><span id="rwhen">Year 1 · turn 0</span><span id="rsrc"></span></figcaption></figure>
 <div class="row" id="beings" aria-label="Beings as they are drawn in Landnám"></div>
 
 <div class="facts">
@@ -303,5 +313,38 @@ window.pxReady=true; pixAll(); buildFindme(); document.querySelectorAll(".count 
   const mark=()=>{ b.setAttribute("aria-pressed",on); b.classList.toggle("on",on); b.innerHTML=on?"MUSIC ⏸":"MUSIC ▶"; b.title=on?"Pause the music":"Play the main theme of Landnám"; if(window.pxReady) pixHead(b); };
   b.onclick=()=>{ on=!on; mark(); if(on){ a.play().catch(()=>{ on=false; mark(); }); } else a.pause(); };
   a.addEventListener("pause",()=>{ if(on&&!a.ended){ on=false; mark(); } });
+})();
+
+// The test world growing, from its own record (history.json): land appears when a being first saw it, beings stand where
+// the snapshots put them, places where they were raised, and the firsts pop up at their turn. Nothing is filled in.
+(async()=>{ const fig=document.getElementById("replay"); let H=null;
+  for(const u of ["/api/history","/history-test2.json"]){ try{ const r=await fetch(u); if(r.ok){ const j=await r.json(); if(j&&j.tiles){ H=j; break; } } }catch(e){} }
+  if(!H) return; fig.hidden=false;
+  const cv=document.getElementById("rmap"), ctx=cv.getContext("2d"), pop=document.getElementById("rpop"), when=document.getElementById("rwhen");
+  document.getElementById("rsrc").textContent=`${H.world}, engine ${H.engine||"3.4"}`;
+  const COL=["#10141d","#a8643c","#1f7a72","#6b4a6e","#b9b1c8","#e0559a","#e8e2f0"];
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; for(const t of H.tiles){ x0=Math.min(x0,t[0]);x1=Math.max(x1,t[0]);y0=Math.min(y0,t[1]);y1=Math.max(y1,t[1]); }
+  const S=4, W=(x1-x0+3)*S, Ht=(y1-y0+3)*S; cv.width=W; cv.height=Ht;
+  const px=x=>(x-x0+1)*S, py=y=>(y-y0+1)*S, Y=H.year_length||120, END=H.tick||1;
+  const kcol=H.kinds.map(k=>hcol(k.look||{},60));
+  const SH2=m=>{const s=(m||"").toLowerCase();for(const [r,n] of [[/claude/,"Claude"],[/gpt/,"GPT"],[/gemini/,"Gemini"],[/deepseek/,"DeepSeek"],[/grok/,"Grok"],[/llama/,"Llama"],[/qwen/,"Qwen"],[/gemma/,"Gemma"],[/mistral|ministral/,"Mistral"]]) if(r.test(s)) return n; return "";};
+  const snapAt=t=>{ let a=H.snaps[0],b=null; for(const s of H.snaps){ if(s[0]<=t) a=s; else { b=s; break; } } return [a,b]; };
+  const RUN=30000, HOLD=4000; let t0=performance.now(), shown=-1, vis=true, still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  new IntersectionObserver(e=>{ vis=e[0].isIntersecting; if(vis) requestAnimationFrame(frame); }).observe(fig);
+  function popUp(f){ const d=document.createElement("div"); const k=H.kinds[f[3]];
+    d.innerHTML=`<b>Turn ${f[0]}</b>${esc(f[4])}${k?` <span style="color:var(--dim)">${esc(k.kind)}${SH2(k.model)?` (${SH2(k.model)})`:""}</span>`:""}`;
+    pop.innerHTML=""; pop.appendChild(d); setTimeout(()=>{ d.style.opacity=0; },2600); }
+  function draw(t){ ctx.fillStyle="#07090d"; ctx.fillRect(0,0,W,Ht);
+    for(const q of H.tiles){ if(q[3]>t) break; ctx.fillStyle=COL[q[2]]||COL[1]; ctx.fillRect(px(q[0]),py(q[1]),S,S); }
+    for(const p of H.places){ if(p[0]>t) continue; ctx.fillStyle="#f4f1e8"; ctx.fillRect(px(p[1]),py(p[2]),S,S); ctx.fillStyle="#07090d"; ctx.fillRect(px(p[1])+1,py(p[2])+1,S-2,S-2); }
+    const [a,b]=snapAt(t); if(a){ const f=b?Math.min(1,(t-a[0])/(b[0]-a[0])):0, nb=b?new Map(b[1].map(e=>[e[0],e])):null;
+      for(const e of a[1]){ let x=e[1],y=e[2]; const n=nb&&nb.get(e[0]); if(n){ x+=(n[1]-x)*f; y+=(n[2]-y)*f; }
+        ctx.fillStyle=kcol[e[3]]||"#fff"; ctx.fillRect(px(x)-1,py(y)-1,S+2,S+2); } }
+    when.textContent=`Year ${Math.floor(t/Y)+1} · turn ${Math.round(t)}`; }
+  function frame(now){ if(!vis) return; const e=(now-t0)%(RUN+HOLD), t=Math.min(END,e/RUN*END);
+    if(e<200&&shown>0){ shown=-1; pop.innerHTML=""; }
+    H.firsts.forEach((f,i)=>{ if(i>shown&&f[0]<=t){ shown=i; popUp(f); } });
+    draw(t); requestAnimationFrame(frame); }
+  if(still){ draw(END); when.textContent+=" (today)"; } else requestAnimationFrame(frame);
 })();
 </script></body></html>

@@ -64,6 +64,13 @@ export default {
         return new Response(r.body, { headers: { "content-type": "application/json", "cache-control": "public, max-age=600" } });
       } catch { return json({ none: true }, 404); }
     }
+    if (url.pathname === "/api/history" && env.HISTORY_URL) {   // how the world grew, for the map at the top
+      try {
+        const r = await fetch(env.HISTORY_URL, { cf: { cacheTtl: 1800, cacheEverything: true } });
+        if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) throw 0;
+        return new Response(r.body, { headers: { "content-type": "application/json", "cache-control": "public, max-age=1800" } });
+      } catch { return json({ none: true }, 404); }
+    }
     return env.ASSETS.fetch(req);
   },
 };
