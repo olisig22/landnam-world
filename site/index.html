@@ -211,14 +211,17 @@ function showBeing(f,from){
     <p class="dim">${f.intent?`Its stated intent, ${esc(f.intent_when)}: text the model returned, not a view inside it. `:""}Model: ${esc(f.model)}.</p></div>`; }
 let pool=POOL0, poolFrom=POOL0_FROM, cur=-1;
 const strip=document.getElementById("strip");
-function buildStrip(start){ strip.innerHTML=pool.map((b,i)=>`<button class="tile2" type="button" data-i="${i}" aria-label="${esc(b.name)}, ${esc(b.kind)} (${esc(SHORT(b.model))})">${portrait({look:b.look},72)}<span>${esc(SHORT(b.model))}</span></button>`).join("");
+const COPIES=5;  // the nine repeat on both sides, and the strip quietly recentres, so it never ends
+function buildStrip(start){ const n=pool.length; strip.innerHTML=Array.from({length:n*COPIES},(_,k)=>pool[k%n]).map((b,i)=>`<button class="tile2" type="button" data-i="${i}" aria-label="${esc(b.name)}, ${esc(b.kind)} (${esc(SHORT(b.model))})">${portrait({look:b.look},72)}<span>${esc(SHORT(b.model))}</span></button>`).join("");
   strip.querySelectorAll(".tile2").forEach(t=>t.onclick=()=>t.scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"}));
-  cur=-1; requestAnimationFrame(()=>{ const t=strip.children[start]; strip.scrollLeft=t.offsetLeft+t.offsetWidth/2-strip.clientWidth/2; fade(); pick(); }); }
+  cur=-1; requestAnimationFrame(()=>{ const t=strip.children[start+n*Math.floor(COPIES/2)]; strip.scrollLeft=t.offsetLeft+t.offsetWidth/2-strip.clientWidth/2; fade(); pick(); }); }
 function nearest(){ const c=strip.scrollLeft+strip.clientWidth/2; let bi=0,bd=1e9; [...strip.children].forEach((t,i)=>{ const d=Math.abs(t.offsetLeft+t.offsetWidth/2-c); if(d<bd){bd=d;bi=i;} }); return bi; }
 function fade(){ const c=strip.scrollLeft+strip.clientWidth/2; for(const t of strip.children){ const d=Math.min(3,Math.abs(t.offsetLeft+t.offsetWidth/2-c)/t.offsetWidth);
   t.style.opacity=(1-d*.3).toFixed(2); t.style.transform=`scale(${(1-d*.13).toFixed(3)})`; t.classList.toggle("on",d<.5); } }
-function pick(){ const i=nearest(); if(i==cur) return; cur=i; showBeing(pool[i],poolFrom); }
-let st=0; strip.addEventListener("scroll",()=>{ requestAnimationFrame(fade); clearTimeout(st); st=setTimeout(pick,90); },{passive:true});
+function recentre(){ const n=pool.length, i=nearest(), mid=Math.floor(COPIES/2); const c=Math.floor(i/n); if(c==mid) return;
+  const w=strip.children[n].offsetLeft-strip.children[0].offsetLeft; strip.style.scrollSnapType="none"; strip.scrollLeft+=(mid-c)*w; strip.offsetWidth; strip.style.scrollSnapType=""; fade(); }
+function pick(){ recentre(); const i=nearest()%pool.length; if(i==cur) return; cur=i; showBeing(pool[i],poolFrom); }
+let st=0; strip.addEventListener("scroll",()=>{ requestAnimationFrame(fade); clearTimeout(st); st=setTimeout(pick,140); },{passive:true});
 buildStrip(Math.floor(Date.now()/864e5)%pool.length);
 (async()=>{ try{ const f=await (await fetch("/api/featured")).json(); if(!f.name) return;
   document.getElementById("onehead").textContent="One of them, today"; if(window.pxReady) setTimeout(pixAll,0);
