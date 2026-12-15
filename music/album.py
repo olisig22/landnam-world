@@ -102,6 +102,51 @@ def album_version(name, bpm, o):
     return t.mix(hp=40, lp=11000, echo=(t.step * 4, o["echo"]))
 
 
+def main_long():
+    """The main theme (News), about five minutes: the theme, its variations, the nine kinds calling in turn and the
+    bell answering each, a calmer bridge, and the theme to close."""
+    o = TRACKS["Landnam"][2]
+    bpm = 100
+    plan = [("body", dict(o), 0), ("body", dict(o), 1), ("calls", None, 0), ("body", dict(o, counter=True), 0),
+            ("bridge", None, 0), ("body", dict(o, drums=0, bass="long", sparse=True), 0), ("body", dict(o, arp=True), 1),
+            ("calls", None, 1), ("body", dict(o, counter=True, drums=3), 1), ("body", dict(o), 2)]
+    t = Track(bpm, steps=32 + 192 * 8 + 2 * 9 * 32 + 128 + 64)
+    for bar in range(2):
+        t.bell("p1", bar * 16, 6, pitch(0, T), 0.24, o["lead_duty"], 5)
+        t.bell("p1", bar * 16 + 8, 6, pitch(-3 + bar, T), 0.2, o["lead_duty"], 5)
+        t.bass(bar * 16, 14, pitch(-14, T), 0.28)
+    s = 32
+    for kind, oo, v in plan:
+        if kind == "body":
+            s = body(t, s, oo, variation=v)
+        elif kind == "calls":  # every kind's call, and the bell answering with the theme's first notes
+            for i, look in enumerate(LOOKS.values()):
+                if v and i % 2:
+                    continue
+                notes, duty = call(look)
+                r = ROOTS_A[i % 8]
+                t.bass(s, 30, pitch(r - 14, T), 0.22)
+                for st, du, f in notes:
+                    t.bell("p1", s + st, du, f, 0.3, duty, 5)
+                for st, du, deg in MOTIF[:4]:
+                    t.bell("p2", s + 16 + st, du, pitch(deg + r, T), 0.14, 0.25, 6)
+                t.drum(s, "kick", 0.14)
+                s += 32
+        elif kind == "bridge":
+            for bar, r in enumerate(ROOTS_B + ROOTS_B):
+                t.arp("p2", s + bar * 16, 16, [pitch(r + k, T) for k in (0, 2, 4, 7)], 0.05, 0.5, 4)
+                beds(t, s + bar * 16, r, dict(o, drums=1), False)
+            for st, du, deg in HIGH + [(64 + a, b, c - 2) for a, b, c in HIGH]:
+                t.lead("p1", s + st, du, pitch(deg, T), 0.22, 0.5)
+            s += 128
+    t.bell("p1", s, 12, pitch(0, T), 0.22, o["lead_duty"], 7)
+    t.bass(s, 12, pitch(-14, T), 0.28)
+    t.n = min(t.n, int((s + 24) * t.step * SR))
+    for k in t.ch:
+        t.ch[k] = t.ch[k][:t.n]
+    return t.mix(hp=40, lp=11000, echo=(t.step * 4, o["echo"]))
+
+
 def loop_version(bpm, o):
     """One body, exactly 12 bars, its tail folded back onto its start: it repeats with no seam."""
     t = Track(bpm, steps=192, tail=3.0)
@@ -164,11 +209,7 @@ def nine_voices():
 
 if __name__ == "__main__":
     os.makedirs(OUT + "loops", exist_ok=True)
-    for i, (name, (tab, bpm, o)) in enumerate(TRACKS.items(), 1):
-        x = album_version(name, bpm, o)
-        save(f"{OUT}{i:02d} {name}", x)
-        save(f"{OUT}loops/{tab}", loop_version(bpm, o) * 0.6, loop=True)
-        print(name, tab, f"{int(len(x) / SR // 60)}:{int(len(x) / SR % 60):02d}")
-    x = nine_voices()
-    save(f"{OUT}07 Niu raddir", x)
-    print("Niu raddir", f"{int(len(x) / SR // 60)}:{int(len(x) / SR % 60):02d}")
+    x = main_long()
+    save(f"{OUT}01 Landnam", x)
+    save(f"{OUT}loops/news", loop_version(100, TRACKS["Landnam"][2]) * 0.6, loop=True)
+    print("Landnam", f"{int(len(x) / SR // 60)}:{int(len(x) / SR % 60):02d}")
