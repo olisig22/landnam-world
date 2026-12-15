@@ -22,7 +22,7 @@ def main():
     ap.add_argument("--db", required=True)
     ap.add_argument("--state", required=True)
     ap.add_argument("--out", default="")
-    ap.add_argument("--world", default="second test world")
+    ap.add_argument("--world", default=os.environ.get("LANDNAM_WORLD_LABEL", "the test world"))
     ap.add_argument("--every", type=int, default=1800, help="do nothing if the file is younger than this (seconds)")
     a = ap.parse_args()
     out = a.out or os.path.join(os.path.dirname(a.state), "history.json")
