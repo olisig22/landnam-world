@@ -123,7 +123,18 @@ class Model:
         # providers that cache a repeated prefix automatically report it in one of these fields
         self.tokens_cached += ((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0) or 0) \
             or (u.get("prompt_cache_hit_tokens", 0) or 0)
-        return d["choices"][0]["message"].get("content") or ""
+        c = d["choices"][0]
+        m = c.get("message") or {}
+        if c.get("finish_reason") == "length":
+            self.cut_short = getattr(self, "cut_short", 0) + 1
+        text = m.get("content") or ""
+        if not text.strip():
+            # A model that thinks may end with its answer inside its thinking, or run out of room before answering.
+            # Take the last JSON object from the thinking, if there is one; the engine only ever uses the action.
+            think = m.get("reasoning") or m.get("reasoning_content") or m.get("thinking") or ""
+            i = think.rfind('{"action"')
+            text = think[i:] if i >= 0 else ""
+        return text
 
 
 def parse_json(text):

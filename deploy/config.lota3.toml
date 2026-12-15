@@ -143,7 +143,7 @@ context = 8192       # what Ollama on the GPU machine is set to take in; longer 
 api_key_env = "LANDNAM_GATE_TOKEN"
 serial = "gpu"
 timeout = 300
-max_tokens = 3000     # it thinks before it answers (14 Dec: without thinking it gathered food and never ate it);
+max_tokens = 6000     # it thinks before it answers (14 Dec: without thinking it gathered food and never ate it);
                      # the thinking counts against this limit
 
 [models.gemma]

@@ -141,7 +141,7 @@ context = 8192       # what Ollama on the GPU machine is set to take in; longer 
 api_key_env = "LANDNAM_GATE_TOKEN"
 serial = "gpu"
 timeout = 300
-max_tokens = 3000     # it thinks before it answers; the thinking counts against this limit
+max_tokens = 6000     # it thinks before it answers; the thinking counts against this limit (3000 left 8 of 8 answers empty on 15 Dec)
 
 [models.gemma]
 provider = "openai_compat"
