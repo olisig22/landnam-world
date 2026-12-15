@@ -155,11 +155,17 @@ a{color:var(--acc)}
 </footer>
 </main>
 <script>
-const hcol=(L,l=56)=>`hsl(${Math.round(300*((L||{}).hue??.5))} 62% ${l}%)`;
+// colouring of a kind: 0 deep, 1 two-tone (legs and head in a second colour), 2 plain, 3 pale, 4 bellied; worlds from before 3.5 have none and are plain
+const ttone=L=>L&&L.tone!=null?Math.min(4,Math.floor(L.tone*5)):2;
+const hcol=(L,l=56,dh=0)=>{ const t=ttone(L), s=t==0?80:t==3?36:62, d=t==0?-7:t==3?12:0;
+  return `hsl(${(Math.round(300*((L||{}).hue??.5))+dh)%360} ${s}% ${Math.max(8,Math.min(92,l+d))}%)`; };
 function rng(seed){let s=seed%2147483647||7;return()=>(s=s*16807%2147483647)/2147483647;}
 function portrait(a,px){ const L=a.look||{}; const hc=(l)=>hcol(L,l), b=(k,n)=>Math.min(n-1,Math.floor((L[k]??.5)*n));
   const form=b("form",4), limbs=b("limbs",3), eyes=b("eyes",3), skin=b("skin",3), crown=b("crown",4), size=b("size",3), voice=b("voice",3);
-  const R=rng(1+form*7+limbs*31+eyes*131+skin*17+crown*977+size*53+voice*5);  // people-mates share a shape
+  // style: a kind-wide variant of legs, eyes and head, read from the hue (which barely varies within a kind), so the
+  // nine differ in more than colour while every body still matches the words the beings hear about it
+  const sty=Math.min(11,Math.floor((L.hue??.5)*12)), ls=sty%3, es=Math.floor(sty/3)%2, cs=Math.floor(sty/6)%2;
+  const R=rng(1+form*7+limbs*31+eyes*131+skin*17+crown*977+size*53+voice*5+sty*3001);  // people-mates share a shape
   const W=16,H=16,g=[...Array(H)].map(()=>Array(W).fill(0)), set=(x,y,v)=>{ if(x>=0&&x<8&&y>=0&&y<H){ g[y][x]=v; g[y][W-1-x]=v; } };
   const sc=[.68,.84,1][size], cy=8.5, [rx,ry]=[[4.6,4.6],[3.2,6.2],[6.6,3.6],[3.6,6]][form].map(v=>v*sc);
   for(let y=0;y<H;y++) for(let x=0;x<8;x++){ const dx=(7.5-x), dy=y-cy; let inside;
@@ -169,24 +175,35 @@ function portrait(a,px){ const L=a.look||{}; const hc=(l)=>hcol(L,l), b=(k,n)=>M
     if(inside) set(x,y,1); }
   const top=g.findIndex(r=>r.some(v=>v)), bot=H-1-[...g].reverse().findIndex(r=>r.some(v=>v));
   const edgeX=y=>{ for(let x=0;x<8;x++) if(g[y][x]) return x; return 7; };
+  const tone=ttone(L), A=tone==1?9:1;  // two-tone kinds wear their second colour on legs and head
   // crown
-  if(crown==1){ const x=edgeX(top+1)+1; set(x,top-1,1); set(x-1,top-2,1); }
-  if(crown==2){ set(7,top-1,1); set(7,top-2,1); set(6,top-1,1); }
-  if(crown==3){ const x=6; set(x,top-1,1); set(x-1,top-2,1); set(x-1,top-3,3); }
+  if(crown==1&&!cs){ const x=edgeX(top+1)+1; set(x,top-1,A); set(x-1,top-2,A); }
+  if(crown==1&&cs){ const x=edgeX(top+1)+1; set(x,top-1,A); set(x,top-2,A); set(x,top-3,3); }
+  if(crown==2&&!cs){ set(7,top-1,A); set(7,top-2,A); set(6,top-1,A); }
+  if(crown==2&&cs){ set(5,top-1,A); set(6,top-1,A); set(6,top-2,A); set(7,top-1,A); set(4,top-2,A); }
+  if(crown==3&&!cs){ const x=6; set(x,top-1,A); set(x-1,top-2,A); set(x-1,top-3,3); }
+  if(crown==3&&cs){ set(7,top-1,A); set(7,top-2,A); set(7,top-3,A); set(7,top-4,3); }
   // limbs
-  if(limbs==0){ set(5,bot+1,1); set(5,bot+2,1); set(4,bot+2,1); const y=Math.round(cy); const x=edgeX(y)-1; set(x,y,1); set(x-1,y+1,1); }
-  if(limbs==1){ for(const y of [Math.round(cy-2*sc),Math.round(cy),Math.round(cy+2*sc)]){ const x=edgeX(y)-1; set(x,y,1); set(x-1,y+1,1);} }
-  if(limbs==2){ for(let x=7;x>=7-Math.round(rx)+1;x--){ const len=1+((x*3+form)%3); for(let k=1;k<=len;k++) if((x%2==1)||k==1) set(x,bot+k,k==len?1:1); } }
+  if(limbs==0){ const y=Math.round(cy), x=edgeX(y)-1;
+    if(ls==0){ set(5,bot+1,A); set(5,bot+2,A); set(4,bot+2,A); set(x,y,A); set(x-1,y+1,A); }
+    if(ls==1){ set(5,bot+1,A); set(5,bot+2,A); set(5,bot+3,A); set(x,y,A); set(x-1,y-1,A); set(x-1,y-2,A); }
+    if(ls==2){ set(4,bot+1,A); set(5,bot+1,A); set(3,bot+2,A); set(4,bot+2,A); set(5,bot+2,A); set(x,y,A); set(x-1,y,A); set(x-2,y,A); } }
+  if(limbs==1){ for(const y of [Math.round(cy-2*sc),Math.round(cy),Math.round(cy+2*sc)]){ const x=edgeX(y)-1;
+    if(ls==0){ set(x,y,A); set(x-1,y+1,A); } else if(ls==1){ set(x,y,A); set(x-1,y,A); } else { set(x,y,A); set(x-1,y+1,A); set(x-2,y+2,A); } } }
+  if(limbs==2){ for(let x=7;x>=7-Math.round(rx)+1;x--){ const len=ls==1?2:1+((x*3+form)%3);
+    for(let k=1;k<=len;k++) if((x%2==1)||k==1) set(ls==2&&k==len&&len>1?x-1:x,bot+k,A); } }
   // shade + features
   const eyeRows=form==3?top+2:Math.round(cy-ry*.35), ex=eyes==0?[5]:eyes==1?[4,6]:[3,5,7];
-  for(const x of ex){ set(x,eyeRows,4); if(eyes==0){ set(x+1,eyeRows,4); set(x,eyeRows+1,4); set(x+1,eyeRows+1,5); } }
-  if(eyes==2) set(6,eyeRows+2,4);
+  const ec=es?6:4;  // some kinds have pale eyes, others glowing ones
+  for(const x of ex){ set(x,eyeRows,ec); if(eyes==0){ if(es){ set(x+1,eyeRows,5); } else { set(x+1,eyeRows,4); set(x,eyeRows+1,4); set(x+1,eyeRows+1,5); } } }
+  if(eyes==2) set(6,eyeRows+2,ec);
   const my=Math.min(bot-1,eyeRows+(eyes==0?3:3)+(eyes==2?1:0)); if(voice==0){ set(7,my,5); set(6,my,5);} else if(voice==1){ set(7,my,5);} else { set(7,my,6); }
-  const C={1:hc(52),2:hc(34),3:hc(78),4:"#f4f1e8",5:"#0b0d10",6:"#f0c040",7:hc(66),8:hc(42)};
+  const C={1:hc(52),2:hc(34),3:hc(78),4:"#f4f1e8",5:"#0b0d10",6:"#f0c040",7:hc(66),8:hc(42),9:hcol(L,54,140),10:hcol(L,70,40)};
   // outline (dark) for boundary pixels, highlight upper-left, skin texture
   const out=g.map(r=>r.slice());
   for(let y=0;y<H;y++) for(let x=0;x<W;x++) if(g[y][x]==1){ const nb=(xx,yy)=>yy<0||yy>=H||xx<0||xx>=W||!g[yy][xx];
       if(nb(x+1,y)||nb(x,y+1)) out[y][x]=8; else if(nb(x-1,y)||nb(x,y-1)) out[y][x]=7;
+      else if(tone==4&&y>cy+1) out[y][x]=10;
       else if(skin==1&&(x+y)%2==0) out[y][x]=8; else if(skin==2&&((x*7+y*13)%5==0)) out[y][x]=7; }
   const u=px/W; let o=`<svg viewBox="0 0 ${W} ${H+3}" width="${px}" height="${px}" shape-rendering="crispEdges" style="background:radial-gradient(circle at 50% 45%,${hc(15)} 0%,#0a0c10 75%);border-radius:10px;border:1px solid #232b36">`;
   for(let y=-3;y<H;y++) for(let x=0;x<W;x++){ const v=y<0?0:out[y][x]; if(v) o+=`<rect x="${x}" y="${y+2}" width="1.02" height="1.02" fill="${C[v]}"/>`; }

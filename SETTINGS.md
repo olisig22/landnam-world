@@ -144,3 +144,6 @@ clumsiness, could not work at all (the way does not suit those things), gave not
 recipe a being comes to know is one row in `learned` (found itself, or taught and by whom). Rates leave clumsy
 tries out. Two rule-based yardsticks exist for the lab: `tinker` (tries pairings blindly) and `tinker_new`
 (never repeats a pairing).
+
+### Looks (from engine 3.5)
+New worlds draw each kind's body so that no two kinds share most of their outline (form, legs, eyes, head), and give each kind a colouring: deep, two-tone, plain, pale or bellied (`tone`, inherited, never described to the beings). The pages draw a kind-wide style of legs, eyes and head from the hue. Over 200 sample worlds, look-alike pairs fell from 2.5 to 0.3 per world. Worlds from before 3.5 have no `tone` and are drawn plain.

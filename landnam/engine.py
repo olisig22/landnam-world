@@ -58,6 +58,15 @@ USE_AS = {"warmth": "metabolism"}  # what a made thing is good for -> the physic
 SYL = ["ka", "el", "mi", "ra", "tho", "un", "sha", "ve", "or", "ix", "na", "ly", "du", "ae", "ro",
        "zen", "ha", "ki", "mo", "su", "ta", "yl", "be", "gra", "ny", "os", "ul", "fe", "wi", "qo"]
 GENES = ("size", "limbs", "hue", "skin", "eyes", "voice", "form", "crown")
+COLOURING = ("tone",)  # how a kind is coloured (deep, two-tone, plain, pale, bellied): drawn and inherited, never described to the beings
+
+
+def silhouette(look):
+    """What the page draws first: the same bands as the portrait on the web pages (form, legs, eyes, head, size, and the
+    kind-wide style read from the hue). Used only to keep new kinds from looking alike."""
+    b = lambda k, n: min(n - 1, int(look.get(k, .5) * n))
+    sty = min(11, int(look.get("hue", .5) * 12))
+    return (b("form", 4), b("limbs", 3), b("eyes", 3), b("crown", 4), b("size", 3), sty % 3, sty // 3 % 2, sty // 6 % 2)
 GENE_WORDS = {"size": ("small", "mid-sized", "towering"), "limbs": ("four-limbed", "six-limbed", "many-limbed"),
               "hue": ("red", "yellow", "green", "teal", "blue", "violet"), "skin": ("smooth", "scaled", "furred"),
               "eyes": ("two-eyed", "four-eyed", "many-eyed"), "voice": ("low-voiced", "clear-voiced", "high-voiced"),
@@ -244,9 +253,15 @@ class Engine:
                 # a new people's body is drawn so that it differs clearly, above all in colour, from those
                 # already in the world
                 def apart(c):
-                    return min((sum(abs(c[x] - o.get(x, .5)) for x in GENES) / len(GENES) + 3 * abs(c["hue"] - o.get("hue", .5))
-                                for o in self.looks.values()), default=0)
-                self.looks[k] = max(({x: round(g.random(), 2) for x in GENES} for _ in range(24)), key=apart)
+                    # colour first, and then shape: a body that would be drawn with the same outline as one
+                    # already in the world (same form, legs, eyes, head and style) counts as close however far its colour is
+                    def d(o):
+                        same = sum(x == y for x, y in zip(silhouette(c), silhouette(o)))
+                        main = sum(x == y for x, y in zip(silhouette(c)[:4], silhouette(o)[:4]))
+                        return (sum(abs(c[x] - o.get(x, .5)) for x in GENES) / len(GENES) + 3 * abs(c["hue"] - o.get("hue", .5))
+                                + 0.4 * abs(c["tone"] - o.get("tone", .5)) - 1.5 * max(0, main - 2) - 0.3 * max(0, same - 3))
+                    return min((d(o) for o in self.looks.values()), default=0)
+                self.looks[k] = max(({x: round(g.random(), 2) for x in GENES + COLOURING} for _ in range(240)), key=apart)
         self.clients = {(k, m.model): m for k, m in self.models.items()}
         self.force_mock = force_mock
         sa = 2 * math.pi * _h(self.seed, 5, 11)
@@ -720,10 +735,10 @@ class Engine:
 
     def spawn(self, model, x, y, parents=(), name="", creed="", traits=None, gen=0, techs=()):
         if parents:  # a child's body lies between its parents', with a little variation
-            look = {g: (parents[0].look.get(g, .5) + parents[1].look.get(g, .5)) / 2 + self.rng.gauss(0, 0.04)
-                    for g in GENES}
+            look = {g: (parents[0].look.get(g, .5) + parents[1].look.get(g, .5)) / 2 + self.rng.gauss(0, 0.02 if g == "tone" else 0.04)
+                    for g in GENES + COLOURING}
         else:
-            look = {g: self.looks[model][g] + self.rng.gauss(0, 0.02 if g == "hue" else 0.07) for g in GENES}
+            look = {g: self.looks[model].get(g, .5) + self.rng.gauss(0, 0.02 if g in ("hue", "tone") else 0.07) for g in GENES + COLOURING}
         look = {g: round(min(1, max(0, v)), 3) for g, v in look.items()}
         a = Agent(mind=self.models[model].model, look=look, id=self.next_id, name=self.new_name(name), model=model, gen=gen,
                   parents=[p.id for p in parents], x=x, y=y, born=self.tick,
