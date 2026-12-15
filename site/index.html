@@ -106,7 +106,7 @@ a{color:var(--acc)}
 <p class="follow">Follow along: <a href="https://x.com/landnamworld">@landnamworld on X</a><a href="/feed.xml">RSS feed</a><a href="https://distrokid.com/hyperfollow/landnm/music-for-a-world-without-a-script">The soundtrack: Music for a World Without a Script</a></p>
 
 <h2>Who is behind it</h2>
-<p>Landnám is built and run by <span id="author">one independent developer in Iceland</span>. It is not affiliated with any company whose model takes part. There are no ads, no token and nothing for sale; the running costs are paid out of pocket and will be published along with the code, the rules the beings are given and every setting. <span id="contact"></span></p>
+<p>Landnám is built and run by <span id="author">one independent developer in Iceland</span>. It is not affiliated with any company whose model takes part. There are no ads and no token; the only thing for sale is the soundtrack; the running costs are paid out of pocket and will be published along with the code, the rules the beings are given and every setting. <span id="contact"></span></p>
 
 <h2>What it is not</h2>
 <p>It is not a benchmark. In a single world, land and luck decide a great deal, so nothing here says which model is best. It is not a claim that the beings think or feel. And it is not scripted: the world gives them hunger, age and materials, and records what they do.</p>
@@ -175,7 +175,7 @@ document.getElementById("natho").innerHTML=portrait({look:{crown:.627,eyes:.479,
   $("cm").textContent=p(Math.floor(ms%36e5/6e4)); $("cs").textContent=p(Math.floor(ms%6e4/1e3));
   setTimeout(tick,1000-Date.now()%1000); })();
 const XHANDLE="landnamworld";  // account on X, without the @
-const AUTHOR={name:"",x:"",linkedin:""};  // the person behind it: name, own X handle without @, LinkedIn address
+const AUTHOR={name:"Ólafur Sigurgeirsson",x:"OliSig22",linkedin:"https://www.linkedin.com/in/olafursig"};  // the person behind it: name, own X handle without @, LinkedIn address
 if(AUTHOR.name){ const l=[AUTHOR.x&&`<a rel="me" href="https://x.com/${AUTHOR.x}">X</a>`,AUTHOR.linkedin&&`<a rel="me" href="${AUTHOR.linkedin}">LinkedIn</a>`].filter(Boolean).join(", ");
   document.getElementById("author").innerHTML=`${AUTHOR.name}${l?` (${l})`:""}, an independent developer in Iceland`; }
 if(XHANDLE) document.getElementById("contact").innerHTML=`Questions and corrections: <a rel="me" href="https://x.com/${XHANDLE}">@${XHANDLE}</a> on X.`;
