@@ -157,8 +157,17 @@ async function poll(){
     // the engine wrote some events with our words (wood, food...); the page uses the world's own, as the beings hear them
     const W=d.words||{}, wre=Object.keys(W).length?new RegExp("\\b("+Object.keys(W).join("|")+")(s?)\\b","gi"):null;
     const own=t=>wre?t.replace(wre,(m,k,pl)=>{const w=W[k.toLowerCase()]; if(!w) return m; const v=w+(k.toLowerCase()=="hills"?"":pl); return k[0]==k[0].toUpperCase()?v[0].toUpperCase()+v.slice(1):v;}):t;
-    for(const l of [d.events,d.news,d.milestones]) for(const e of l||[]) if(typeof e[6]=="string") e[6]=own(e[6]);
-    if(Array.isArray(d.saga)) for(const r of d.saga) if(Array.isArray(r)&&typeof r[1]=="string") r[1]=own(r[1]);
+    // for readers: each world word gets ours in brackets, "orunbe (wood)", and each kind its model, "Natho (Claude)"
+    const RW=Object.fromEntries(Object.entries(W).map(([k,v])=>[v.toLowerCase(),k])), rre=Object.keys(RW).length?new RegExp("\\b("+Object.keys(RW).join("|")+")(s?)\\b(?!\\s*\\()","gi"):null;
+    const SH=(m,k)=>{const s=(m||"").toLowerCase(); for(const [re,n] of [[/gpt-oss/,"GPT-OSS"],[/claude/,"Claude"],[/gpt/,"GPT"],[/gemini/,"Gemini"],[/deepseek/,"DeepSeek"],[/grok/,"Grok"],[/llama/,"Llama"],[/qwen/,"Qwen"],[/gemma/,"Gemma"],[/mistral/,"Mistral"],[/phi/,"Phi"]]) if(re.test(s)) return n; return k?k[0].toUpperCase()+k.slice(1):"";};
+    const KN={}; for(const [k,m] of Object.entries(d.models||{})){ m.short=SH(m.model,k); if(m.people&&m.short&&!/\)$/.test(m.people)){ KN[m.people]=`${m.people} (${m.short})`; m.people=KN[m.people]; } }
+    for(const a of d.agents) if(KN[a.kind]) a.kind=KN[a.kind];
+    const esr=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"), kre=Object.keys(KN).length?new RegExp("\\b("+Object.keys(KN).map(esr).join("|")+")\\b(?!\\s*\\()","g"):null;
+    const gl=t=>{ if(rre) t=t.replace(rre,(m,w,pl)=>`${m} (${RW[w.toLowerCase()]}${pl&&RW[w.toLowerCase()]!="hills"?"s":""})`); if(kre) t=t.replace(kre,m=>KN[m]); return t; };
+    for(const l of [d.events,d.news,d.milestones]) for(const e of l||[]) if(typeof e[6]=="string") e[6]=gl(own(e[6]));
+    if(Array.isArray(d.saga)) for(const r of d.saga) if(Array.isArray(r)&&typeof r[1]=="string") r[1]=gl(own(r[1]));
+    for(const t of d.techs||[]) if(typeof t.how=="string") t.how=gl(own(t.how));
+    d.wd=k=>W[k]?`${W[k]} (${k})`:k;
     for(const l of [d.events,d.news,d.milestones]) for(const e of l||[]) if(typeof e[6]=="string") e[6]=e[6].replace(/\b(two|between|of two) (nations|peoples)\b/g,"$1 kinds").replace(/more than one (nation|people)\b/g,"more than one kind");
     S=d; if(first&&location.hash.length>1) route();
     render(); if(auto)fit();
@@ -327,7 +336,7 @@ function renderNow(){
       $("t-being").innerHTML=`<p><a style="cursor:pointer" onclick="back()">← All beings</a></p><div class="card"><b style="font-size:18px;color:${col(a.model)}">${esc(a.name)}</b> <span class="muted"><a style="cursor:pointer;color:inherit;text-decoration:underline" onclick="people('${a.model}')">${esc(a.kind)}</a> · generation ${a.gen}${a.tribe?" · group: "+esc(a.tribe):""}</span><br>
       ${a.alive?`${(a.age/S.year_length).toFixed(1)} years old (lifespan about ${(a.lifespan/S.year_length).toFixed(0)}) · energy ${a.energy} · health ${a.hp}${a.sick?" · <span class=k-sickness>sick</span>":""}`:`<span class="k-death">Died ${when(a.died)}: ${esc(a.cause)}, aged ${(a.age/S.year_length).toFixed(1)}</span>`}<br>
       <span class="muted">Parents:</span> ${a.parents.map(name).join(", ")||"none (first settler)"} · <span class="muted">Children:</span> ${a.children.map(name).join(", ")||"none"}<br>
-      <span class="muted">Carries:</span> ${Object.entries(a.inv).filter(e=>e[1]).map(e=>esc(e[0])+" "+e[1]).join(", ")||"nothing"} · <span class="muted">Mind:</span> ${esc(a.mind||a.model)}<br><a class="muted" style="cursor:pointer;font-size:12px" onclick="copyText('${BASE}#being/${a.id}',this)">copy link</a> · <a class="muted" style="cursor:pointer;font-size:12px" onclick="shareCard(${a.id})">picture to share</a></div><div style="display:flex;gap:12px;align-items:center;margin-top:10px">${portrait(a,144)}<div><span class="muted">Body</span><br>${esc(body(a)).replace(/, /g,"<br>")}</div></div>
+      <span class="muted">Carries:</span> ${Object.entries(a.inv).filter(e=>e[1]).map(e=>esc(S.wd(e[0]))+" "+e[1]).join(", ")||"nothing"} · <span class="muted">Mind:</span> ${esc(a.mind||a.model)}<br><a class="muted" style="cursor:pointer;font-size:12px" onclick="copyText('${BASE}#being/${a.id}',this)">copy link</a> · <a class="muted" style="cursor:pointer;font-size:12px" onclick="shareCard(${a.id})">picture to share</a></div><div style="display:flex;gap:12px;align-items:center;margin-top:10px">${portrait(a,144)}<div><span class="muted">Body</span><br>${esc(body(a)).replace(/, /g,"<br>")}</div></div>
       ${a.goal?`<h3>Stated aim</h3><div class="card">${esc(a.goal)}</div>`:""}
       <h3>Life so far</h3>${a.life.slice().reverse().map(t=>`<div class="ev">${esc(t.replace(/^\[year (\d+), turn (\d+)\]/,"Year $1 · turn $2 ·"))}</div>`).join("")||"<span class=muted>–</span>"}
       <h3>Temperament (given at birth)</h3>${Object.entries(a.traits).map(([k,v])=>`<div style="display:flex;gap:8px;align-items:center;margin:3px 0"><span style="width:92px" class="muted">${TR[k]}</span><div class="bar" style="flex:1"><i style="width:${v*100}%;background:${col(a.model)}"></i></div></div>`).join("")}
