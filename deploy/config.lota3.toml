@@ -28,7 +28,11 @@ mutation = 0.15
 start_energy = 70
 start_food = 8
 reflex_eat = true
-say_kin = true          # 3.4: a being is told when a child is possible with someone beside it       # at the edge of starving, a being that carries food eats one by itself
+# 3.5 (after the three reviews of 15 Dec 2026): the text a being gets states facts and gives no advice.
+neutral_text = true     # no "what outlives you", others' words stated plainly, no hunger advice, creed = parents' words
+tell_traits = false     # temperament is still drawn at birth (and inherited) but never told to the being
+kin_facts = true        # "Able to have a child now: yes. Also able, within 1 tile: X." Nothing about a kind ending
+log_full = true         # keep everything each being was told and said, compressed, for review and replay
 food_energy = 8
 year_length = 120
 winter_length = 30
@@ -122,7 +126,7 @@ price_cached = 0.20
 price_out = 2.50
 api_key_env = "XAI_API_KEY"
 
-# Test round 3 (26-31 Dec): newer and larger open models than rounds 1-2 (llama3.1:8b, qwen3:8b without thinking,
+# Test round 3 (from 18 Dec, engine 3.5): newer and larger open models than rounds 1-2 (llama3.1:8b, qwen3:8b without thinking,
 # gemma4:e4b, mistral-nemo), which survived but made nothing. Copy over config.prufa.toml when round 3 starts.
 # Four kinds on open models running on the GPU machine (Ollama behind gpu_gate.py, reached through a tunnel).
 # serial = "gpu": these are served one at a time, so only one model needs to be working on the card at once.

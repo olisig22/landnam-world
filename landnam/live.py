@@ -31,7 +31,7 @@ def state(dbpath):
              db.execute("SELECT tick,data FROM stats WHERE tick % ? = 0 OR tick = ? ORDER BY tick", (step, tick))]
     ws = json.loads(meta.get("ws", "{}"))
     out = {
-        "name": meta.get("name", "Landnám"), "tick": tick, "version": meta.get("version", ""),
+        "name": meta.get("name", "Landnám"), "tick": tick, "version": meta.get("version", ""), "tell_traits": meta.get("tell_traits", "1") != "0",
         "mode": meta.get("mode", "world"), "year_length": int(meta.get("year_length", 120)),
         "winter_length": int(meta.get("winter_length", 30)), "prompt_hash": meta.get("prompt_hash", ""),
         "heartbeat": int(meta.get("heartbeat", 0)), "status": meta.get("status", ""), "now": int(time.time()),
