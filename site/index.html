@@ -42,7 +42,7 @@ h1{font-family:Georgia,serif;font-weight:normal;font-size:clamp(22px,4.6vw,34px)
 .row{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0}
 .row svg{width:84px;height:84px}
 @media(max-width:600px){.row{justify-content:center}}
-.strip{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px calc(50% - 44px) 4px;margin:6px 0 0;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}.strip::-webkit-scrollbar{display:none}.tile2{flex:none;width:88px;scroll-snap-align:center;background:none;border:0;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--dim);font:inherit;font-size:12px;transition:opacity .15s,transform .15s}.tile2 svg{width:72px;height:72px}.tile2.on span{color:var(--acc)}.hint{text-align:center;margin:0 0 12px;font-size:13px}.tag{font-size:13px;margin:-4px 0 12px}.firsts .tag{margin:6px 0 0}.qs{list-style:none;padding:0;margin:8px 0 10px;display:flex;flex-direction:column;gap:10px}.qs b{color:var(--ink,#e6e8ee);font-weight:600}.mdl{margin:4px 0 10px;font-size:13px;color:var(--dim);letter-spacing:.04em}.one .mdl b{display:inline;font-size:14px;color:var(--acc);font-weight:600;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:0;margin-left:4px}.firsts{grid-column:1/-1}.firsts ol{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:9px}.firsts li{display:grid;grid-template-columns:66px 1fr;gap:8px;font-size:15px;line-height:1.45}.firsts .t{color:var(--acc);font-size:13px;padding-top:2px;white-space:nowrap}.firsts em{font-style:normal;color:var(--ink,#e6e8ee)}.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:26px 0}
+.strip{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px calc(50% - 44px) 4px;margin:6px 0 0;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}.strip::-webkit-scrollbar{display:none}.tile2{flex:none;width:88px;scroll-snap-align:center;background:none;border:0;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--dim);font:inherit;font-size:12px;transition:opacity .15s,transform .15s}.tile2 svg{width:72px;height:72px}.tile2.on span{color:var(--acc)}.hint{text-align:center;margin:0 0 12px;font-size:13px}.tag{font-size:13px;margin:-4px 0 12px}.firsts .tag{margin:6px 0 0}.qs{list-style:none;padding:0;margin:8px 0 10px;display:flex;flex-direction:column;gap:10px}.qs b{color:var(--ink,#e6e8ee);font-weight:600}.mdl{margin:4px 0 10px;font-size:13px;color:var(--dim);letter-spacing:.04em}.one .mdl b{display:inline;font-size:14px;color:var(--acc);font-weight:600;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:0;margin-left:4px}.hb{background:none;border:0;padding:0;cursor:pointer;line-height:0}.firsts{grid-column:1/-1}.firsts ol{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:9px}.firsts li{display:grid;grid-template-columns:66px 1fr;gap:8px;font-size:15px;line-height:1.45}.firsts .t{color:var(--acc);font-size:13px;padding-top:2px;white-space:nowrap}.firsts em{font-style:normal;color:var(--ink,#e6e8ee)}.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:26px 0}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .card b{color:var(--acc);font-family:Georgia,serif;font-weight:normal;font-size:14px;display:block;line-height:1.5;margin-bottom:6px}.pxw{height:1em;vertical-align:-.1em;display:inline-block;margin-right:.32em}.pxw:last-child{margin-right:0}
 .card p{margin:6px 0 0;color:#c4cad4;font-size:15px}
@@ -193,8 +193,6 @@ function portrait(a,px){ const L=a.look||{}; const hc=(l)=>hcol(L,l), b=(k,n)=>M
   return o+"</svg>"; }
 
 // A few bodies as the site draws them. The traits are examples; real beings inherit theirs.
-const ex=[[.9,.1,.08,.5,.2,.1,.1,.4],[.5,.9,.55,.9,.9,.5,.9,.9],[.2,.5,.3,.2,.5,.9,.4,.6],[.9,.9,.72,.5,.1,.5,.6,.1],[.5,.1,.92,.9,.5,.1,.3,.9],[.2,.5,.0,.2,.9,.9,.9,.3],[.9,.5,.62,.5,.5,.5,.1,.6],[.6,.3,.18,.8,.8,.2,.75,.15],[.35,.7,.82,.3,.3,.7,.2,.75]];  // one for each of the nine kinds
-document.getElementById("beings").innerHTML=ex.map(v=>portrait({look:{size:v[0],limbs:v[1],hue:v[2],skin:v[3],eyes:v[4],voice:v[5],form:v[6],crown:v[7]}},84)).join("");
 // One being from the second test world, drawn from its own genes.
 document.getElementById("natho").innerHTML=portrait({look:{crown:.627,eyes:.479,form:.783,hue:.976,limbs:.725,size:.26,skin:.749,voice:.588}},112);
 // One being a day, picked by the world itself (featured.py), and "Another one" for the curious: one of each kind.
@@ -226,11 +224,16 @@ function recentre(){ const n=pool.length, i=nearest(), mid=Math.floor(COPIES/2);
 function pick(){ recentre(); const i=nearest()%pool.length; if(i==cur) return; cur=i; showBeing(pool[i],poolFrom); }
 let st=0; strip.addEventListener("scroll",()=>{ requestAnimationFrame(fade); clearTimeout(st); st=setTimeout(pick,140); },{passive:true});
 buildStrip(0);
+// The nine at the top are the same real beings as in the strip; tapping one opens it there.
+function drawHero(){ const h=document.getElementById("beings"); h.innerHTML=pool.map(b=>`<button type="button" class="hb" aria-label="${esc(b.name)}, ${esc(b.kind)} (${esc(SHORT(b.model))})">${portrait({look:b.look},84)}</button>`).join("");
+  h.querySelectorAll(".hb").forEach((t,i)=>t.onclick=()=>{ const n=pool.length, k=i+n*Math.floor(COPIES/2), tile=strip.children[k];
+    document.getElementById("onehead").scrollIntoView({behavior:"smooth",block:"start"}); strip.scrollLeft=tile.offsetLeft+tile.offsetWidth/2-strip.clientWidth/2; fade(); pick(); }); }
+drawHero();
 (async()=>{ try{ const f=await (await fetch("/api/featured")).json(); if(!f.name) return;
   document.getElementById("onehead").textContent="One of them, today"; if(window.pxReady) setTimeout(pixAll,0);
   const more=(Array.isArray(f.more)&&f.more.length?f.more:[]).filter(b=>b.kind!=f.kind);
   pool=[f,...shuffle(more)]; poolFrom=`${f.world} on ${f.date}`; document.getElementById("morelbl").textContent="Swipe or tap: one of each kind, "+f.world+".";
-  buildStrip(0);
+  buildStrip(0); drawHero();
 } catch{} })();
 // How long until the public world begins (midnight UTC, 1 January 2027).
 (function tick(){ const ms=Date.UTC(2027,0,1)-Date.now(), $=id=>document.getElementById(id);
