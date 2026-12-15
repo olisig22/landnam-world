@@ -2,6 +2,13 @@
 
 One place that says what the numbers are. Change this file whenever a default changes.
 
+## How an engine change reaches a frozen world (from 15 Dec 2026)
+
+The server freezes the engine at the commit that holds `deploy/FREEZE`. To let one approved change through, put a new
+word in `deploy/UNFREEZE` (any word the server has not seen, e.g. the date and what it is for). Within two minutes the
+server follows the repository once, starts a new world if `WORLD_EPOCH` changed, and freezes again. Deleting
+`data/FROZEN` on the server still works too. The keeper approves each change in conversation before the word is pushed.
+
 ## Engine 3.4 (15 Dec 2026, after test round 2 on 3.3 stopped at year 3)
 
 Round 2 on engine 3.3 ran 287 turns (2.4 years) and stopped itself with 24 of 36 alive. Two things:

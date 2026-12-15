@@ -6,6 +6,9 @@
 #   - a file named STOP in the data folder keeps the world stopped; delete it to start again
 #   - if the repository holds deploy/FREEZE, the server freezes at that commit: after that only web/ follows the
 #     repository, until data/FROZEN is deleted on the server (and deploy/FREEZE removed from the repository)
+#   - or until deploy/UNFREEZE in the repository holds a word the server has not seen before: then it lets the engine
+#     follow the repository once (a new world if WORLD_EPOCH changed) and, with deploy/FREEZE still there, freezes
+#     again at the new commit. This is how the keeper approves an engine change without a server console.
 main() {
 P="${LANDNAM_HOME:-$HOME/projects/landnam}"; REPO="$P/repo"; DATA="$P/data"; LOG="$DATA/landnam.log"
 PY="$P/venv/bin/python"; [ -x "$PY" ] || PY=python3
@@ -15,6 +18,13 @@ if [ -f "$DATA/FROZEN" ]; then
   # Frozen: the engine, its rules and its settings stay exactly as they were. Only the page (web/) is refreshed,
   # so the site can be worked on without touching the world (and xpost.py, which only tells of the world on X). Delete data/FROZEN to follow the repository again.
   git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web xpost.py featured.py marketing deploy/supervisor.sh >>"$LOG" 2>&1
+  want=$(git show origin/main:deploy/UNFREEZE 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._-')
+  if [ -n "$want" ] && [ "$want" != "$(cat "$DATA/unfreeze_seen" 2>/dev/null)" ]; then
+    echo "$want" > "$DATA/unfreeze_seen"; rm -f "$DATA/FROZEN" "$DATA/HALTED"
+    echo "$(date -u +%FT%TZ) unfrozen by deploy/UNFREEZE ($want)" >>"$LOG"
+    git reset -q --hard origin/main >>"$LOG" 2>&1
+    [ -f "$REPO/deploy/FREEZE" ] && git rev-parse HEAD > "$DATA/FROZEN" && echo "$(date -u +%FT%TZ) frozen at $(git rev-parse --short HEAD)" >>"$LOG"
+  fi
 else
   git fetch -q origin main >>"$LOG" 2>&1 && git reset -q --hard origin/main >>"$LOG" 2>&1
   if [ -f "$REPO/deploy/FREEZE" ]; then
