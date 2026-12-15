@@ -55,6 +55,9 @@ ALL_VARIANTS = {
                                           "hunger_note": True}),
     "D": ("C + how a child comes about", {"neutral_text": True, "tell_traits": False, "kin_facts": True, "say_kin": False,
                                           "hunger_note": True, "birth_note": True}),
+    # A/B 3 (15 Dec 2026, Óli: "all living things want to live and multiply"): drives in the body instead of facts
+    "E": ("C + an urge to have a child, felt in the body", {"neutral_text": True, "tell_traits": False, "kin_facts": True,
+                                                             "say_kin": False, "hunger_note": True, "urge_note": True}),
 }
 # which arms and situations to run: deploy/abtest.json beside this script, if there (the first run used A and B on all)
 spec_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "deploy", "abtest.json")

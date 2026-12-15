@@ -150,3 +150,6 @@ New worlds draw each kind's body so that no two kinds share most of their outlin
 
 ### A/B test 2 (15 Dec 2026)
 After A/B 1 showed that with the 3.5 text most kinds stopped eating when hungry and none chose to have a child, two plain facts can be put back, each off by default: `hunger_note` (the body's "You are weak with hunger. You carry N food: carried food gives no energy until you eat it." below 40 energy, as in 3.4) and `birth_note` (the rule "New beings are born only when two beings have a child together." and, when a child is possible, "You and X could have a child together if both of you choose 'mate' within 3 turns."). Neither says what is worth doing; "without children a kind ends" stays out. A/B 2 runs A (3.5), C (A + hunger_note), D (C + birth_note) and B (3.4) on the hunger and fertility situations, 1,440 calls (deploy/abtest.json).
+
+### A/B test 3 (15 Dec 2026)
+`urge_note` (off by default): when a being is able to have a child, its body says "You feel a strong urge to have a child." A drive, like hunger, with no reason given. A/B 3 compares C, D and E (C + urge) on the fertility situations, 540 calls.
