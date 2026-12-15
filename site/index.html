@@ -209,7 +209,8 @@ function showBeing(f,from){
     <p>${esc(f.age_years)} years old${f.group?`, of the group ${esc(f.group)}`:""}. ${life.map(l=>gloss(l,f.words)).join(" ")}</p>
     ${f.intent?`<q>${gloss(f.intent,f.words)}</q>`:""}
     <p class="dim">${f.intent?`Its stated intent, ${esc(f.intent_when)}: text the model returned, not a view inside it. `:""}Model: ${esc(f.model)}.</p></div>`; }
-let pool=POOL0, poolFrom=POOL0_FROM, cur=-1;
+const shuffle=a=>{ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+let pool=shuffle(POOL0), poolFrom=POOL0_FROM, cur=-1;
 const strip=document.getElementById("strip");
 const COPIES=5;  // the nine repeat on both sides, and the strip quietly recentres, so it never ends
 function buildStrip(start){ const n=pool.length; strip.innerHTML=Array.from({length:n*COPIES},(_,k)=>pool[k%n]).map((b,i)=>`<button class="tile2" type="button" data-i="${i}" aria-label="${esc(b.name)}, ${esc(b.kind)} (${esc(SHORT(b.model))})">${portrait({look:b.look},72)}<span>${esc(SHORT(b.model))}</span></button>`).join("");
@@ -222,11 +223,11 @@ function recentre(){ const n=pool.length, i=nearest(), mid=Math.floor(COPIES/2);
   const w=strip.children[n].offsetLeft-strip.children[0].offsetLeft; strip.style.scrollSnapType="none"; strip.scrollLeft+=(mid-c)*w; strip.offsetWidth; strip.style.scrollSnapType=""; fade(); }
 function pick(){ recentre(); const i=nearest()%pool.length; if(i==cur) return; cur=i; showBeing(pool[i],poolFrom); }
 let st=0; strip.addEventListener("scroll",()=>{ requestAnimationFrame(fade); clearTimeout(st); st=setTimeout(pick,140); },{passive:true});
-buildStrip(Math.floor(Date.now()/864e5)%pool.length);
+buildStrip(0);
 (async()=>{ try{ const f=await (await fetch("/api/featured")).json(); if(!f.name) return;
   document.getElementById("onehead").textContent="One of them, today"; if(window.pxReady) setTimeout(pixAll,0);
   const more=(Array.isArray(f.more)&&f.more.length?f.more:[]).filter(b=>b.kind!=f.kind);
-  pool=[f,...more]; poolFrom=`${f.world} on ${f.date}`; document.getElementById("morelbl").textContent="Swipe or tap: one of each kind, "+f.world+".";
+  pool=[f,...shuffle(more)]; poolFrom=`${f.world} on ${f.date}`; document.getElementById("morelbl").textContent="Swipe or tap: one of each kind, "+f.world+".";
   buildStrip(0);
 } catch{} })();
 // How long until the public world begins (midnight UTC, 1 January 2027).
