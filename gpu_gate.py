@@ -10,7 +10,11 @@ Why: Ollama has no password, and the GPU is shared (HBStatz Vision first, then m
     gate only refused new requests and the models stayed in memory, holding 15 GB the other job needed.)
 
   set GATE_TOKEN=<long random string>            (the same value goes in .env on the server as LANDNAM_GATE_TOKEN)
-  python gpu_gate.py --port 11500 --lock "C:\\crypto-agent\\state\\hbstatz-vision.lock"
+  python gpu_gate.py --port 11500 --lock "C:\\crypto-agent\\state\\hbstatz-vision.lock" --away 10 --video
+
+The owner's own use of the machine comes first too (15 Dec 2026): a PAUSE file beside this script, recent
+keyboard or mouse use (--away) or a playing video (--video) make the gate answer "busy" and drop the models.
+The world waits; it does not lose turns. gate-status.txt beside the script says what the gate is doing.
 
 Then point the local models in config.toml at  http://<this machine>:11500/v1
 """
@@ -29,14 +33,55 @@ ap.add_argument("--host", default="0.0.0.0")
 ap.add_argument("--ollama", default=os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434"))
 ap.add_argument("--idle", type=float, default=45, help="drop loaded models after this many seconds without a request")
 ap.add_argument("--lock", action="append", default=[], help="path of a lock file; may be given several times")
+ap.add_argument("--pause", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "PAUSE"),
+                help="a file that pauses Landnám while it exists (pause.cmd makes it, resume.cmd removes it)")
+ap.add_argument("--away", type=float, default=0, help="Windows: serve only after this many minutes without keyboard or mouse (0 = off)")
+ap.add_argument("--video", action="store_true", help="Windows: yield while any program keeps the screen awake (a playing video)")
 args = ap.parse_args()
+STATUS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gate-status.txt")
 TOKEN = os.environ.get("GATE_TOKEN", "")
 if not TOKEN:
     raise SystemExit("Set GATE_TOKEN first (a long random string).")
 
 
+def _idle_minutes():
+    """Minutes since the last keyboard or mouse input on this Windows machine (None elsewhere)."""
+    try:
+        import ctypes
+        class LII(ctypes.Structure):
+            _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+        lii = LII(); lii.cbSize = ctypes.sizeof(LII)
+        if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(lii)):
+            return None
+        return ((ctypes.windll.kernel32.GetTickCount() - lii.dwTime) & 0xFFFFFFFF) / 60000
+    except Exception:
+        return None
+
+
+def _screen_kept_awake():
+    """True while some program asks Windows to keep the display on, as browsers do while a video plays."""
+    try:
+        import ctypes
+        state = ctypes.c_ulong(0)
+        if ctypes.windll.powrprof.CallNtPowerInformation(16, None, 0, ctypes.byref(state), ctypes.sizeof(state)) != 0:
+            return False
+        return bool(state.value & 0x2)  # ES_DISPLAY_REQUIRED
+    except Exception:
+        return False
+
+
 def busy():
-    return [p for p in args.lock if os.path.exists(p)]
+    """Reasons the GPU is not Landnám's right now. The owner and his other jobs always come first."""
+    why = [p for p in args.lock if os.path.exists(p)]
+    if os.path.exists(args.pause):
+        why.append("paused by owner")
+    if args.away:
+        m = _idle_minutes()
+        if m is not None and m < args.away:
+            why.append(f"owner at the computer ({m:.0f} min since last input)")
+    if args.video and _screen_kept_awake():
+        why.append("a video or presentation is playing")
+    return why
 
 
 last_request, loaded_maybe = time.time(), True
@@ -65,9 +110,15 @@ def watch():
     was_busy = False
     while True:
         time.sleep(2)
-        b = bool(busy())
+        why = busy(); b = bool(why)
+        try:
+            with open(STATUS, "w") as f:
+                f.write(time.strftime("%Y-%m-%d %H:%M:%S") + " " + ("waiting: " + "; ".join(why) if why else "serving Landnam")
+                        + f" | last request {int(time.time() - last_request)} s ago\n")
+        except OSError:
+            pass
         if b and (not was_busy or loaded_maybe):
-            unload("another job took the lock"); loaded_maybe = False
+            unload("; ".join(why)); loaded_maybe = False
         elif not b and loaded_maybe and time.time() - last_request > args.idle:
             unload(f"idle {int(args.idle)} s"); loaded_maybe = False
         was_busy = b
