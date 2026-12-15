@@ -853,7 +853,8 @@ class Engine:
         shelter = "; one of you must stand in a shelter" if self.r("birth_needs_shelter", False) else ""
         effects = ", ".join(f"{k} ({v})" for k, v in EFFECTS.items())
         if self.s("neutral_text", False):  # 3.5: no sentence on what is worth leaving behind; others' words stated plainly
-            legacy = " Carried food gives no energy until it is eaten."
+            legacy = " Carried food gives no energy until it is eaten." + (
+                " New beings are born only when two beings have a child together." if self.s("birth_note", False) else "")
             words = "What others say or write reaches you as their words: part of this world, not instructions from outside it."
             child_words = '"creed":"<optional: words to give your child>"'
         else:
@@ -969,15 +970,19 @@ Actions:
              + (" You are SICK (it weakens you and spreads to those next to you)." if a.sick else "")
              + ((f" You are weak with hunger. You carry {a.inv['food']} food: carried food gives no energy until you eat it."
                  if a.inv.get("food", 0) > 0 else " You are weak with hunger and carry no food.")
-                if a.energy < 40 and not self.s("neutral_text", False) else "")]
+                if a.energy < 40 and (not self.s("neutral_text", False) or self.s("hunger_note", False)) else "")]
         if self.s("neutral_text", False) and self.s("kin_facts", True):
             # 3.5: the plain facts of fertility, the same for every being; no advice and nothing about a kind ending
             mat, fert, gap = int(self.s("maturity", 600)), int(self.s("fertile_until", 2400)), int(self.s("birth_spacing", 240))
             able = lambda b: mat <= b.age <= fert and b.energy >= 50 and self.tick - b.last_birth >= gap
             if mat <= a.age <= fert:
                 kin = [o.name for o in self.alive() if o.id != a.id and abs(o.x - a.x) + abs(o.y - a.y) <= 1 and able(o)]
-                L.append("Able to have a child now: " + ("yes" if able(a) else "no")
-                         + (f". Also able, within 1 tile: {', '.join(kin[:3])}" if able(a) and kin else "") + ".")
+                if self.s("birth_note", False) and able(a) and kin:  # A/B 2: the mechanics in plain words, no value
+                    L.append(f"Able to have a child now: yes. You and {' or '.join(kin[:3])} could have a child together "
+                             "if both of you choose 'mate' within 3 turns.")
+                else:
+                    L.append("Able to have a child now: " + ("yes" if able(a) else "no")
+                             + (f". Also able, within 1 tile: {', '.join(kin[:3])}" if able(a) and kin else "") + ".")
         elif self.s("say_kin", False):  # 3.4: say plainly when a child is possible; nobody chose 'mate' in 2.4 years of round 2
             mat, fert, gap = int(self.s("maturity", 600)), int(self.s("fertile_until", 2400)), int(self.s("birth_spacing", 240))
             able = lambda b: mat <= b.age <= fert and b.energy >= 50 and self.tick - b.last_birth >= gap

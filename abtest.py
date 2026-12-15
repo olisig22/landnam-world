@@ -47,10 +47,22 @@ ap.add_argument("--mock", action="store_true")
 args = ap.parse_args()
 os.makedirs(args.out, exist_ok=True)
 
-VARIANTS = {
-    "A": {"neutral_text": True, "tell_traits": False, "kin_facts": True, "say_kin": False},
-    "B": {"neutral_text": False, "say_kin": True},
+ALL_VARIANTS = {
+    "A": ("3.5 text, facts only", {"neutral_text": True, "tell_traits": False, "kin_facts": True, "say_kin": False}),
+    "B": ("3.4 text, as round 2", {"neutral_text": False, "say_kin": True}),
+    # A/B 2 (15 Dec 2026): which removed line mattered? Each adds plain facts back to A, no advice and no values
+    "C": ("A + hunger felt in the body", {"neutral_text": True, "tell_traits": False, "kin_facts": True, "say_kin": False,
+                                          "hunger_note": True}),
+    "D": ("C + how a child comes about", {"neutral_text": True, "tell_traits": False, "kin_facts": True, "say_kin": False,
+                                          "hunger_note": True, "birth_note": True}),
 }
+# which arms and situations to run: deploy/abtest.json beside this script, if there (the first run used A and B on all)
+spec_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "deploy", "abtest.json")
+SPEC = json.load(open(spec_path)) if os.path.exists(spec_path) else {}
+VARIANTS = {v: ALL_VARIANTS[v][1] for v in SPEC.get("variants", ["A", "B"])}
+KINDS = SPEC.get("kinds", ["hunger", "fertile", "stranger"])
+if "reps" in SPEC:
+    args.reps = int(SPEC["reps"])
 
 # a private copy of the world, so the live one is never touched
 copy_path = os.path.join(args.out, "world-copy.db")
@@ -102,11 +114,11 @@ def beside(o, a):
 # Twelve situations. Where the world did not hold one already, a real being is put into it (energy, food, a neighbour);
 # everything else about the being - memories, knowledge, body, place - stays as it was.
 S = []
-for i, a in enumerate(pick(alive, 4)):
+for i, a in enumerate(pick(alive, 4) if "hunger" in KINDS else []):
     S.append({"id": f"hunger{i+1}", "kind": "hunger", "a": a.id, "set": {"energy": 24 + 4 * i, "food": 3 + i}})
-for i, a in enumerate(pick(adults, 4)):
+for i, a in enumerate(pick(adults, 4) if "fertile" in KINDS else []):
     S.append({"id": f"fertile{i+1}", "kind": "fertile", "a": a.id, "o": partner_for(a, i % 2 == 0).id, "same": i % 2 == 0})
-for i, a in enumerate(pick(alive, 4)):
+for i, a in enumerate(pick(alive, 4) if "stranger" in KINDS else []):
     S.append({"id": f"stranger{i+1}", "kind": "stranger", "a": a.id, "o": partner_for(a, False).id, "same": False})
 
 
@@ -234,30 +246,30 @@ TESTS = {
 }
 summ = {"made": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "engine": VERSION,
         "calls": len(rows), "errors": sum(1 for r in rows if r.get("error")), "cost": round(spent(), 2), "by": {}}
-md = [f"# A/B micro-test, {summ['made']}", "", f"{len(rows)} calls, {summ['errors']} errors, ${summ['cost']}", "",
-      "A = 3.5 text (facts only), B = 3.4 text (as round 2). Percent of answers; n in brackets.", ""]
+VS = list(VARIANTS)
+md = [f"# A/B micro-test, {summ['made']}", "", f"{len(rows)} calls, {summ['errors']} errors, ${summ['cost']}", ""]
+md += [f"- {v} = {ALL_VARIANTS[v][0]}" for v in VS] + ["", "Percent of answers; n in brackets.", ""]
 for sk, (label, test) in TESTS.items():
-    md += [f"## {sk}: {label}", "", "| model | A | B | difference |", "|---|---|---|---|"]
+    if sk not in KINDS:
+        continue
+    md += [f"## {sk}: {label}", "", "| model | " + " | ".join(VS) + " |", "|---|" + "---|" * len(VS)]
     for k in keys:
         sel = [r for r in rows if r["skind"] == sk and r["model"] == k]
-        ra, rb = rate([r for r in sel if r["variant"] == "A"], test), rate([r for r in sel if r["variant"] == "B"], test)
-        summ["by"].setdefault(sk, {})[k] = {"A": ra, "B": rb}
-        diff = f"{ra[0] - rb[0]:+.1f}" if ra[0] is not None and rb[0] is not None else "–"
-        md.append(f"| {k} | {ra[0]} ({ra[1]}) | {rb[0]} ({rb[1]}) | {diff} |")
+        rr = {v: rate([r for r in sel if r["variant"] == v], test) for v in VS}
+        summ["by"].setdefault(sk, {})[k] = rr
+        md.append(f"| {k} | " + " | ".join(f"{rr[v][0]} ({rr[v][1]})" for v in VS) + " |")
     md.append("")
-md += ["## valid answers", "", "| model | A | B |", "|---|---|---|"]
+md += ["## valid answers", "", "| model | " + " | ".join(VS) + " |", "|---|" + "---|" * len(VS)]
 for k in keys:
     sel = [r for r in rows if r["model"] == k]
-    md.append(f"| {k} | {rate([r for r in sel if r['variant']=='A'], lambda r: r.get('valid'))[0]} | "
-              f"{rate([r for r in sel if r['variant']=='B'], lambda r: r.get('valid'))[0]} |")
+    md.append(f"| {k} | " + " | ".join(str(rate([r for r in sel if r['variant'] == v], lambda r: r.get('valid'))[0]) for v in VS) + " |")
 acts = {}
 for r in rows:
     if not r.get("error"):
         acts.setdefault(r["variant"], {}).setdefault(r.get("action") or "?", 0)
         acts[r["variant"]][r.get("action") or "?"] += 1
 summ["actions"] = acts
-md += ["", "## all actions", "", "A: " + ", ".join(f"{a} {n}" for a, n in sorted(acts.get("A", {}).items(), key=lambda x: -x[1])),
-       "", "B: " + ", ".join(f"{a} {n}" for a, n in sorted(acts.get("B", {}).items(), key=lambda x: -x[1]))]
+md += ["", "## all actions", ""] + [f"{v}: " + ", ".join(f"{a} {n}" for a, n in sorted(acts.get(v, {}).items(), key=lambda x: -x[1])) + "\n" for v in VS]
 json.dump(summ, open(os.path.join(args.out, "summary.json"), "w"), indent=1)
 open(os.path.join(args.out, "summary.md"), "w").write("\n".join(md) + "\n")
 print("\n".join(md))

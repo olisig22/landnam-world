@@ -147,3 +147,6 @@ tries out. Two rule-based yardsticks exist for the lab: `tinker` (tries pairings
 
 ### Looks (from engine 3.5)
 New worlds draw each kind's body so that no two kinds share most of their outline (form, legs, eyes, head), and give each kind a colouring: deep, two-tone, plain, pale or bellied (`tone`, inherited, never described to the beings). The pages draw a kind-wide style of legs, eyes and head from the hue. Over 200 sample worlds, look-alike pairs fell from 2.5 to 0.3 per world. Worlds from before 3.5 have no `tone` and are drawn plain.
+
+### A/B test 2 (15 Dec 2026)
+After A/B 1 showed that with the 3.5 text most kinds stopped eating when hungry and none chose to have a child, two plain facts can be put back, each off by default: `hunger_note` (the body's "You are weak with hunger. You carry N food: carried food gives no energy until you eat it." below 40 energy, as in 3.4) and `birth_note` (the rule "New beings are born only when two beings have a child together." and, when a child is possible, "You and X could have a child together if both of you choose 'mate' within 3 turns."). Neither says what is worth doing; "without children a kind ends" stays out. A/B 2 runs A (3.5), C (A + hunger_note), D (C + birth_note) and B (3.4) on the hunger and fertility situations, 1,440 calls (deploy/abtest.json).
