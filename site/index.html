@@ -258,7 +258,7 @@ function drawHero(){ const h=document.getElementById("beings"); h.innerHTML=pool
 drawHero();
 (async()=>{ try{ const f=await (await fetch("/api/featured")).json(); if(!f.name) return;
   document.getElementById("onehead").textContent="One of them, today"; if(window.pxReady) setTimeout(pixAll,0);
-  const more=(Array.isArray(f.more)&&f.more.length?f.more:[]).filter(b=>b.kind!=f.kind);
+  const more=(Array.isArray(f.more)&&f.more.length?f.more:POOL0).filter(b=>b.kind!=f.kind);  // until the server sends the others, the 15 Dec snapshot fills in
   pool=[f,...shuffle(more)]; poolFrom=`${f.world} on ${f.date}`; document.getElementById("morelbl").textContent="Swipe or tap: one of each kind, "+f.world+".";
   buildStrip(0); drawHero();
 } catch{} })();
