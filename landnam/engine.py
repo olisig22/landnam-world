@@ -11,7 +11,14 @@ import random
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
-from .craft import NATURES, PROCESSES, SYL as CSYL, USES, Craft, hf, words
+from .craft import NATURES, PROCESSES, SYL as CSYL, USES, Craft, hf
+from .craft4 import POWERS, Craft4, describe, words4 as words
+
+USES = dict(USES, **POWERS)
+# 4.0: which power of a carried thing answers each physical effect the engine asks about
+P4 = {"gather_food": "reach", "gather_wood": "edge", "gather_stone": "edge", "force": "edge", "defense": "guard",
+      "carry": "bear", "travel": "glide", "cross_water": "float", "dig": "delve", "metabolism": "warm",
+      "healing": "mend", "vision": "glow", "record": "mark", "signal": "call"}
 from .llm import Model, parse_json
 from .world import DIRS, EXTRA_MOVE_COST, Tile, _h, gen_tile, sea
 
@@ -299,7 +306,9 @@ class Engine:
                             key=lambda c: (math.hypot(c[0] - sx, c[1] - sy), c), default=self.salt)
         self.pool = ThreadPoolExecutor(max_workers=int(self.sim.get("parallel", 8)))
         self.pool_models = ThreadPoolExecutor(max_workers=max(1, len(self.models)))
-        self.craft = Craft(self.seed)
+        self.phys4 = int(self.r("physics", 3)) == 4  # 4.0: powers instead of uses, assembly, a land that remembers
+        self.version = "4.0" if self.phys4 else VERSION
+        self.craft = (Craft4 if self.phys4 else Craft)(self.seed)
         self.discovery = bool(self.r("discovery", True))  # v3: abilities come only from what beings manage to make
         self.words = dict(self.craft.words) if self.r("strange_names", self.discovery) else {}
         self._back = {v: k for k, v in self.words.items()}
@@ -309,7 +318,7 @@ class Engine:
         self._load()
         # which engine and which exact rule text this world ran with, so every decision can be traced to its prompt
         self.db.execute("INSERT OR REPLACE INTO meta VALUES('rules_' || ?, ?)",
-                        (hashlib.sha1(self._rules.encode()).hexdigest()[:12], json.dumps({"engine": VERSION, "rules": self._rules})))
+                        (hashlib.sha1(self._rules.encode()).hexdigest()[:12], json.dumps({"engine": self.version, "rules": self._rules})))
         self.db.commit()
         self.mats = {m["name"]: m for m in self.craft.base.values()}  # every material by the name it goes by
         self.mats.update({m["name"]: m for m in self.ws.setdefault("made", {}).values()})
@@ -436,6 +445,7 @@ class Engine:
                        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(x,y) DO UPDATE SET food=excluded.food,"
                        "wood=excluded.wood,stone=excluded.stone,ore=excluded.ore,relic=excluded.relic,"
                        "structure=excluded.structure,owner=excluded.owner,text=excluded.text,stock=excluded.stock,"
+                       "biome=excluded.biome,cap=excluded.cap,"
                        "upd=excluded.upd",
                        [self.tiles[k].to_row() + (self.tick, self.tick) for k in self.dirty])
         rows = [self.agents[i] for i in self.touched if i in self.agents]
@@ -488,7 +498,7 @@ class Engine:
                                             for k, m in self.models.items()})),
                      ("name", self.cfg.get("world", {}).get("name", "Landnám")),
                      ("year_length", self.Y()), ("winter_length", int(self.s("winter_length", 30))),
-                     ("mode", self.mode), ("version", VERSION), ("tell_traits", int(not self.s("neutral_text", False) or bool(self.s("tell_traits", False)))), ("heartbeat", int(__import__("time").time())),
+                     ("mode", self.mode), ("version", self.version), ("tell_traits", int(not self.s("neutral_text", False) or bool(self.s("tell_traits", False)))), ("heartbeat", int(__import__("time").time())),
                      ("status", ""), ("tick_seconds", self.s("tick_seconds", 30)),
                      ("prompt_hash", hashlib.sha1(self.system_prompt().encode()).hexdigest()[:12]),
                      ("config", json.dumps({k: v for k, v in self.cfg.items()}, default=str))):
@@ -516,7 +526,20 @@ class Engine:
     def alive(self):
         return [a for a in self.agents.values() if a.alive]
 
+    def power(self, a, name):
+        """4.0: the strongest power of that name among what a being carries (a magnitude, 0 if none)."""
+        return max([m["pw"].get(name, 0) for k, n in a.inv.items() if n > 0 and (m := self.mats.get(k)) and m.get("pw")],
+                   default=0)
+
+    def land(self, x, y, make=False):
+        """4.0: what has been done to a place and stays done (fert, taint, paved, fill, scorched)."""
+        L = self.ws.setdefault("land", {})
+        k = f"{x},{y}"
+        return L.setdefault(k, {}) if make else L.get(k, {})
+
     def bonus(self, a, effect):
+        if self.phys4:
+            return int(self.power(a, P4.get(effect, effect)) + 0.5)
         known = max([self.techs[i]["level"] for i in a.techs
                      if i in self.techs and self.techs[i]["effect"] == effect], default=0)
         held = max([m["tier"] for k, n in a.inv.items() if n > 0 and (m := self.mats.get(k))
@@ -563,6 +586,8 @@ class Engine:
         m = self.mats.get(name)
         if not m:
             return ""
+        if self.phys4:
+            return words(m["nat"]) + ("; " + describe(m["pw"]) if m.get("pw") else "")
         return words(m["nat"]) + (f"; {USES[m['use']]}" if m["use"] else "")
 
     def skill(self, a, key):
@@ -572,7 +597,7 @@ class Engine:
         return 3 + min(3, self.bonus(a, "vision"))
 
     def cap(self, a):
-        return 20 + 10 * self.bonus(a, "carry")
+        return 20 + (int(10 * self.power(a, "bear")) if self.phys4 else 10 * self.bonus(a, "carry"))
 
     def load(self, a):
         return sum(a.inv.values())
@@ -884,9 +909,9 @@ Each turn reply with ONE JSON object and nothing else:
 {{"action": "<one action>", ...its arguments, "thought": "<optional: what you intend and why, 1-2 sentences; no one in the world sees this>"}}
 Optional extra keys, usable with any action: "say" (heard by all within 4 tiles), "whisper_to" + "whisper" (one being within 2 tiles), "remember" (a note to your future self), "goal" (your current aim in life, in your own words), "opinion_of" + "opinion" (your private view of someone), "plan" (a list of up to {int(self.s('max_plan', 6))} further simple steps to carry out on the following turns without being asked again, e.g. [{{"action":"move","dir":"n"}},{{"action":"gather","what":"wood"}}]; allowed in a plan: move, gather, eat, rest, search, take, put. The plan stops by itself as soon as anyone comes or goes, anyone speaks to you, something is done to you, a step fails or you grow weak).
 Actions:
- move {{"dir":"n|s|e|w"}} - rough ground costs extra energy; water cannot be crossed unaided
+ move {{"dir":"n|s|e|w"{',"n":k' if self.phys4 else ''}}} - rough ground costs extra energy; water cannot be crossed unaided{'; n is how many tiles, for a being that carries something letting it cover more than one in a turn' if self.phys4 else ''}
  gather {{"what":"food|wood|stone|ore|salt"}} - from the tile you stand on; practice makes you better at it
- eat - eat carried food (+{self.s('food_energy', 8)} energy each){'; {"what":name} eats some other thing you carry, if it can be eaten' if self.discovery else ''}
+ eat - eat carried food (+{self.s('food_energy', 8)} energy each){'; {"what":name} eats some other thing you carry, whatever that does to you' if self.phys4 else '; {"what":name} eats some other thing you carry, if it can be eaten' if self.discovery else ''}
  search - examine ruins you stand on
  give {{"to":name,"what":item,"n":k}} - hand over anything you carry (within 1 tile)
 {takes}
@@ -907,6 +932,32 @@ Actions:
                     '(twice the level; later also ore), and each new level builds on what you already know, without limit. '
                     'With effect none (a custom, rite, craft, game, office, idea, anything) it costs nothing. Either way it '
                     'becomes a named thing that can be taught, and is lost if everyone who knows it dies')
+        if self.phys4:
+            return ('work {"a":thing,"b":thing,"how":"mix|heat|shape|soak","name":"<what to call the result, optional>"} - work '
+                    'two different things you carry together; one of each is used up. Every thing has a nature you can sense '
+                    'when you hold it (hard, burns, sticky, wet, light, nourishing, volatile, potent, bright). What comes of '
+                    'working two things together, if anything, follows from their natures by rules that never change and that '
+                    'nobody has told anyone - they can only be found out by trying, remembering and telling others. Things made '
+                    'this way can be worked further, without end. What a made thing does follows from what it is like, and the '
+                    'further a thing stands from the raw land the more strongly it does it. Nobody has listed what can be made '
+                    'or what it would be for. Until someone has made a thing to write with, no words can be put on any place. '
+                    'What a carried thing does, it does for the one who carries it; it can be given, taken, kept and lost like '
+                    'anything else. How to make it is knowledge that can be taught, and is lost if everyone who knows it dies. '
+                    'Other things than those named above lie on the land in places, and stranger ones far away and deep down\n'
+                    ' assemble {"parts":[thing,thing],"name":"<what to call the result, optional>"} - put two to five different '
+                    'worked things you carry together into one larger thing; the parts are used up. What the whole does follows '
+                    'from its parts. It can itself be a part of something larger. Not every set of parts holds together\n'
+                    ' release {"what":thing,"dir":"<optional n|s|e|w>"} - let one thing you carry loose on the tile you stand on, '
+                    'or on the next tile in a direction. It is used up. What that does to the place and to whoever is there, if '
+                    'anything, follows from what the thing is like. The land stays changed\n'
+                    ' dig - bring up what lies deep under you, if you carry something that lets you\n'
+                    ' add {"what":thing,"n":k} - add wood, stone, ore or made things you carry to the place you stand on. A '
+                    'place that many have added to grows greater: a greater shelter also shelters those standing near it, a '
+                    'greater growing place yields more, a greater holding place keeps food longer; any place may be made great '
+                    'for its own sake. It takes far more than one being can carry\n'
+                    ' invent {"name":"...","idea":"<what it is>"} - create a custom, rite, game, office, idea or anything else '
+                    'that is not a physical thing. It costs nothing, can be taught and adopted, and is lost if everyone who '
+                    'knows it dies. No physical ability can be had this way')
         return ('work {"a":thing,"b":thing,"how":"mix|heat|shape|soak","name":"<what to call the result, optional>"} - work '
                 'two different things you carry together; one of each is used up. Every thing has a nature you can sense '
                 'when you hold it (hard, burns, sticky, wet, light, nourishing). What comes of working two things together, '
@@ -947,6 +998,23 @@ Actions:
             bits.append(("kept here: " if sfn(t) == "hold" else "lying here: ") + goods)
         if t.text:
             bits.append(f'writing: "{t.text}"')
+        if self.phys4 and (mem := self.land(t.x, t.y)):
+            if mem.get("taint", 0) > self.tick:
+                bits.append("the ground is fouled")
+            if mem.get("fert", 0) >= .2:
+                bits.append("the ground is richer than it was")
+            elif mem.get("fert", 0) <= -.2:
+                bits.append("the ground is poorer than it was")
+            if mem.get("scorched"):
+                bits.append("burnt over")
+            if mem.get("broken"):
+                bits.append("broken open")
+            if mem.get("paved", 0) >= 10:
+                bits.append("laid with hard things, easy to cross")
+            if t.biome == "water" and mem.get("fill", 0) > 0:
+                bits.append("partly filled in")
+            if mem.get("made_ground"):
+                bits.append("ground made by filling water in")
         if self.in_ash(t.x, t.y):
             bits.append("buried in ash")
         elif self.in_drought(t.x, t.y):
@@ -1100,7 +1168,8 @@ Actions:
         customs = [t["name"] for o in near for i in o.techs if (t := self.techs.get(i)) and t["effect"] == "none"
                    and i not in a.techs]
         ctx = {"customs": customs, "a": a, "here": here, "near": near, "tick": self.tick, "proposals": proposals,
-               "tech_names": tech_names, "mats": set(self.mats) if self.discovery else set(), "food_dir": food_dir, "winter": self.winter(),
+               "tech_names": tech_names, "mats": set(self.mats) if self.discovery else set(),
+               "worked": {k for k, m in self.mats.items() if m["tier"] >= 1} if self.phys4 else set(), "food_dir": food_dir, "winter": self.winter(),
                "tiles": self.tile, "shelter_dir": shelter_dir, "fn": sfn,
                "adult": int(self.s("maturity", 600)) <= a.age <= int(self.s("fertile_until", 2400))
                and self.tick - a.last_birth >= int(self.s("birth_spacing", 240))}
@@ -1283,6 +1352,20 @@ Actions:
         dx, dy = DIRS.get(clip(d.get("dir"), 5).lower()[:1], (0, 0))
         if not (dx or dy):
             return self.no("You did not move (direction must be n, s, e or w).")
+        if self.phys4:  # some carried things let their bearer cover more ground in one turn
+            want, can = max(1, self._n(d, "n", 1)), 1 + int(self.power(a, "glide") // 1.5)
+            went = 0
+            for _ in range(min(want, can)):
+                t = self.tile(a.x + dx, a.y + dy)
+                if t.biome == "water" and not self.bonus(a, "cross_water"):
+                    if went:
+                        break
+                    return self.no("Water blocks the way. You have no means of crossing it.")
+                paved = int(self.land(t.x, t.y).get("paved", 0) // 10)
+                a.energy -= max(0, EXTRA_MOVE_COST[t.biome] - self.bonus(a, "travel") - paved)
+                a.x, a.y = t.x, t.y
+                went += 1
+            return f"You covered {went} tiles." if went > 1 else ""
         t = self.tile(a.x + dx, a.y + dy)
         if t.biome == "water" and not self.bonus(a, "cross_water"):
             return self.no("Water blocks the way. You have no means of crossing it.")
@@ -1312,11 +1395,29 @@ Actions:
     def do_eat(self, a, d):
         fe = int(self.s("food_energy", 8))
         what = clip(d.get("what"), 24).lower()
-        rations = [k for k, n in a.inv.items() if n > 0 and (m := self.mats.get(k)) and m["use"] == "ration"]
+        rations = [k for k, n in a.inv.items() if n > 0 and (m := self.mats.get(k))
+                   and (m["use"] == "ration" or m.get("pw", {}).get("feed"))]
+        if self.phys4 and what and what != "food" and what not in rations and a.inv.get(what, 0) > 0 and (m := self.mats.get(what)):
+            # anything can be put in the mouth; what it does follows from what it is like
+            a.inv[what] -= 1
+            bad = m.get("pw", {}).get("foul", 0) or (0.6 if m["nat"].get("potent", 0) >= .6 and not m.get("pw", {}).get("mend") else 0)
+            good = m.get("pw", {}).get("mend", 0)
+            if bad:
+                a.hp -= int(4 * bad + .5)
+                self.log("work", a.id, f"{a.name} ate {what} and was sickened by it.", imp=1)
+                if a.hp <= 0:
+                    self.die(a, f"ate {what}")
+                    return ""
+                return f"You ate 1 {what}. It sickens you: you lost {int(4 * bad + .5)} health."
+            if good:
+                a.hp = min(30, a.hp + int(3 * good + .5))
+                return f"You ate 1 {what}. You feel your body mend."
+            return f"You ate 1 {what}. It does nothing for you."
         if what in rations or (rations and not what and a.inv.get("food", 0) <= 0):
             k = what if what in rations else rations[0]
             a.inv[k] -= 1
-            a.energy = min(100, a.energy + int(fe * (1.5 + 0.5 * self.mats[k]["tier"])))
+            m = self.mats[k]
+            a.energy = min(100, a.energy + int(fe * (1 + m["pw"]["feed"] if m.get("pw", {}).get("feed") else 1.5 + 0.5 * m["tier"])))
             return f"You ate 1 {k}."
         if a.inv.get("food", 0) <= 0:
             return self.no("You have nothing you can eat.")
@@ -1535,7 +1636,8 @@ Actions:
         self._attempt(a, ka, kb, how, "made", m, new)
         a.inv[name] = a.inv.get(name, 0) + 1
         recipe = f"{how} {ka} with {kb}"
-        desc = words(m["nat"]) + (f". Its use: {USES[m['use']]}" +
+        desc = words(m["nat"]) + (". What it does: " + describe(m["pw"]) if m.get("pw") else ". It has shown no use of its own yet") \
+            if self.phys4 else words(m["nat"]) + (f". Its use: {USES[m['use']]}" +
                                   (" (for whoever carries it)" if m["shaped"] or m["use"] in ("warmth", "healing", "signal", "record")
                                    else "") if m["use"] else ". It has shown no use of its own yet")
         # the way of making it is knowledge: it can be taught, and is lost if all who know it die
@@ -1577,6 +1679,178 @@ Actions:
                         "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (self.tick, a.id, a.model, x, y, how, outcome, (res or {}).get("name", ""), (res or {}).get("tier", 0),
                          (res or {}).get("use", ""), int(new), prev[0] if prev else "", knew, self.skill(a, "work")))
+
+    def do_assemble(self, a, d):
+        """4.0: put 2-5 worked things together into one larger thing. What it does follows from its parts."""
+        if not self.phys4:
+            return self.no("That is not something you can do.")
+        parts = d.get("parts") if isinstance(d.get("parts"), list) else []
+        names = [self._back.get(clip(k, 24).lower().strip(), clip(k, 24).lower().strip()) for k in parts][:6]
+        need = {k: names.count(k) for k in names}
+        if len(names) < 2 or any(k not in self.mats or a.inv.get(k, 0) < n for k, n in need.items()):
+            lack = [k for k, n in need.items() if a.inv.get(k, 0) < n]
+            return self.no("To put things together you must carry every part"
+                           + (f"; you lack {', '.join(lack)}" if lack else "") + ".")
+        res, why = self.craft.assemble([self.mats[k] for k in names])
+        if res is None and not why.startswith("The parts do not hold"):
+            return self.no(why)
+        for k in names:
+            a.inv[k] -= 1
+        a.energy -= 2
+        a.skills["work"] = a.skills.get("work", 0) + 1
+        how = "assemble " + " + ".join(sorted(names))
+        if res is None:
+            self.log("work", a.id, f"{a.name} tried to put {', '.join(names)} together; it did not hold.", imp=1)
+            return f"You put the {', '.join(names)} together. {why} They are used up."
+        made = self.ws.setdefault("made", {})
+        new = res["id"] not in made
+        if new:
+            name, j = clip(d.get("name"), 24).lower().strip(), 0
+            while not name or name in self.mats or not name.replace(" ", "").replace("-", "").isalnum():
+                name = "".join(CSYL[int(hf(self.seed, "made", res["id"], j, i) * len(CSYL))] for i in range(2 + j % 2))
+                j += 1
+            res.update(name=name, by=a.id, tick=self.tick, people=a.model, use=max(res["pw"], key=res["pw"].get) if res["pw"] else "")
+            made[res["id"]] = res
+            self.mats[name] = res
+        m = made[res["id"]]
+        name = m["name"]
+        a.inv[name] = a.inv.get(name, 0) + 1
+        desc = "What it does: " + describe(m["pw"]) if m["pw"] else "It has shown no use of its own yet"
+        tech = next((t for t in self.techs.values() if t.get("recipe") == res["id"]), None)
+        if tech is None:
+            tech = {"id": self.next_tech, "name": name, "idea": f"To make {name}: {how}. {desc}.", "effect": "none", "level": 0,
+                    "inventor": a.id, "tick": self.tick, "recipe": res["id"], "how": how, "use": m["use"], "tier": m["tier"]}
+            self.next_tech += 1
+            self.techs[tech["id"]] = tech
+            self.db.execute("INSERT OR REPLACE INTO techs VALUES(?,?)", (tech["id"], json.dumps(tech)))
+        if tech["id"] not in a.techs:
+            a.techs.append(tech["id"])
+            self.db.execute("INSERT INTO learned VALUES(?,?,?,?,?,?)", (self.tick, a.id, a.model, res["id"], "own", 0))
+        if new:
+            self.remember_life(a, f"Put together {name}.")
+            self.log("invent", a.id, f"{a.name} put something new together: {name} ({how}) - {desc}.")
+            self.first("assembly", a.id, f"a thing is put together from made parts: {name}, by {a.name}.")
+            if any(self.mats[k].get("parts") for k in names):
+                self.first("assembly2", a.id, f"a thing is put together from things that were themselves put together: {name}, by {a.name}.")
+            self.witness(a.x, a.y, f"{a.name} puts {', '.join(names)} together and something new comes of it: {name}.",
+                         exclude=(a.id,), radius=2)
+        else:
+            self.log("work", a.id, f"{a.name} put together {name}.", imp=1)
+        return f"You put the {', '.join(names)} together and get 1 {name}. {desc}."
+
+    def do_release(self, a, d):
+        """4.0: let a carried thing loose on the land. What happens follows from what the thing is like."""
+        if not self.phys4:
+            return self.no("That is not something you can do.")
+        what = clip(d.get("what"), 24).lower().strip()
+        m = self.mats.get(what)
+        if not m or a.inv.get(what, 0) < 1:
+            return self.no(f"You carry no {what or 'such thing'}.")
+        dx, dy = DIRS.get(clip(d.get("dir"), 5).lower()[:1], (0, 0))
+        t = self.tile(a.x + dx, a.y + dy)
+        a.inv[what] -= 1
+        fx = self.craft.loose(m.get("pw", {}))
+        mem, told, seen = self.land(t.x, t.y, True), [], []
+        where = "where you stand" if not (dx or dy) else "on the next tile"
+        # the ground
+        if t.biome == "water":
+            if fx["fills"] > 0:
+                mem["fill"] = round(mem.get("fill", 0) + fx["fills"], 1)
+                if mem["fill"] >= 40:
+                    t.biome, t.cap = "plains", 0
+                    mem["made_ground"] = 1
+                    told.append("It stays, and with what was there before the water is filled in: there is ground now.")
+                    self.log("build", a.id, f"{a.name} filled water in at ({t.x},{t.y}); it can be walked now.", x=t.x, y=t.y, imp=2)
+                    self.first("made_ground", a.id, f"water is turned into ground that can be walked, by {a.name}.")
+                else:
+                    told.append("It sinks and stays. The water is a little less deep there.")
+        else:
+            if fx["fills"] > 0 and not fx["harm"]:
+                mem["paved"] = round(mem.get("paved", 0) + fx["fills"], 1)
+                told.append("It lies where it fell and stays." + (" The ground there is easier to cross now." if mem["paved"] >= 10 else ""))
+                if mem["paved"] >= 10:
+                    self.first("paved", a.id, f"ground is laid so that it is easier to cross, by {a.name}.")
+            if fx["fertile"]:
+                mem["fert"] = round(max(-1, mem.get("fert", 0) + fx["fertile"]), 2)
+                told.append("The ground takes it in. More will grow there." if fx["fertile"] > 0 else "The ground there is the poorer for it.")
+                if fx["fertile"] > 0:
+                    self.first("enrich", a.id, f"ground is made to grow more than it did, by {a.name}.")
+            if fx["tainted"]:
+                mem["taint"] = max(mem.get("taint", 0), self.tick) + fx["tainted"]
+                t.food = 0
+                told.append("It fouls the ground. What grew there is spoiled.")
+                self.first("foul", a.id, f"ground is fouled by something made, by {a.name}.")
+            if fx["burns"] and (t.biome == "forest" or t.wood):
+                if t.biome == "forest":
+                    t.biome, t.cap = "plains", max(t.cap, 3)
+                t.wood, t.food = 0, 0
+                mem["scorched"] = self.tick
+                told.append("What grew there burns off. Open ground is left.")
+                seen.append("fire takes what grew there")
+                self.first("burn", a.id, f"what grows on the land is burnt off by something made, by {a.name}.")
+            if fx["opens"] and t.biome in ("hills", "mountain"):
+                dist = min((math.hypot(t.x - hx, t.y - hy) for hx, hy in self.homes.values()), default=0)
+                deep = self.craft.raw_at(t.x, t.y, t.biome, dist, False)[1]
+                for k in deep:
+                    t.stock[k] = t.stock.get(k, 0) + fx["opens"]
+                t.stone += 2 * fx["opens"]
+                mem["broken"] = self.tick
+                told.append("The ground breaks open" + (f" and throws up {', '.join(deep)}." if deep else "; more of the same lies loose."))
+                self.first("break", a.id, f"the land is broken open by something made, by {a.name}.")
+            if fx["breaks"] and t.structure:
+                w = self.ws.setdefault("works", {}).setdefault(f"{t.x},{t.y}", {"pts": 0, "by": {}})
+                nm = sname(t)
+                if fx["breaks"] > w["pts"] + 4:
+                    t.structure, t.owner, t.text = "", 0, ""
+                    self.ws["works"].pop(f"{t.x},{t.y}", None)
+                    told.append(f'The place "{nm}" is destroyed.')
+                    seen.append(f'the place "{nm}" is destroyed')
+                    self.log("attack", a.id, f'{a.name} destroyed the place "{nm}" at ({t.x},{t.y}) with {what}.', x=t.x, y=t.y, imp=3)
+                    self.first("raze", a.id, f'a place is destroyed by something made: "{nm}", by {a.name}.')
+                else:
+                    w["pts"] = max(0, w["pts"] - fx["breaks"])
+                    told.append(f'The place "{nm}" is damaged.')
+                    seen.append(f'the place "{nm}" is damaged')
+        self.dirty.add((t.x, t.y))
+        # the living
+        if fx["harm"]:
+            struck = []
+            for o in list(self.alive()):
+                dd = max(abs(o.x - t.x), abs(o.y - t.y))
+                if dd > fx["reach"]:
+                    continue
+                dmg = max(0, (fx["harm"] if dd == 0 else fx["harm"] // 2) - 3 * self.bonus(o, "defense"))
+                if dmg <= 0:
+                    continue
+                o.hp -= dmg
+                self.touched.add(o.id)
+                struck.append(o.name)
+                if o.id != a.id:
+                    self.relate(o, a, "harm")
+                    self.act("attack", a, o)
+                if o.hp <= 0:
+                    if o.id != a.id:
+                        a.kills += 1
+                        self.act("kill", a, o)
+                        self.remember_life(a, f"Killed {o.name}.")
+                    self.die(o, f"killed by {what} let loose by {a.name}" if o.id != a.id else f"killed by {what} it let loose")
+                elif o.id != a.id:
+                    self.tell(o, f"{a.name} let something loose and it struck you! You lost {dmg} health ({o.hp} left).")
+            if struck:
+                told.append("It harms " + ", ".join("you" if n == a.name else n for n in struck) + ".")
+                self.log("attack", a.id, f"{a.name} let {what} loose at ({t.x},{t.y}); it harmed {', '.join(struck)}.", x=t.x, y=t.y, imp=2)
+                self.first("loosed_harm", a.id, f"something made is let loose and harms the living, by {a.name}.")
+            seen.append("it goes off with force")
+        if not told:
+            self.log("work", a.id, f"{a.name} let {what} loose at ({t.x},{t.y}); nothing came of it.", imp=1)
+            return f"You let the {what} loose {where}. Nothing much comes of it. It is used up."
+        if not any(k == "attack" for k in ()):
+            self.log("work", a.id, f"{a.name} let {what} loose at ({t.x},{t.y}): {' '.join(told)}", x=t.x, y=t.y, imp=1)
+        self.first("release", a.id, f"a made thing is let loose and changes the land, by {a.name}.")
+        if a.alive:
+            self.witness(a.x, a.y, f"{a.name} lets something loose {'here' if not (dx or dy) else 'nearby'}"
+                         + (": " + "; ".join(seen) if seen else "") + ".", exclude=(a.id,), radius=4 + fx["reach"])
+        return f"You let the {what} loose {where}. " + " ".join(told)
 
     def do_dig(self, a, d):
         if not self.discovery or not self.bonus(a, "dig"):
@@ -1956,6 +2230,11 @@ Actions:
                 self.bump(a.model, "reflex")
                 if self.s("neutral_text", False):  # 3.5: shown as help given by the world, not as the being's choice
                     self.log("reflex", a.id, f"{a.name} was close to starving; the body ate 1 food (help from the world, not a choice).")
+            if self.phys4 and self.land(a.x, a.y).get("taint", 0) > self.tick and self.tick % 3 == 0:
+                a.hp -= 1  # fouled ground sickens whoever stays on it
+                if a.hp <= 0:
+                    self.die(a, "fouled ground")
+                    continue
             if a.hp <= 0:
                 self.die(a, "sickness")
             elif a.energy <= 0:
@@ -1967,7 +2246,14 @@ Actions:
             rate = regrow * (4 + 2 * self.great(t) if sfn(t) == "grow" else 1) * (0.12 if winter else 1)
             if (self.ws.get("drought") or self.ws.get("ash")) and self.in_drought(t.x, t.y):
                 rate *= 0.1
-            if t.cap and t.food < t.cap and self.rng.random() < rate:
+            cap = t.cap
+            if self.phys4 and (mem := self.land(t.x, t.y)):
+                if mem.get("taint", 0) > self.tick:
+                    rate = 0
+                f = mem.get("fert", 0)
+                rate *= max(0.05, 1 + f)
+                cap = max(0, int(round(t.cap * max(0, 1 + f)))) if t.cap else (int(f * 3) if f >= .34 and t.biome != "water" else 0)
+            if cap and t.food < cap and self.rng.random() < rate:
                 t.food += 1
                 self.dirty.add((t.x, t.y))
             elif t.biome == "forest" and t.wood < 5 and self.rng.random() < 0.01:
@@ -1975,7 +2261,7 @@ Actions:
                 self.dirty.add((t.x, t.y))
             if t.stock.get("food"):  # food left lying rots; in a holding place salt preserves it
                 keeper = next((k for k, n in t.stock.items() if n > 0 and (m := self.mats.get(k))
-                               and m["use"] == "preserve"), None) if sfn(t) == "hold" else None
+                               and (m["use"] == "preserve" or m.get("pw", {}).get("keep"))), None) if sfn(t) == "hold" else None
                 if keeper:
                     if self.rng.random() < 0.01:
                         t.stock[keeper] -= 1

@@ -159,7 +159,7 @@ class Craft4(Craft):
         nat = {k: round(min(1, max(0, v + (hf(key, k) - .5) * .25)), 2) for k, v in m.items()}
         shaped = process == "shape"
         return {"id": "y" + hashlib.sha1(key.encode()).hexdigest()[:8], "tier": tier, "nat": nat, "shaped": shaped,
-                "pw": powers(nat, tier, shaped), "use": "", "from": [ins[0]["id"], ins[1]["id"]], "how": process}, ""
+                "pw": (pw := powers(nat, tier, shaped)), "use": max(pw, key=pw.get) if pw else "", "from": [ins[0]["id"], ins[1]["id"]], "how": process}, ""
 
     def assemble(self, parts):
         """Put 2-5 worked things together into one larger thing. Returns (None, reason) or (thing, "").

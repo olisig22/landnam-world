@@ -16,13 +16,17 @@ Gate: 28 December. 4.0 opens the world only if it passes; otherwise the world op
 - `landnam/craft4.py`: nine natures (adds volatile, potent, bright), powers as magnitudes instead of a list of
   uses, `assemble` (2-5 parts, nestable), `loose` (what a thing does to a place). Sampled over 40 worlds.
 
+- Engine (`physics = 4` under `[rules]`): powers drive every effect, actions `assemble` and `release`, land memory
+  (richer, poorer, fouled, burnt, broken open, laid, filled in), several tiles per turn with glide, anything can be
+  eaten. Mock run of 1,500 turns passes; 3.5 runs give the same end state on this branch.
+
 ## To do, in order
 
-1. Engine switch `physics: 4` in config: use Craft4, `bonus()` reads powers (floor of magnitude), text shown
+1. (done) Engine switch `physics: 4` in config: use Craft4, `bonus()` reads powers (floor of magnitude), text shown
    to beings uses `describe()`.
-2. Actions `assemble` and `release` (with optional direction for water). Rules text for both, neutral.
-3. Tile memory: fertile, tainted_until, opened, paved, fill points; persisted; shown in what a being sees.
-4. Movement: glide gives extra ground per turn; float crosses water; bear scales carrying.
+2. (done) Actions `assemble` and `release` (with optional direction for water). Rules text for both, neutral.
+3. (done) Tile memory: fertile, tainted_until, opened, paved, fill points; persisted; shown in what a being sees.
+4. (done) Movement: glide gives extra ground per turn; float crosses water; bear scales carrying.
 5. Places built from made things: a place's powers come from what was added (workshop, path, crossing).
 6. Population: remove max_population; fixed calls per kind per turn, the rest follow their own plans.
 7. Long pressures: slow climate drift, depletion of often-gathered tiles.

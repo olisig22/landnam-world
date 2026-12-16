@@ -273,6 +273,12 @@ def mock_reply(ctx, style="mixed"):
             return act(action="take", what=rnd.choice(lying), n=1)
         # Two yardsticks for the measurements: "tinker" tries pairings blindly, "tinker_new" never repeats one.
         eager = 0.3 if style.startswith("tinker") else 0.04 + 0.08 * t["curiosity"]
+        worked = sorted(k for k in carried if k in (ctx.get("worked") or ()))
+        if worked and a.energy > 40 and rnd.random() < eager:  # 4.0 stand-in: put things together, let things loose
+            if len(worked) >= 2 and rnd.random() < 0.6:
+                return act(action="assemble", parts=rnd.sample(worked, min(len(worked), rnd.randint(2, 3))))
+            if rnd.random() < 0.5:
+                return act(action="release", what=rnd.choice(worked), dir=rnd.choice(("", "n", "s", "e", "w")))
         if len(carried) >= 2 and q < eager and a.energy > 40:
             x, y = rnd.sample(carried, 2)
             how = rnd.choice(("mix", "heat", "shape", "soak"))
