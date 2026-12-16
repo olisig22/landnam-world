@@ -32,6 +32,8 @@ reflex_eat = true
 neutral_text = true     # no "what outlives you", others' words stated plainly, no hunger advice, creed = parents' words
 tell_traits = false     # temperament is still drawn at birth (and inherited) but never told to the being
 kin_facts = true        # "Able to have a child now: yes. Also able, within 1 tile: X." Nothing about a kind ending
+hunger_note = true      # round 3 (chosen 16 Dec from A/B 2): "You are weak with hunger..." when energy is low. Without it eating fell by half or more in seven of nine kinds
+urge_note = true        # round 3 (chosen 16 Dec from A/B 3): "You feel a strong urge to have a child." when able. The only arm in which more than two kinds chose to have a child
 log_full = true         # keep everything each being was told and said, compressed, for review and replay
 food_energy = 8
 year_length = 120

@@ -153,3 +153,16 @@ After A/B 1 showed that with the 3.5 text most kinds stopped eating when hungry 
 
 ### A/B test 3 (15 Dec 2026)
 `urge_note` (off by default): when a being is able to have a child, its body says "You feel a strong urge to have a child." A drive, like hunger, with no reason given. A/B 3 compares C, D and E (C + urge) on the fertility situations, 540 calls.
+
+## Round 3 text (decided 16 Dec 2026)
+
+Round 3 runs arm E of the A/B tests: the 3.5 text plus two bodily facts, hunger felt when energy is low
+(`hunger_note`) and an urge to have a child felt when a being is able (`urge_note`). Neither says what to do.
+
+Why: in A/B 2 the facts-only text (A) halved eating when hungry or worse in seven of nine kinds; with hunger felt (C)
+it returned to the level of 3.4. In A/B 3 only the urge (E) moved more than two kinds to choose a child
+(GPT 90%, Claude 45%, Grok 40%, Llama 20%, Gemini 15% of answers, against 0-20% without it). Stating how a child
+comes about (D) changed little. Full tables: abtest-ab2-2026-12-15.md and abtest-ab3-2026-12-15.md.
+
+What this is: a setting of the world, like hunger itself. It is published here and in the rules text every being is
+given, and the same for every kind.
