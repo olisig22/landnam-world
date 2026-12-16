@@ -153,7 +153,11 @@ function portrait(a,px){ const L=a.look||{}; const hc=(l)=>hcol(L,l), b=(k,n)=>M
   for(let y=-3;y<H;y++) for(let x=0;x<W;x++){ const v=y<0?0:out[y][x]; if(v) o+=`<rect x="${x}" y="${y+2}" width="1.02" height="1.02" fill="${C[v]}"/>`; }
   return o+"</svg>"; }
 const BUILD="__BUILD__";
-const col=m=>{const M=S.models[m]||{}; return M.look&&M.look.hue!=null?hcol(M.look):(M.color||"#999");};
+// One clear colour per kind, used for the legend, the labels, names and every dot on the map, so a kind can be told
+// apart at a glance. A being's own look (its portrait) keeps its own shade; the map shows the kind.
+const KIND_COLORS=["#4fd46a","#e05ad6","#3fc4e0","#ff5a45","#9b6bff","#4f7dff","#ffd23f","#eaeaea","#ff8a1f"];
+const kindColor=m=>{const i=Object.keys(S.models).indexOf(m); return i<0?"#999":KIND_COLORS[i%KIND_COLORS.length];};
+const col=m=>kindColor(m);
 const yr=t=>Math.floor((Math.max(1,t)-1)/S.year_length)+1, when=t=>`Year ${yr(t)} · turn ${t}`;
 
 async function poll(){
@@ -223,7 +227,7 @@ function draw(){
   for(const f of fx){ const a=S.byId[f.id], p=a&&pos[a.id]?cur(pos[a.id],now):{x:f.x,y:f.y}, x=sx(p.x+.5), y=sy(p.y+.5), u=(now-f.t)/1500;
     if(f.k!="say"&&u<1){ g.strokeStyle=RING[f.k]; g.globalAlpha=1-u; g.lineWidth=2.5; g.beginPath(); g.arc(x,y,z*(.5+u*2.2),0,7); g.stroke(); g.globalAlpha=1; } }
   const occ={}; for(const a of S.agents){ if(!a.alive)continue; const p=cur(pos[a.id],now), kk=Math.round(p.x)+","+Math.round(p.y), nn=occ[kk]=(occ[kk]||0)+1, off=nn>1?(nn%2?1:-1)*Math.ceil((nn-1)/2)*z*.55:0, x=sx(p.x+.5)+off, y=sy(p.y+.5)+(nn>1?(nn%2?-1:1)*z*.3:0), rad=Math.max(3,z*.36), bob=Math.sin(now/400+a.id)*z*.04;
-    g.beginPath(); g.arc(x,y+bob,rad*(0.8+0.5*((a.look||{}).size??.5)),0,7); g.fillStyle=a.look&&a.look.hue!=null?hcol(a.look):col(a.model); g.fill();
+    g.beginPath(); g.arc(x,y+bob,rad*(0.8+0.5*((a.look||{}).size??.5)),0,7); g.fillStyle=col(a.model); g.fill();
     g.lineWidth=a.id===sel?3.5:1.5; g.strokeStyle=a.id===sel?"#fff":"#0b0d10"; g.stroke();
     if(a.energy<25||a.sick){g.strokeStyle=a.sick?"#b6f04a":"#ff5a45";g.lineWidth=1.5;g.beginPath();g.arc(x,y+bob,rad+2.5,0,7);g.stroke();}
     if(z>16){g.fillStyle="#fff";g.font="11px system-ui";g.textBaseline="top";g.fillText(a.name,x,y+rad+2);g.textBaseline="middle";} }
@@ -292,7 +296,7 @@ function renderNow(){
   const stale=S.now-S.heartbeat>Math.max(180,S.tick_seconds*5), st=$("status");
   st.style.display=(S.status||stale)?"block":"none"; st.textContent=S.status||"The world is standing still: the engine has not ticked recently.";
   $("ver").textContent=`Engine ${S.version} · mode: ${S.mode} · prompt ${S.prompt_hash}`;
-  for(const m of Object.values(S.models)) if(m.look&&m.look.hue!=null) m.color=hcol(m.look);
+  for(const k of Object.keys(S.models)) S.models[k].color=kindColor(k);
   $("legend").innerHTML=Object.entries(S.models).map(([k,m])=>`<span style="cursor:pointer" onclick="people('${k}')"><i class="dot" style="background:${(last.pop||{})[k]?m.color:"#555"}"></i><span style="${(last.pop||{})[k]?"":"color:#777;text-decoration:line-through"}">${esc(m.people)}</span> <span class="muted">${(last.pop||{})[k]||"gone"}</span></span>`).join("");
   const top=S.news.find(e=>!["goal","make","build","arrive"].includes(e[2]))||S.news[0];
   $("ticker").innerHTML=top?`<b>${when(top[1])}</b> · ${esc(top[6])}`:"The world has just awoken.";
