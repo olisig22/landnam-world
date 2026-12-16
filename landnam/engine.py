@@ -619,10 +619,31 @@ class Engine:
     def full(self, a):
         """4.0: say what fills a being's hands, so it can choose what to let go of (put, give, eat or use)."""
         held = ", ".join(f"{k} {n}" for k, n in sorted(a.inv.items(), key=lambda kv: -kv[1]) if n)
-        return f"You cannot carry any more: you hold {self.load(a)} of {self.cap(a)} ({held})."
+        return (f"You cannot carry any more: you hold {self.load(a)} of {self.cap(a)} ({held}). "
+                "Things leave your hands when you eat, put, give, add or work them.")
 
     def load(self, a):
         return sum(a.inv.values())
+
+    def where_seen(self, a, what):
+        """4.0: the nearest tile within sight that holds this thing, said as a way to walk ("2 north, 1 east")."""
+        v, best = self.vision(a), None
+        for dx in range(-v, v + 1):
+            for dy in range(-v, v + 1):
+                if not (dx or dy):
+                    continue
+                t = self.tile(a.x + dx, a.y + dy)
+                attr = tres(t, what)
+                if (attr and getattr(t, attr) > 0) or t.stock.get(what, 0) > 0:
+                    d = abs(dx) + abs(dy)
+                    if best is None or d < best[0]:
+                        best = (d, dx, dy)
+        if not best:
+            return f"You see no {what} anywhere within sight."
+        _, dx, dy = best
+        way = [f"{abs(dy)} {'north' if dy < 0 else 'south'}"] if dy else []
+        way += [f"{abs(dx)} {'west' if dx < 0 else 'east'}"] if dx else []
+        return f"The nearest {what} you can see: {' and '.join(way)} of you."
 
     def by_name(self, name):
         n = clip(name, 40).lower()
@@ -1433,7 +1454,8 @@ Actions:
             return self.do_take(a, dict(d, n=d.get("n", t.stock[what])))  # it lies here: picking it up is gathering it
         if not attr or getattr(t, attr) <= 0:
             return self.no(f"There is no {what} on the tile you stand on. Gather takes only from your own tile; "
-                           "what lies on another tile can be gathered only after you move onto it.")
+                           "what lies on another tile can be gathered only after you move onto it."
+                           + (" " + self.where_seen(a, what) if self.phys4 and attr else ""))
         room = self.cap(a) - self.load(a)
         if room <= 0:
             return self.no(self.full(a) if self.phys4 else "You cannot carry any more.")
@@ -2023,7 +2045,8 @@ Actions:
             return self.no(self.full(a))
         n = max(0, min(self._n(d), t.stock.get(what, 0), self.cap(a) - self.load(a)))
         if n <= 0:
-            return self.no(f"There is no {what} here for you to pick up.")
+            return self.no(f"There is no {what} here for you to pick up."
+                           + (" " + self.where_seen(a, what) if self.phys4 else ""))
         t.stock[what] -= n
         a.inv[what] = a.inv.get(what, 0) + n
         self.dirty.add((t.x, t.y))
