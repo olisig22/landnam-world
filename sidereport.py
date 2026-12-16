@@ -38,6 +38,8 @@ for tick, model, raw in db.execute("SELECT tick, model, raw FROM decisions WHERE
         d = json.loads(raw[raw.index("{"):raw.rindex("}") + 1])
     except Exception:
         acts[model]["(not json)"] += 1
+        if len(samples["(not json)"]) < 8:
+            samples["(not json)"].append(f"t{tick} {model}: " + " ".join(str(raw).split())[:330])
         continue
     a = str(d.get("action", "?"))[:14]
     acts[model][a] += 1
@@ -57,6 +59,12 @@ made = ws.get("made", {})
 print(f"\n## Made things: {len(made)} ({sum(1 for m in made.values() if m.get('parts'))} put together from parts)\n")
 for m in sorted(made.values(), key=lambda m: m.get("tick", 0))[:60]:
     print(f"- t{m.get('tick')} {m['name']} (tier {m['tier']}, {m.get('how')}, by {m.get('people')}): {json.dumps(m.get('pw', {}))}")
+tries = db.execute("SELECT model, outcome, COUNT(*) FROM attempts GROUP BY model, outcome").fetchall()
+print("\n## Attempts to work things together\n")
+for m, o, n in tries:
+    print(f"- {m}: {o} {n}")
+if not tries:
+    print("- none")
 land = ws.get("land", {})
 print(f"\n## Land changed: {len(land)} tiles; " + json.dumps(collections.Counter(k for v in land.values() for k in v)))
 print("\n## Firsts\n")
