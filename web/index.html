@@ -303,7 +303,10 @@ function renderNow(){
     const born=S.agents.filter(a=>a.born>t0&&a.gen>0), died=S.agents.filter(a=>!a.alive&&a.died>t0), found=S.techs.filter(t=>t.recipe&&t.tick>t0);
     const cause={}; for(const a of died) cause[a.cause]=(cause[a.cause]||0)+1;
     const big=["drought","quake","flood","ashfall","sickness","extinct","intervention","era"];
-    const hi=[...(S.milestones||[]).filter(e=>e[1]>t0).reverse(), ...S.news.filter(e=>e[1]>t0&&big.includes(e[2]))].slice(0,5);
+    // The same deed can be both a milestone and a news line (an intervention is both): show it once, newest first.
+    const hiSeen=new Set(), hi=[...(S.milestones||[]).filter(e=>e[1]>t0), ...S.news.filter(e=>e[1]>t0&&big.includes(e[2]))]
+      .filter(e=>{const k=e[1]+"|"+String(e[6]).replace(/^FIRST: /,""); if(hiSeen.has(k))return false; hiSeen.add(k); return true;})
+      .sort((x,y)=>y[1]-x[1]).slice(0,5);
     const fresh=e=>lastSeen&&e[1]>lastSeen?'<span title="new since your last visit" style="color:#e8b45a">● </span>':"";
     // Main events: a "FIRST: ..." line already tells of the deed, so the plain line for the same deed is left out
     // unless it carries more (a quoted promise, what a new thing is good for).
