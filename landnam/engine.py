@@ -1265,6 +1265,10 @@ Actions:
     # ------------------------------------------------------------ acting
     def no(self, msg):
         self._ok = False
+        if self.phys4:  # why actions fail, counted by their opening words, so a confusing rule shows up in the numbers
+            f = self.ws.setdefault("fails", {})
+            k = " ".join(str(msg).split()[:6])
+            f[k] = f.get(k, 0) + 1
         return msg
 
     def hearsay(self, speaker, text, hearers):
