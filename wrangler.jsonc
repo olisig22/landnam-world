@@ -5,6 +5,7 @@
   "compatibility_date": "2026-06-01",
   "workers_dev": false,
   "preview_urls": false,
+  "keep_vars": true,   // a deploy must not wipe variables and secrets set in the dashboard
   "routes": [
     { "pattern": "landnam.world", "custom_domain": true },
     { "pattern": "www.landnam.world", "custom_domain": true }
