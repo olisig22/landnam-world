@@ -359,6 +359,12 @@ def main():
         return
     last = max((p["at"] for p in log if p.get("posted") or p.get("dry")), default=0)
     item = queued(log, a.queue) if time.time() - last >= a.min_hours * 3600 else None
+    if item and item.get("manual"):  # posted by hand in the browser (e.g. with a video, which the API keys cannot upload)
+        log.append({"at": int(time.time()), "queue": item["id"], "text": item["text"], "posted": "by hand"})
+        tmp = a.log + ".tmp"
+        json.dump(log, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        os.replace(tmp, a.log)
+        return
     if item:
         e, text, entry = None, item["text"], {"at": int(time.time()), "queue": item["id"], "text": item["text"]}
     else:
