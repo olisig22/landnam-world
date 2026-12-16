@@ -91,6 +91,7 @@ price_cache_write = 0.20
 price_out = 0.50
 api_key_env = "ANTHROPIC_API_KEY"
 cache = "1h"
+max_tokens = 1200     # 16 Dec: at 700, 6% of Claude's answers were cut off mid-JSON (long speech plus plan plus notes)
 
 [models.gpt]
 provider = "openai_compat"
