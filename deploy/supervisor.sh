@@ -107,7 +107,7 @@ LANDNAM_WORLD_LABEL=$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo "the te
 # Tell of the world on X: at most one post a day, taken from the world's own record. Without the X keys in .env it
 # does nothing; without X_LIVE=1 it only writes what it would have posted to data/xposts.json. data/X_STOP stops it.
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
-  [ -n "$X_API_KEY" ] && cd "$DATA" && "$PY" "$REPO/xpost.py" run --state "${LANDNAM_EXPORT_DIR:-$DATA}/state.json" \
+  [ -n "$X_API_KEY$X_CLIENT_ID" ] && cd "$DATA" && "$PY" "$REPO/xpost.py" run --state "${LANDNAM_EXPORT_DIR:-$DATA}/state.json" \
     --log "$DATA/xposts.json" --world "$(cat "$DATA/epoch" 2>/dev/null)" >>"$LOG" 2>&1 ) || true
 }
 # The whole script is read before any of it runs, so a pull that replaces this file cannot upset it.
