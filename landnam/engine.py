@@ -1369,7 +1369,10 @@ Actions:
     def _target(self, a, name, reach=1):
         o = self.by_name(name)
         if not o or o.id == a.id:
-            return None, self.no(f"There is no one called '{clip(name, 30)}' alive.")
+            n = clip(name, 30)
+            if self.phys4 and n and any(b.tribe and b.tribe.lower() == n.lower() for b in self.alive()):
+                return None, self.no(f"'{n}' is a group, not a being: name one of its members, or leave things at a place.")
+            return None, self.no(f"There is no one called '{n}' alive.")
         if abs(o.x - a.x) + abs(o.y - a.y) > reach:
             return None, self.no(f"{o.name} is too far away.")
         return o, ""
@@ -1664,7 +1667,9 @@ Actions:
         tried = self.ws.setdefault("tried", {})
         tried[a.model] = tried.get(a.model, 0) + 1
         # unpractised hands spoil the work now and then; that says nothing about whether the way is a good one
-        if self.rng.random() < 0.45 - 0.12 * self.skill(a, "work") + (0.1 if res and res["tier"] >= 3 else 0):
+        spoil = (0.3 - 0.08 * self.skill(a, "work") + (0.08 if res and res["tier"] >= 3 else 0)) if self.phys4 else \
+            (0.45 - 0.12 * self.skill(a, "work") + (0.1 if res and res["tier"] >= 3 else 0))
+        if self.rng.random() < spoil:  # 4.0: fewer spoiled tries (smoke 4: 12 of 20 tries spoiled, and trying stopped)
             self._attempt(a, ka, kb, how, "spoiled", known_made)
             self.log("work", a.id, f"{a.name} tried to {how} {ka} with {kb} and spoiled it.", imp=1)
             return (f"You try to {how} the {ka} with the {kb}, but your hands fail you and both are spoiled. "
