@@ -2,7 +2,7 @@
 // Nothing is loaded until GA_ID is set. Analytics storage stays denied until the visitor accepts; the choice is
 // kept in localStorage and can be changed from the privacy page.
 (function () {
-  var GA_ID = "";                      // the Measurement ID of the landnam.world property, e.g. G-XXXXXXXXXX
+  var GA_ID = "G-V2P1CVNSYW";                    // the Measurement ID of the landnam.world property, e.g. G-XXXXXXXXXX
   var KEY = "landnam_consent";
   if (!GA_ID) return;
   function read() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
