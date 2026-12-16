@@ -21,7 +21,7 @@
     var el = document.createElement("div"); el.id = "landnam-consent"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Cookie consent");
     el.style.cssText = "position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;max-width:560px;margin:0 auto;background:#141922;" +
       "color:#e8ebf0;border:1px solid #27303c;border-radius:12px;padding:14px 16px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)";
-    el.innerHTML = '<div style="margin-bottom:10px">Landnám uses Google Analytics to count visits, only if you agree. ' +
+    el.innerHTML = '<div style="margin-bottom:10px">Landn\u00e1m uses Google Analytics to count visits, only if you agree. ' +
       '<a href="/privacy.html" style="color:#e8b45a">Privacy</a></div><div style="display:flex;gap:8px;justify-content:flex-end">' +
       '<button type="button" onclick="landnamConsent(\'denied\')" style="padding:8px 14px;border-radius:8px;border:1px solid #e8b45a;background:transparent;color:#e8ebf0;cursor:pointer">Decline</button>' +
       '<button type="button" onclick="landnamConsent(\'granted\')" style="padding:8px 14px;border-radius:8px;border:0;background:#e8b45a;color:#0b0d11;font-weight:600;cursor:pointer">Accept</button></div>';
