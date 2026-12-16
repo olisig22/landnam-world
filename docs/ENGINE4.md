@@ -47,3 +47,9 @@ Gate: 28 December. 4.0 opens the world only if it passes; otherwise the world op
   must show cost staying flat as numbers grow.
 - Balance of burst, foul and mend near home is untested with real models.
 - Passengers are in (16 Dec): follow {who} goes along when the other moves, as many as its float, glide or bear allows.
+
+## Exploit hunt, first pass (16 Dec, 6,000 mock turns = 50 world years)
+
+No energy or health above the limits, no carrying above capacity, population between 18 and 41 with no cap,
+richer ground bounded (largest change +0.26), powers grow slowly (largest 2.0 at tier 4). New made things kept
+appearing through all 50 years. Mock minds never fill water or lay paths, so those two are untested at scale.
