@@ -33,7 +33,7 @@ start_food = 8
 reflex_eat = true
 # 3.5 (after the three reviews of 15 Dec 2026): the text a being gets states facts and gives no advice.
 neutral_text = true     # no "what outlives you", others' words stated plainly, no hunger advice, creed = parents' words
-tell_traits = false     # temperament is still drawn at birth (and inherited) but never told to the being
+tell_traits = true      # smoke-6 (16 Dec): does a told temperament bring back working things together? smoke-5 had 1 try in 400 turns
 kin_facts = true        # "Able to have a child now: yes. Also able, within 1 tile: X." Nothing about a kind ending
 hunger_note = true
 urge_note = true
