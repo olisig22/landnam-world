@@ -1702,7 +1702,8 @@ Actions:
         if any(a.inv.get(k, 0) < n for k, n in need.items()):
             return self.no(f"'{name}' at this level needs " + ", ".join(f"{n} {k}" for k, n in need.items() if n) + ".")
         for k, n in need.items():
-            a.inv[k] -= n
+            if n:  # a custom costs nothing; without this check it failed for anyone who had never held wood, stone and ore
+                a.inv[k] -= n
         if level:
             a.energy -= 5
         if old:
