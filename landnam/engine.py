@@ -155,6 +155,16 @@ def clip(s, n):
     return " ".join(str(s or "").split())[:n]
 
 
+def cliptext(s, n):
+    """Like clip, for words people read (promises, speech): cut at a word and show that it was cut."""
+    s = " ".join(str(s or "").split())
+    if len(s) <= n:
+        return s
+    cut = s[:n - 1]
+    sp = cut.rfind(" ")
+    return (cut[:sp] if sp > n * 0.6 else cut).rstrip(" ,;:.") + "…"
+
+
 def sfn(t):
     return t.structure.split(":", 1)[0] if t.structure else ""
 
@@ -1215,7 +1225,7 @@ Actions:
             if o and o.id != a.id:
                 a.relations.setdefault(str(o.id), {})["note"] = clip(d["opinion"], 120)
         if d.get("say"):
-            txt = clip(d["say"], 240)
+            txt = cliptext(d["say"], 240)
             hearers = self.witness(a.x, a.y, f'{a.name} says: "{txt}"', exclude=(a.id,),
                                    radius=4 + 4 * min(3, self.bonus(a, "signal")))
             self.hearsay(a, txt, hearers)
@@ -1223,7 +1233,7 @@ Actions:
         if d.get("whisper") and d.get("whisper_to"):
             o = self.by_name(d["whisper_to"])
             if o and o.id != a.id and abs(o.x - a.x) + abs(o.y - a.y) <= 2:
-                txt = clip(d["whisper"], 240)
+                txt = cliptext(d["whisper"], 240)
                 self.tell(o, f'{a.name} whispers to you: "{txt}"')
                 self.hearsay(a, txt, [o])
                 self.log("whisper", a.id, f'{a.name} -> {o.name} (private): "{txt}"')
@@ -1756,7 +1766,7 @@ Actions:
         o, err = self._target(a, d.get("to"), reach=4)
         if not o:
             return err
-        text = clip(d.get("text"), 160)
+        text = cliptext(d.get("text"), 160)
         if not text:
             return self.no("A promise needs words.")
         p = {"id": self.next_promise, "from": a.id, "to": o.id, "text": text, "tick": self.tick, "status": "open"}
