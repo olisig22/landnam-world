@@ -8,12 +8,16 @@ said to think or feel, and no kind is ranked. If nothing new of that sort has ha
 
   python xpost.py preview --state <dir>/state.json        what would go out next (posts nothing)
   python xpost.py run     --state <dir>/state.json --log data/xposts.json
-  python xpost.py auth                                    once, on your own computer: lets the app post as an account
+  python xpost.py whoami  --log data/xposts.json          checks the keys: which account they post as
 
 Safety:
   - `run` posts only when X_LIVE=1 is set; otherwise it writes what it would have posted to the log ("dry").
   - A file named X_STOP beside the log stops everything.
-  - Keys are read from the environment: X_API_KEY, X_API_SECRET (the app), X_ACCESS_TOKEN, X_ACCESS_SECRET (the account).
+  - Keys are read from the environment. Apps made on X from 1 Dec 2026 on use OAuth 2.0: X_CLIENT_ID and X_CLIENT_SECRET
+    (the app, under Keys & Tokens) and X_REFRESH_TOKEN (the account: Keys & Tokens > Access Token > Generate, made
+    while logged in as the account that is to post). X replaces the refresh token every time it is used, so the
+    current pair is kept in x_tokens.json beside the log (readable by its owner only); the one in the environment
+    is only where it starts. Older apps may still use OAuth 1.0a: X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_SECRET.
 """
 import argparse
 import base64
@@ -66,12 +70,60 @@ def _call(method, url, auth, body=None, form=None):
         raise RuntimeError(f"X API {e.code}: {e.read().decode(errors='replace')[:300]}") from None
 
 
-def post(text):
+# ---------------------------------------------------------------- OAuth 2.0 (apps made from 1 Dec 2026 on)
+TOKENS = "x_tokens.json"
+
+
+def _bearer(store_dir):
+    """A valid user access token, refreshed when needed. The new refresh token is saved before anything else."""
+    cid, csec, seed = (os.environ.get(n, "") for n in ("X_CLIENT_ID", "X_CLIENT_SECRET", "X_REFRESH_TOKEN"))
+    if not (cid and seed):
+        raise RuntimeError("X_CLIENT_ID and X_REFRESH_TOKEN are not set")
+    path = os.path.join(store_dir, TOKENS)
+    try:
+        st = json.load(open(path, encoding="utf-8"))
+    except (OSError, ValueError):
+        st = {}
+    if st.get("seed") != hashlib.sha256(seed.encode()).hexdigest():  # a new token was put in .env: start from it
+        st = {"seed": hashlib.sha256(seed.encode()).hexdigest(), "refresh": seed}
+    if st.get("access") and st.get("until", 0) > time.time() + 120:
+        return st["access"]
+    basic = "Basic " + base64.b64encode(f"{cid}:{csec}".encode()).decode() if csec else ""
+    form = {"grant_type": "refresh_token", "refresh_token": st["refresh"], "client_id": cid}
+    r = json.loads(_call("POST", API + "/2/oauth2/token", basic, form=form))
+    st.update(access=r["access_token"], refresh=r.get("refresh_token", st["refresh"]),
+              until=time.time() + int(r.get("expires_in", 7200)), scope=r.get("scope", ""))
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(st, f)
+    os.replace(tmp, path)
+    return st["access"]
+
+
+def post(text, store_dir="."):
+    url = API + "/2/tweets"
+    if os.environ.get("X_CLIENT_ID"):
+        return json.loads(_call("POST", url, "Bearer " + _bearer(store_dir), body={"text": text}))["data"]["id"]
     k, s, t, ts = (os.environ.get(n, "") for n in ("X_API_KEY", "X_API_SECRET", "X_ACCESS_TOKEN", "X_ACCESS_SECRET"))
     if not all((k, s, t, ts)):
         raise RuntimeError("X keys are not all set")
-    url = API + "/2/tweets"
     return json.loads(_call("POST", url, _header("POST", url, k, s, t, ts), body={"text": text}))["data"]["id"]
+
+
+def whoami(store_dir="."):
+    """Which account the keys post as, and what they may do. Posts nothing."""
+    tok = _bearer(store_dir)
+    req = urllib.request.Request(API + "/2/users/me", headers={"Authorization": "Bearer " + tok})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            me = json.loads(r.read().decode())["data"]
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"X API {e.code}: {e.read().decode(errors='replace')[:300]}") from None
+    st = json.load(open(os.path.join(store_dir, TOKENS), encoding="utf-8"))
+    print(f"The keys post as @{me.get('username')}. Allowed: {st.get('scope') or '(not stated)'}")
+    if "tweet.write" not in st.get("scope", "tweet.write"):
+        print("This token may not post (no tweet.write). Generate it again with write access.")
 
 
 def auth():
@@ -173,7 +225,7 @@ def pick(S, log, phase, link_base, link_days, min_hours, world=""):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["preview", "run", "auth"])
+    ap.add_argument("cmd", choices=["preview", "run", "auth", "whoami"])
     ap.add_argument("--state", default=os.path.join(os.environ.get("LANDNAM_EXPORT_DIR", "."), "state.json"))
     ap.add_argument("--log", default="xposts.json")
     ap.add_argument("--phase", default=os.environ.get("X_PHASE", "test"), choices=["test", "live"])
@@ -184,8 +236,11 @@ def main():
     ap.add_argument("--queue", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "marketing", "x-queue.json"))
     ap.add_argument("--world", default="", help="which world this is (the epoch), so a new world's events are new")
     a = ap.parse_args()
+    store = os.path.dirname(os.path.abspath(a.log))
     if a.cmd == "auth":
         return auth()
+    if a.cmd == "whoami":
+        return whoami(store)
     S = json.load(open(a.state, encoding="utf-8"))
     log = json.load(open(a.log, encoding="utf-8")) if os.path.exists(a.log) else []
     if a.cmd == "preview":
@@ -213,7 +268,7 @@ def main():
         entry["skipped"] = True
     elif os.environ.get("X_LIVE") == "1":
         try:
-            entry["posted"] = post(text)
+            entry["posted"] = post(text, store)
         except Exception as ex:  # tell the log, try again at the next run, never crash the caller
             print(time.strftime("%FT%TZ", time.gmtime()), "xpost failed:", ex, file=sys.stderr)
             return
