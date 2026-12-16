@@ -35,6 +35,8 @@ reflex_eat = true
 neutral_text = true     # no "what outlives you", others' words stated plainly, no hunger advice, creed = parents' words
 tell_traits = false     # temperament is still drawn at birth (and inherited) but never told to the being
 kin_facts = true        # "Able to have a child now: yes. Also able, within 1 tile: X." Nothing about a kind ending
+hunger_note = true
+urge_note = true
 log_full = true         # keep everything each being was told and said, compressed, for review and replay
 food_energy = 8
 year_length = 120
