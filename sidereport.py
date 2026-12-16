@@ -6,7 +6,12 @@
 import argparse
 import collections
 import json
+import os
 import sqlite3
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from landnam.llm import parse_json  # noqa: E402  the engine's own reader, so "unreadable" means what it means there
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--db", required=True)
@@ -34,12 +39,12 @@ print()
 acts = collections.defaultdict(collections.Counter)
 samples = collections.defaultdict(list)
 for tick, model, raw in db.execute("SELECT tick, model, raw FROM decisions WHERE planned=0"):
-    try:
-        d = json.loads(raw[raw.index("{"):raw.rindex("}") + 1])
-    except Exception:
-        acts[model]["(not json)"] += 1
-        if len(samples["(not json)"]) < 8:
-            samples["(not json)"].append(f"t{tick} {model}: " + " ".join(str(raw).split())[:330])
+    d = parse_json(raw)
+    if d is None:
+        acts[model]["(unreadable)"] += 1
+        if len(samples["(unreadable)"]) < 8:  # the end shows whether it was cut off
+            r = " ".join(str(raw).split())
+            samples["(unreadable)"].append(f"t{tick} {model} ({len(r)} chars): ..." + r[-260:])
         continue
     a = str(d.get("action", "?"))[:14]
     acts[model][a] += 1

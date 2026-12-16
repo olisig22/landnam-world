@@ -605,6 +605,11 @@ class Engine:
     def cap(self, a):
         return 20 + (int(10 * self.power(a, "bear")) if self.phys4 else 10 * self.bonus(a, "carry"))
 
+    def full(self, a):
+        """4.0: say what fills a being's hands, so it can choose what to let go of (put, give, eat or use)."""
+        held = ", ".join(f"{k} {n}" for k, n in sorted(a.inv.items(), key=lambda kv: -kv[1]) if n)
+        return f"You cannot carry any more: you hold {self.load(a)} of {self.cap(a)} ({held})."
+
     def load(self, a):
         return sum(a.inv.values())
 
@@ -1403,12 +1408,14 @@ Actions:
         what = clip(d.get("what", "food"), 10).lower()
         t = self.tile(a.x, a.y)
         attr = tres(t, what)
+        if self.phys4 and (not attr or getattr(t, attr) <= 0) and t.stock.get(what, 0) > 0:
+            return self.do_take(a, dict(d, n=d.get("n", t.stock[what])))  # it lies here: picking it up is gathering it
         if not attr or getattr(t, attr) <= 0:
             return self.no(f"There is no {what} on the tile you stand on. Gather takes only from your own tile; "
                            "what lies on another tile can be gathered only after you move onto it.")
         room = self.cap(a) - self.load(a)
         if room <= 0:
-            return self.no("You cannot carry any more.")
+            return self.no(self.full(a) if self.phys4 else "You cannot carry any more.")
         eff = "gather_stone" if what in ("ore", "salt", "stone") else "gather_" + what
         n = min(getattr(t, attr), room, 2 + self.bonus(a, eff) + self.skill(a, what))
         setattr(t, attr, getattr(t, attr) - n)
@@ -1481,6 +1488,9 @@ Actions:
         what = clip(d.get("what", "food"), 24).lower()
         n = max(0, min(self._n(d), a.inv.get(what, 0), self.cap(o) - self.load(o)))
         if n <= 0:
+            if self.phys4:
+                why = (f"you carry no {what}" if a.inv.get(what, 0) <= 0 else f"{o.name} cannot carry any more")
+                return self.no(f"You could not give {what} to {o.name}: {why}.")
             return self.no(f"You could not give {what} to {o.name}.")
         a.inv[what] -= n
         o.inv[what] = o.inv.get(what, 0) + n
@@ -1954,6 +1964,10 @@ Actions:
             return self.do_steal(a, d)
         t = self.tile(a.x, a.y)
         what = clip(d.get("what", "food"), 24).lower()
+        if self.phys4 and t.stock.get(what, 0) <= 0 and (attr := tres(t, what)) and getattr(t, attr) > 0:
+            return self.do_gather(a, {"what": what})  # it grows or lies in the land here: taking it is gathering it
+        if self.phys4 and self.cap(a) - self.load(a) <= 0:
+            return self.no(self.full(a))
         n = max(0, min(self._n(d), t.stock.get(what, 0), self.cap(a) - self.load(a)))
         if n <= 0:
             return self.no(f"There is no {what} here for you to pick up.")
