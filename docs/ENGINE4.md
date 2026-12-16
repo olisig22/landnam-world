@@ -46,4 +46,4 @@ Gate: 28 December. 4.0 opens the world only if it passes; otherwise the world op
 - Mock minds never reach high populations, so the attention budget is only lightly exercised. The fast test world
   must show cost staying flat as numbers grow.
 - Balance of burst, foul and mend near home is untested with real models.
-- Passengers (one thing bearing several beings) are not in. A being's vehicle bears only itself.
+- Passengers are in (16 Dec): follow {who} goes along when the other moves, as many as its float, glide or bear allows.

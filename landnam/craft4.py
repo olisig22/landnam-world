@@ -179,9 +179,9 @@ class Craft4(Craft):
         key = f"{self.seed}|4|assemble|" + "+".join(ids)
         # something must bind the parts: a sticky part, or a shaped one to hold the rest
         if not any(p["nat"].get("sticky", 0) >= .5 or p.get("shaped") or p.get("parts") for p in parts):
-            return None, "The parts do not hold together. Nothing among them binds or holds the rest."
+            return None, "The parts do not hold together: nothing among them binds or holds the rest (something sticky, or a shaped thing, might)."
         if hf(key, "holds") > 0.7:
-            return None, "The parts do not hold together."
+            return None, "The parts do not hold together. Other parts might."
         tier = max(p["tier"] for p in parts) + 1
         pw = {}
         for k in POWERS:

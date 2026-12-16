@@ -155,6 +155,7 @@ class Agent:
         self.cause = ""
         self.kills = 0
         self.last_birth = -10 ** 6
+        self.riding = 0  # 4.0: the id of the being this one goes along with, if any
         self.__dict__.update(kw)
 
 
@@ -958,6 +959,8 @@ Actions:
                     ' assemble {"parts":[thing,thing],"name":"<what to call the result, optional>"} - put two to five different '
                     'worked things you carry together into one larger thing; the parts are used up. What the whole does follows '
                     'from its parts. It can itself be a part of something larger. Not every set of parts holds together\n'
+                    ' follow {"who":name} - stay with someone within 1 tile; when they move, you go with them, if what they '
+                    'carry can bear others. Doing anything else of your own ends it\n'
                     ' release {"what":thing,"dir":"<optional n|s|e|w>"} - let one thing you carry loose on the tile you stand on, '
                     'or on the next tile in a direction. It is used up. What that does to the place and to whoever is there, if '
                     'anything, follows from what the thing is like. The land stays changed\n'
@@ -1331,6 +1334,8 @@ Actions:
         a.last = act
         if self.phys4 and not d.get("_plan"):
             a.was = {k: d[k] for k in ("action", "dir", "what") if k in d} if act in REPEATABLE else None
+        if self.phys4 and getattr(a, "riding", 0) and act not in ("follow", "rest"):
+            a.riding = 0  # any other doing of its own ends going along with someone
         self._ok = True
         if fn is None:
             self.bump(a.model, "invalid")
@@ -1385,6 +1390,7 @@ Actions:
             return self.no("You did not move (direction must be n, s, e or w).")
         if self.phys4:  # some carried things let their bearer cover more ground in one turn
             want, can = max(1, self._n(d, "n", 1)), 1 + int(self.power(a, "glide") // 1.5)
+            sx, sy = a.x, a.y
             went = 0
             for _ in range(min(want, can)):
                 t = self.tile(a.x + dx, a.y + dy)
@@ -1396,7 +1402,9 @@ Actions:
                 a.energy -= max(0, EXTRA_MOVE_COST[t.biome] - self.bonus(a, "travel") - paved)
                 a.x, a.y = t.x, t.y
                 went += 1
-            return f"You covered {went} tiles." if went > 1 else ""
+            took = self.carry_riders(a, sx, sy) if went else []
+            msg = f"You covered {went} tiles." if went > 1 else ""
+            return (msg + (" " if msg else "") + f"{', '.join(took)} came with you.") if took else msg
         t = self.tile(a.x + dx, a.y + dy)
         if t.biome == "water" and not self.bonus(a, "cross_water"):
             return self.no("Water blocks the way. You have no means of crossing it.")
@@ -1724,6 +1732,36 @@ Actions:
                         "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (self.tick, a.id, a.model, x, y, how, outcome, (res or {}).get("name", ""), (res or {}).get("tier", 0),
                          (res or {}).get("use", ""), int(new), prev[0] if prev else "", knew, self.skill(a, "work")))
+
+    def carry_riders(self, a, sx, sy):
+        """4.0: those who chose to go along with a being come with it, as many as what it carries can bear."""
+        room = int(max(self.power(a, "float"), self.power(a, "glide"), self.power(a, "bear")))
+        took = []
+        for o in sorted(self.alive(), key=lambda o: o.id):
+            if room <= 0:
+                break
+            if o.id != a.id and getattr(o, "riding", 0) == a.id and abs(o.x - sx) + abs(o.y - sy) <= 1:
+                o.x, o.y = a.x, a.y
+                self.touched.add(o.id)
+                self.tell(o, f"You went along with {a.name} to ({a.x},{a.y}).")
+                took.append(o.name)
+                room -= 1
+        if took:
+            self.first("carried", a.id, f"beings are carried by something made: {', '.join(took)} go along with {a.name}.")
+            self.log("move", a.id, f"{a.name} carried {', '.join(took)} to ({a.x},{a.y}).", imp=1)
+        return took
+
+    def do_follow(self, a, d):
+        """4.0: go along with someone when they move, if what they carry can bear others."""
+        if not self.phys4:
+            return self.no("That is not something you can do.")
+        o, err = self._target(a, d.get("who") or d.get("with") or d.get("target"))
+        if not o:
+            return err
+        a.riding = o.id
+        self.tell(o, f"{a.name} will go along with you when you move, if what you carry can bear others.")
+        return (f"You are with {o.name}. When {o.name} moves you go along, as long as what {o.name} carries can bear "
+                "others and you stay within 1 tile and do nothing else of your own.")
 
     def do_assemble(self, a, d):
         """4.0: put 2-5 worked things together into one larger thing. What it does follows from its parts."""
