@@ -1,0 +1,30 @@
+# Engine 4.0: a world without a ceiling
+
+Status: in progress on branch `v4`. 3.5 on `main` is untouched and is the fallback for 1 January.
+Gate: 28 December. 4.0 opens the world only if it passes; otherwise the world opens on 3.5.
+
+## Principles (Óli, 16 Dec)
+
+1. No rules about what gets invented. The engine has no notion of a boat, a medicine or a bomb. It computes
+   consequences from natures, ways of working and assembly. What comes of it may help or harm.
+2. Beings can change the land around them by what they do and what they put together. The tile remembers.
+3. No caps. Every magnitude can keep growing; growth costs more and more, it never stops.
+4. Not Earth-like on purpose. Nothing is named for the beings.
+
+## Done
+
+- `landnam/craft4.py`: nine natures (adds volatile, potent, bright), powers as magnitudes instead of a list of
+  uses, `assemble` (2-5 parts, nestable), `loose` (what a thing does to a place). Sampled over 40 worlds.
+
+## To do, in order
+
+1. Engine switch `physics: 4` in config: use Craft4, `bonus()` reads powers (floor of magnitude), text shown
+   to beings uses `describe()`.
+2. Actions `assemble` and `release` (with optional direction for water). Rules text for both, neutral.
+3. Tile memory: fertile, tainted_until, opened, paved, fill points; persisted; shown in what a being sees.
+4. Movement: glide gives extra ground per turn; float crosses water; bear scales carrying.
+5. Places built from made things: a place's powers come from what was added (workshop, path, crossing).
+6. Population: remove max_population; fixed calls per kind per turn, the rest follow their own plans.
+7. Long pressures: slow climate drift, depletion of often-gathered tiles.
+8. Mock runs of 5,000 turns; exploit hunt (free food or energy loops, runaway growth, cost growth).
+9. Fast test world on a second instance, 30-50 world years, 20-27 December.
