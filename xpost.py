@@ -10,6 +10,13 @@ said to think or feel, and no kind is ranked. If nothing new of that sort has ha
   python xpost.py run     --state <dir>/state.json --log data/xposts.json
   python xpost.py whoami  --log data/xposts.json          checks the keys: which account they post as
 
+Replies (16 Dec 2026): drafted replies to other people's posts are kept in marketing/x-replies.json (written in
+working sessions, never by the world; a draft Óli approved in the chat instead is posted there and marked
+"done", which closes it in Draupnir too). Each run puts the open ones in data/proposals.json, where Draupnir shows
+them to Óli with Samþykkja / Hafna / Svara. His answers come back in data/inbox.jsonl (written by Draupnir), and
+only a reply he approved is posted: as drafted, or in his own words if he answered with text. Nothing else in
+the inbox is acted on here. At most REPLY_DAY replies go out in a day, and none after 48 hours.
+
 Safety:
   - `run` posts only when X_LIVE=1 is set; otherwise it writes what it would have posted to the log ("dry").
   - A file named X_STOP beside the log stops everything.
@@ -101,14 +108,17 @@ def _bearer(store_dir):
     return st["access"]
 
 
-def post(text, store_dir="."):
+def post(text, store_dir=".", reply_to=None):
     url = API + "/2/tweets"
+    body = {"text": text}
+    if reply_to:
+        body["reply"] = {"in_reply_to_tweet_id": str(reply_to)}
     if os.environ.get("X_CLIENT_ID"):
-        return json.loads(_call("POST", url, "Bearer " + _bearer(store_dir), body={"text": text}))["data"]["id"]
+        return json.loads(_call("POST", url, "Bearer " + _bearer(store_dir), body=body))["data"]["id"]
     k, s, t, ts = (os.environ.get(n, "") for n in ("X_API_KEY", "X_API_SECRET", "X_ACCESS_TOKEN", "X_ACCESS_SECRET"))
     if not all((k, s, t, ts)):
         raise RuntimeError("X keys are not all set")
-    return json.loads(_call("POST", url, _header("POST", url, k, s, t, ts), body={"text": text}))["data"]["id"]
+    return json.loads(_call("POST", url, _header("POST", url, k, s, t, ts), body=body))["data"]["id"]
 
 
 def whoami(store_dir="."):
@@ -144,6 +154,89 @@ def auth():
     print(f"\nApproved for @{a.get('screen_name', '?')}. Put these two lines in the .env on the server "
           "(never in git, never in a chat):\n")
     print(f"X_ACCESS_TOKEN={a['oauth_token']}\nX_ACCESS_SECRET={a['oauth_token_secret']}\n")
+
+
+# ---------------------------------------------------------------- replies approved in Draupnir
+REPLY_DAY, REPLY_TTL = 10, 48 * 3600
+
+
+def _jload(path, default):
+    try:
+        return json.load(open(path, encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def _jsave(path, obj):
+    tmp = path + ".tmp"
+    json.dump(obj, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
+def replies(data_dir, drafts_path, log, live):
+    """Offer the drafts in Draupnir and post the ones Óli approved. Returns log entries for what was done."""
+    drafts = {d["id"]: d for d in _jload(drafts_path, []) if isinstance(d, dict) and re.fullmatch(r"[A-Za-z0-9._-]{1,36}", str(d.get("id", "")))
+              and re.fullmatch(r"\d{5,25}", str(d.get("to", ""))) and 0 < len(str(d.get("draft", ""))) <= LIMIT}
+    ppath = os.path.join(data_dir, "proposals.json")
+    props = _jload(ppath, {"proposals": []})
+    plist = props.get("proposals") if isinstance(props, dict) else props
+    plist = plist if isinstance(plist, list) else []
+    by_id = {p.get("id"): p for p in plist if isinstance(p, dict)}
+    now, changed, out = time.time(), False, []
+    for d in drafts.values():
+        pid = "xr-" + d["id"]
+        made = d.get("created") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        old = now - time.mktime(time.strptime(made[:19], "%Y-%m-%dT%H:%M:%S")) + time.timezone > REPLY_TTL
+        if pid not in by_id:
+            if old:
+                continue
+            p = {"id": pid, "kind": "x", "status": "open", "since": made[:10],
+                 "title": f"X-svar til @{str(d.get('to_user', '?'))[:30]}: {str(d.get('to_text', ''))[:90]}",
+                 "why": f"Færslan: {str(d.get('to_text', ''))[:400]}\nhttps://x.com/i/status/{d['to']}",
+                 "draft": d["draft"]}
+            plist.append(p)
+            by_id[pid] = p
+            changed = True
+        elif by_id[pid].get("status") == "open" and (old or d.get("done")):
+            by_id[pid]["status"] = "answered" if d.get("done") else "expired"  # done: approved in chat and posted by hand
+            changed = True
+    done = {e.get("uid") for e in log if e.get("uid")}
+    sent_today = sum(1 for e in log if e.get("reply_to") and e.get("posted") and time.time() - e.get("at", 0) < 86400)
+    for line in open(os.path.join(data_dir, "inbox.jsonl"), encoding="utf-8") if os.path.exists(os.path.join(data_dir, "inbox.jsonl")) else []:
+        try:
+            a = json.loads(line)
+        except ValueError:
+            continue
+        pid = str(a.get("id", ""))
+        if a.get("kind") != "x" or not pid.startswith("xr-") or a.get("uid") in done or pid not in by_id:
+            continue
+        p, d = by_id[pid], drafts.get(pid[3:])
+        if p.get("status") != "open" or not d:
+            continue
+        entry = {"at": int(time.time()), "uid": a.get("uid"), "reply_to": d["to"], "draft": d["id"]}
+        if a.get("answer") == "reject":
+            p["status"], entry["rejected"] = "answered", True
+        else:
+            text = (a.get("text") or "").strip() if a.get("answer") == "reply" else d["draft"]
+            if not text or len(text) > LIMIT:
+                p["status"], entry["skipped"] = "answered", "no text, or longer than a post"
+            elif sent_today >= REPLY_DAY:
+                continue  # stays open; goes out tomorrow if it has not expired by then
+            elif not live:
+                p["status"], entry["dry"], entry["text"] = "answered", True, text
+            else:
+                try:
+                    entry["posted"] = post(text, data_dir, reply_to=d["to"])
+                except Exception as ex:  # leave it open and try again at the next run
+                    print(time.strftime("%FT%TZ", time.gmtime()), "reply failed:", ex, file=sys.stderr)
+                    continue
+                p["status"], entry["text"] = "answered", text
+                sent_today += 1
+        changed = True
+        out.append(entry)
+    if changed:
+        _jsave(ppath, props if isinstance(props, dict) else {"proposals": plist})
+    return out
 
 
 # ---------------------------------------------------------------- what to say
@@ -253,6 +346,15 @@ def main():
         return
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(a.log)), "X_STOP")):
         return
+    rq = os.path.join(os.path.dirname(os.path.abspath(__file__)), "marketing", "x-replies.json")
+    done = replies(store, rq, log, os.environ.get("X_LIVE") == "1")
+    if done:
+        log += done
+        tmp = a.log + ".tmp"
+        json.dump(log, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        os.replace(tmp, a.log)
+        for e in done:
+            print(time.strftime("%FT%TZ", time.gmtime()), "reply", "posted" if e.get("posted") else "dry" if e.get("dry") else "rejected" if e.get("rejected") else "skipped", e.get("reply_to"))
     if time.gmtime().tm_hour < a.hour:
         return
     last = max((p["at"] for p in log if p.get("posted") or p.get("dry")), default=0)
