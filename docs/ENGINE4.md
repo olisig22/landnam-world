@@ -27,8 +27,23 @@ Gate: 28 December. 4.0 opens the world only if it passes; otherwise the world op
 2. (done) Actions `assemble` and `release` (with optional direction for water). Rules text for both, neutral.
 3. (done) Tile memory: fertile, tainted_until, opened, paved, fill points; persisted; shown in what a being sees.
 4. (done) Movement: glide gives extra ground per turn; float crosses water; bear scales carrying.
-5. Places built from made things: a place's powers come from what was added (workshop, path, crossing).
-6. Population: remove max_population; fixed calls per kind per turn, the rest follow their own plans.
-7. Long pressures: slow climate drift, depletion of often-gathered tiles.
-8. Mock runs of 5,000 turns; exploit hunt (free food or energy loops, runaway growth, cost growth).
+5. (done) Places built from made things: a place's powers come from what was added (workshop, path, crossing).
+6. (done) Population: remove max_population; fixed calls per kind per turn, the rest follow their own plans.
+7. (done) Long pressures: slow climate drift, depletion of often-gathered tiles.
+8. (first pass done: 5,000 mock turns, about the same births and deaths as 3.5; enrich, sight, warmth and
+   reach of voice made unbounded with diminishing steps) Mock runs of 5,000 turns; exploit hunt (free food or energy loops, runaway growth, cost growth).
 9. Fast test world on a second instance, 30-50 world years, 20-27 December.
+
+## Settings added
+
+- `[rules] physics = 4` turns all of this on. Without it the engine is 3.5.
+- `[sim] calls_per_kind = N`: how many beings of each kind are asked afresh per turn (0 = everyone). The rest carry
+  on by habit (eat if hungry, else continue what they were doing). This, not a population cap, bounds cost.
+  `max_population` is ignored under physics 4.
+
+## Known gaps before the gate
+
+- Mock minds never reach high populations, so the attention budget is only lightly exercised. The fast test world
+  must show cost staying flat as numbers grow.
+- Balance of burst, foul and mend near home is untested with real models.
+- Passengers (one thing bearing several beings) are not in. A being's vehicle bears only itself.

@@ -528,8 +528,12 @@ class Engine:
 
     def power(self, a, name):
         """4.0: the strongest power of that name among what a being carries (a magnitude, 0 if none)."""
-        return max([m["pw"].get(name, 0) for k, n in a.inv.items() if n > 0 and (m := self.mats.get(k)) and m.get("pw")],
+        held = max([m["pw"].get(name, 0) for k, n in a.inv.items() if n > 0 and (m := self.mats.get(k)) and m.get("pw")],
                    default=0)
+        # made things added to a place go on doing what they do, more weakly, for whoever stands there
+        w = self.ws.get("works", {}).get(f"{a.x},{a.y}")
+        there = math.log2(1 + w["pw"].get(name, 0) / 3) if w and w.get("pw") else 0
+        return max(held, there)
 
     def land(self, x, y, make=False):
         """4.0: what has been done to a place and stays done (fert, taint, paved, fill, scorched)."""
@@ -594,6 +598,8 @@ class Engine:
         return min(3, int(math.log2(1 + a.skills.get(key, 0) / 10)))
 
     def vision(self, a):
+        if self.phys4:  # no ceiling: each doubling of the power lets its bearer see a little further
+            return 3 + int(1.5 * math.log2(1 + self.power(a, "glow")))
         return 3 + min(3, self.bonus(a, "vision"))
 
     def cap(self, a):
@@ -954,7 +960,8 @@ Actions:
                     ' add {"what":thing,"n":k} - add wood, stone, ore or made things you carry to the place you stand on. A '
                     'place that many have added to grows greater: a greater shelter also shelters those standing near it, a '
                     'greater growing place yields more, a greater holding place keeps food longer; any place may be made great '
-                    'for its own sake. It takes far more than one being can carry\n'
+                    'for its own sake. It takes far more than one being can carry. Made things added to a place go on doing '
+                    'what they do, more weakly, for whoever stands there\n'
                     ' invent {"name":"...","idea":"<what it is>"} - create a custom, rite, game, office, idea or anything else '
                     'that is not a physical thing. It costs nothing, can be taught and adopted, and is lost if everyone who '
                     'knows it dies. No physical ability can be had this way')
@@ -1206,6 +1213,19 @@ Actions:
         self.bump(a.model, "planned")
         return dict(p["steps"].pop(0), _plan=1)
 
+    def habit(self, a):
+        """4.0: what a being does on a turn when it is not asked afresh: it eats if hungry, else carries on as it was."""
+        self.bump(a.model, "habit")
+        if a.energy < 45 and a.inv.get("food", 0) > 0:
+            return {"action": "eat", "_plan": 1, "_habit": 1}
+        here = self.tile(a.x, a.y)
+        if a.energy < 60 and here.food > 0 and self.load(a) < self.cap(a):
+            return {"action": "gather", "what": "food", "_plan": 1, "_habit": 1}
+        h = getattr(a, "was", None)
+        if h and h.get("action") in REPEATABLE:
+            return dict(h, _plan=1, _habit=1)
+        return {"action": "rest", "_plan": 1, "_habit": 1}
+
     def near_ids(self, a):
         v = self.vision(a)
         return sorted(o.id for o in self.alive() if o.id != a.id and abs(o.x - a.x) <= v and abs(o.y - a.y) <= v)
@@ -1286,7 +1306,7 @@ Actions:
         if d.get("say"):
             txt = clip(d["say"], 240)
             hearers = self.witness(a.x, a.y, f'{a.name} says: "{txt}"', exclude=(a.id,),
-                                   radius=4 + 4 * min(3, self.bonus(a, "signal")))
+                                   radius=4 + (int(4 * math.log2(1 + self.power(a, "call"))) if self.phys4 else 4 * min(3, self.bonus(a, "signal"))))
             self.hearsay(a, txt, hearers)
             self.log("say", a.id, f'{a.name}: "{txt}"')
         if d.get("whisper") and d.get("whisper_to"):
@@ -1300,6 +1320,8 @@ Actions:
         act = ALIAS.get(act, act)
         fn = getattr(self, "do_" + act, None)
         a.last = act
+        if self.phys4 and not d.get("_plan"):
+            a.was = {k: d[k] for k in ("action", "dir", "what") if k in d} if act in REPEATABLE else None
         self._ok = True
         if fn is None:
             self.bump(a.model, "invalid")
@@ -1386,6 +1408,11 @@ Actions:
         eff = "gather_stone" if what in ("ore", "salt", "stone") else "gather_" + what
         n = min(getattr(t, attr), room, 2 + self.bonus(a, eff) + self.skill(a, what))
         setattr(t, attr, getattr(t, attr) - n)
+        if self.phys4 and what == "food":  # ground that is taken from again and again gives less, and mends when left alone
+            mem = self.land(t.x, t.y, True)
+            if mem.get("fert", 0) > -0.6:
+                mem["fert"] = round(mem.get("fert", 0) - 0.001 * n, 3)
+            mem["worn"] = self.tick
         a.inv[what] = a.inv.get(what, 0) + n
         a.skills[what] = a.skills.get(what, 0) + 1
         self.dirty.add((t.x, t.y))
@@ -1566,6 +1593,10 @@ Actions:
         w = self.ws.setdefault("works", {}).setdefault(f"{t.x},{t.y}", {"pts": 0, "by": {}})
         before = self.great(t)
         w["pts"] += n * (1 + m["tier"])
+        if self.phys4 and m.get("pw"):
+            wp = w.setdefault("pw", {})
+            for k, v in m["pw"].items():
+                wp[k] = round(wp.get(k, 0) + v * n, 2)
         w["by"][str(a.id)] = w["by"].get(str(a.id), 0) + n
         a.skills["build"] = a.skills.get("build", 0) + 1
         self.dirty.add((t.x, t.y))
@@ -2095,7 +2126,7 @@ Actions:
             return self.no("A child needs a shelter to be born in.")
         model = self.rng.choice(list(self.models)) if inh == "random" else self.rng.choice((a.model, o.model))
         living, cap = self.alive(), int(self.s("max_population", 70))
-        if len(living) >= cap:
+        if len(living) >= cap and not self.phys4:  # 4.0 has no ceiling on how many may live; see step() for what bounds cost
             # The cap exists only to bound cost. So that it does not silently lock in whoever multiplied
             # first, a people below its equal share may still grow (up to 30% above the cap in total).
             share = sum(1 for x in living if x.model == model) < cap / len(self.models)
@@ -2204,7 +2235,8 @@ Actions:
                 sfn(n) == "shelter" and self.great(n) >= max(abs(n.x - a.x), abs(n.y - a.y))
                 for n in (self.tiles.get((a.x + dx, a.y + dy)) for dx in (-2, -1, 0, 1, 2) for dy in (-2, -1, 0, 1, 2))
                 if n is not None and n.structure)
-            burn = 1.0 - 0.15 * min(4, self.bonus(a, "metabolism")) - (0.3 if sheltered and a.last == "rest" else 0)
+            burn = (1 / (1 + 0.18 * self.power(a, "warm")) if self.phys4 else 1.0 - 0.15 * min(4, self.bonus(a, "metabolism"))) \
+                - (0.3 if sheltered and a.last == "rest" else 0)
             a.energy -= 1 if self.rng.random() < burn else 0
             if a.sick:
                 a.sick -= 1
@@ -2242,8 +2274,9 @@ Actions:
             elif a.age >= a.lifespan:
                 self.die(a, "old age")
         regrow, winter = float(self.s("regrow", 0.05)), self.winter()
+        climate = self.ws.get("climate", 1.0) if self.phys4 else 1
         for t in self.tiles.values():
-            rate = regrow * (4 + 2 * self.great(t) if sfn(t) == "grow" else 1) * (0.12 if winter else 1)
+            rate = regrow * (4 + 2 * self.great(t) if sfn(t) == "grow" else 1) * (0.12 if winter else 1) * climate
             if (self.ws.get("drought") or self.ws.get("ash")) and self.in_drought(t.x, t.y):
                 rate *= 0.1
             cap = t.cap
@@ -2251,8 +2284,9 @@ Actions:
                 if mem.get("taint", 0) > self.tick:
                     rate = 0
                 f = mem.get("fert", 0)
-                rate *= max(0.05, 1 + f)
-                cap = max(0, int(round(t.cap * max(0, 1 + f)))) if t.cap else (int(f * 3) if f >= .34 and t.biome != "water" else 0)
+                g = 1 + math.log2(1 + f) if f > 0 else max(0.05, 1 + f)  # richer ground gives more, each step a little less
+                rate *= g
+                cap = max(0, int(round(t.cap * g))) if t.cap else (int(f * 3) if f >= .34 and t.biome != "water" else 0)
             if cap and t.food < cap and self.rng.random() < rate:
                 t.food += 1
                 self.dirty.add((t.x, t.y))
@@ -2275,6 +2309,19 @@ Actions:
         if (self.tick - 1) % self.Y() != 0 or self.tick < 2:
             return
         self.log("season", 0, f"Year {self.year()} begins.")
+        if self.phys4:
+            # the long weather: it wanders slowly over many years and pulls gently back toward what it was
+            c = self.ws.get("climate", 1.0)
+            before = c
+            c = round(min(1.6, max(0.5, c + self.rng.gauss(0, 0.04) + (1 - c) * 0.03)), 3)
+            self.ws["climate"] = c
+            for lo, hi, txt in ((0.85, 1.0, "The years have turned leaner: less grows than it used to."),
+                                (1.15, 1.0, "The years have turned kinder: more grows than it used to.")):
+                if (before - lo) * (c - lo) < 0 and abs(c - 1) > abs(before - 1):
+                    self.log("climate", 0, txt, imp=2)
+            for k, mem in list(self.ws.get("land", {}).items()):  # worn ground left alone for a year mends a little
+                if -0.6 <= mem.get("fert", 0) < 0 and self.tick - mem.get("worn", 0) > self.Y() and not mem.get("taint", 0) > self.tick:
+                    mem["fert"] = round(min(0, mem["fert"] + 0.05), 3)
         keep = int(self.s("keep_decisions_ticks", 0 if self.mode == "lab" else 6000))
         if keep:
             self.db.execute("DELETE FROM decisions WHERE tick < ?", (self.tick - keep,))
@@ -2386,6 +2433,22 @@ Actions:
                 need.append(a)
             else:
                 decisions[a.id] = d
+        if self.phys4 and int(self.s("calls_per_kind", 0)) > 0:
+            # 4.0: no ceiling on how many live. What is bounded is how many of each kind are asked afresh in one
+            # turn; the same number for every kind. Whoever has waited longest goes first, and anyone weak, hurt or
+            # spoken to goes before them. The rest carry on as they were (habit), which is shown as such.
+            budget, by = int(self.s("calls_per_kind", 0)), {}
+            for a in need:
+                by.setdefault(a.model, []).append(a)
+            need = []
+            for k, group in by.items():
+                urgent = lambda a: a.energy < 30 or a.hp < 15 or a.inbox != getattr(a, "th_inbox", -1)
+                group.sort(key=lambda a: (not urgent(a), getattr(a, "th_tick", -1), a.id))
+                need += group[:budget]
+                for a in group[budget:]:
+                    decisions[a.id] = self.habit(a)
+            for a in need:
+                a.th_tick, a.th_inbox = self.tick, a.inbox
         fresh = self.think(need)
         bad = {}
         for a in need:
