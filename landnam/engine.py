@@ -1329,6 +1329,10 @@ Actions:
             f = self.ws.setdefault("fails", {})
             k = " ".join(str(msg).split()[:6])
             f[k] = f.get(k, 0) + 1
+            who = getattr(self, "_actor", None)  # the same, per kind and by how the action came about (fresh/plan/habit)
+            if who:
+                fm = self.ws.setdefault("fails_by", {}).setdefault(who[0], {}).setdefault(who[1], {})
+                fm[k] = fm.get(k, 0) + 1
         return msg
 
     def hearsay(self, speaker, text, hearers):
@@ -1419,6 +1423,10 @@ Actions:
         if self.phys4 and getattr(a, "riding", 0) and act not in ("follow", "rest"):
             a.riding = 0  # any other doing of its own ends going along with someone
         self._ok = True
+        origin = "standin" if d.get("_standin") else "habit" if d.get("_habit") else "plan" if d.get("_plan") else "fresh"
+        self._actor = (a.model, origin)
+        o = self.ws.setdefault("origin", {}).setdefault(a.model, {})
+        o[origin] = o.get(origin, 0) + 1
         if fn is None:
             self.bump(a.model, "invalid")
             self.tell(a, f"'{act}' is not something that can be done.", own=True)

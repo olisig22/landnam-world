@@ -36,6 +36,19 @@ print("## Why actions failed (opening words, count)\n")
 for k, n in sorted(ws.get("fails", {}).items(), key=lambda kv: -kv[1])[:25]:
     print(f"- {n}: {k}")
 print()
+if ws.get("origin"):
+    print("## How actions came about (fresh answer / own plan / habit / stand-in), per kind\n")
+    for k, o in ws["origin"].items():
+        t = sum(o.values()) or 1
+        print(f"- {k}: " + ", ".join(f"{n} {o.get(n, 0)} ({100 * o.get(n, 0) / t:.0f}%)" for n in ("fresh", "plan", "habit", "standin")))
+    print()
+if ws.get("fails_by"):
+    print("## Top failures per kind, by how the action came about\n")
+    for k, by in ws["fails_by"].items():
+        for origin, f in by.items():
+            top = sorted(f.items(), key=lambda kv: -kv[1])[:5]
+            print(f"- {k} / {origin}: " + "; ".join(f"{n}x {w}" for w, n in top))
+    print()
 acts = collections.defaultdict(collections.Counter)
 samples = collections.defaultdict(list)
 for tick, model, raw in db.execute("SELECT tick, model, raw FROM decisions WHERE planned=0"):
