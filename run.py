@@ -146,7 +146,7 @@ try:
                 eng.set_status(f"The world is waiting: a model is not answering ({e}). Waiting since {since} ({mins} min); trying again shortly.")
             publish()
             time.sleep(wait)
-            wait = min(900, wait * 2)
+            wait = min(300, wait * 2)  # 17 Dec: at most 5 min between tries, so a topped-up account is picked up soon
             continue
         except Exception:
             crashes += 1

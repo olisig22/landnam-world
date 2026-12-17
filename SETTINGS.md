@@ -90,6 +90,20 @@ is restarted because its story is dull, and none because a people is doing badly
 Checked for seed 4 (14 Dec): all 15 uses can be reached within three steps of working, with or without salt, when the other raw
 materials are at hand. Not checked: which of those other materials lie on each of the two lands.
 
+### Land per people (17 Dec 2026, before round 3)
+
+Óli saw on the map of round 2 that the peoples live on small lands with no room to grow. Measured: in seed 4 the
+smaller land has 849 walkable tiles for four peoples (Claude, GPT, Grok, Gemma), about 210 each; the larger has 11423
+for five. The rule above asked only 800 per land. From round 3 on, step 2 of the rule reads:
+
+2. Take seeds 1, 2, 3, ... in order and keep the first where the homelands lie on exactly two separate lands, five on
+   one and four on the other, and each land has at least 2000 walkable tiles per people on it (counted by walking from
+   the homelands, water stops the walk).
+
+That seed is 23: 11636 tiles for GPT, Gemini, DeepSeek, Qwen and Mistral; 9878 for Claude, Grok, Llama and Gemma.
+Seeds 1 to 22 fail (one land, more than two lands, a 6/3 or 7/2 split, or too little land per people).
+Not checked yet: which raw materials lie on each land.
+
 ## Engine 3.1 (13 Dec 2026)
 
 | Setting | Value | Since |

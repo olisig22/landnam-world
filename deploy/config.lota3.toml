@@ -5,7 +5,7 @@
 [world]
 name = "Landnám"
 mode = "world"
-seed = 4               # chosen for its lands alone, by the rule in SETTINGS.md, before any model had run in it
+seed = 23              # 17 Dec: chosen by the stricter land rule in SETTINGS.md (at least 2000 tiles per people); seed 4 gave four peoples 849 tiles between them
 home_radius = 14
 seas = 0.6             # open sea between the lands
 saga_language = "English"

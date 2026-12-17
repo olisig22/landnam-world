@@ -9,6 +9,14 @@ said to think or feel, and no kind is ranked. If nothing new of that sort has ha
   python xpost.py preview --state <dir>/state.json        what would go out next (posts nothing)
   python xpost.py run     --state <dir>/state.json --log data/xposts.json
   python xpost.py whoami  --log data/xposts.json          checks the keys: which account they post as
+  python xpost.py mediatest --log data/xposts.json        uploads marketing/img/test.png, posts nothing, and writes
+                                                          the result (ok, or the error and the token's scope) to
+                                                          x-mediatest.txt beside the log
+
+Images (17 Dec 2026): a queue item may carry "image": a path under marketing/img/. It is uploaded first
+(POST /2/media/upload, needs the token scope media.write) and attached. If the upload fails, the post goes out
+as text only and the log says why. Every post made from here is also written to x-posted.json beside the log
+(id, date, text, image), so the landing page's "Latest on X" can be kept up to date.
 
 Replies (16 Dec 2026): drafted replies to other people's posts are kept in marketing/x-replies.json (written in
 working sessions, never by the world; a draft Óli approved in the chat instead is posted there and marked
@@ -108,9 +116,59 @@ def _bearer(store_dir):
     return st["access"]
 
 
-def post(text, store_dir=".", reply_to=None):
+def _scope(store_dir):
+    return str(_jload(os.path.join(store_dir, TOKENS), {}).get("scope") or "(not stated)")
+
+
+IMG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "marketing", "img")
+
+
+def upload(path, store_dir="."):
+    """Uploads one image (simple upload, base64 in JSON) and returns its media id. OAuth 2.0 keys only."""
+    real = os.path.realpath(path)
+    if not real.startswith(os.path.realpath(IMG_DIR) + os.sep) or not re.search(r"\.(png|jpe?g|webp)$", real, re.I):
+        raise RuntimeError(f"not an image under marketing/img/: {path}")
+    data = open(real, "rb").read()
+    if len(data) > 5_000_000:
+        raise RuntimeError("image larger than 5 MB")
+    body = {"media": base64.b64encode(data).decode(), "media_category": "tweet_image"}
+    r = json.loads(_call("POST", API + "/2/media/upload", "Bearer " + _bearer(store_dir), body=body))
+    mid = str((r.get("data") or {}).get("id") or "")
+    if not re.fullmatch(r"\d{1,25}", mid):
+        raise RuntimeError("upload gave no media id: " + json.dumps(r)[:200])
+    return mid
+
+
+def mediatest(store_dir):
+    """Uploads marketing/img/test.png and posts nothing. The result goes to x-mediatest.txt (no keys in it)."""
+    when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    try:
+        mid = upload(os.path.join(IMG_DIR, "test.png"), store_dir)
+        res = f"{when} ok: image uploaded (media id {mid}); nothing was posted. Token scope: {_scope(store_dir)}"
+    except Exception as ex:
+        res = f"{when} failed: {str(ex)[:300]} Token scope: {_scope(store_dir)}"
+        if "media.write" not in _scope(store_dir):
+            res += " (media.write is missing: the token must be made again with it)"
+    with open(os.path.join(store_dir, "x-mediatest.txt"), "w", encoding="utf-8") as f:
+        f.write(res + "\n")
+    print(res)
+
+
+def remember(store_dir, pid, text, image=""):
+    """Keeps what went out, newest first, for the landing page (x-posted.json beside the log)."""
+    path = os.path.join(store_dir, "x-posted.json")
+    got = _jload(path, [])
+    got = got if isinstance(got, list) else []
+    got.insert(0, {"id": str(pid), "date": time.strftime("%Y-%m-%d", time.gmtime()), "text": text,
+                   "image": os.path.basename(image) if image else ""})
+    _jsave(path, got[:50])
+
+
+def post(text, store_dir=".", reply_to=None, media_ids=None):
     url = API + "/2/tweets"
     body = {"text": text}
+    if media_ids:
+        body["media"] = {"media_ids": [str(m) for m in media_ids]}
     if reply_to:
         body["reply"] = {"in_reply_to_tweet_id": str(reply_to)}
     if os.environ.get("X_CLIENT_ID"):
@@ -318,7 +376,7 @@ def pick(S, log, phase, link_base, link_days, min_hours, world=""):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["preview", "run", "auth", "whoami"])
+    ap.add_argument("cmd", choices=["preview", "run", "auth", "whoami", "mediatest"])
     ap.add_argument("--state", default=os.path.join(os.environ.get("LANDNAM_EXPORT_DIR", "."), "state.json"))
     ap.add_argument("--log", default="xposts.json")
     ap.add_argument("--phase", default=os.environ.get("X_PHASE", "test"), choices=["test", "live"])
@@ -334,6 +392,8 @@ def main():
         return auth()
     if a.cmd == "whoami":
         return whoami(store)
+    if a.cmd == "mediatest":
+        return mediatest(store)
     S = json.load(open(a.state, encoding="utf-8"))
     log = json.load(open(a.log, encoding="utf-8")) if os.path.exists(a.log) else []
     if a.cmd == "preview":
@@ -375,11 +435,23 @@ def main():
     if text.startswith("the record's wording"):
         entry["skipped"] = True
     elif os.environ.get("X_LIVE") == "1":
+        img, mids = (item or {}).get("image") or "", []
+        if img:
+            try:
+                mids = [upload(os.path.join(os.path.dirname(os.path.abspath(__file__)), img), store)]
+                entry["image"] = img
+            except Exception as ex:  # the words still go out; the log says why the picture did not
+                entry["image_failed"] = str(ex)[:200]
+                print(time.strftime("%FT%TZ", time.gmtime()), "image upload failed, posting text only:", ex, file=sys.stderr)
         try:
-            entry["posted"] = post(text, store)
+            entry["posted"] = post(text, store, media_ids=mids)
         except Exception as ex:  # tell the log, try again at the next run, never crash the caller
             print(time.strftime("%FT%TZ", time.gmtime()), "xpost failed:", ex, file=sys.stderr)
             return
+        try:
+            remember(store, entry["posted"], text, entry.get("image", ""))
+        except Exception as ex:
+            print(time.strftime("%FT%TZ", time.gmtime()), "x-posted.json not written:", ex, file=sys.stderr)
     else:
         entry["dry"] = True
     log.append(entry)
