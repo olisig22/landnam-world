@@ -17,7 +17,7 @@ old=$(git rev-parse HEAD 2>/dev/null)
 if [ -f "$DATA/FROZEN" ]; then
   # Frozen: the engine, its rules and its settings stay exactly as they were. Only the page (web/) is refreshed,
   # so the site can be worked on without touching the world (and xpost.py, which only tells of the world on X). Delete data/FROZEN to follow the repository again.
-  git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web xpost.py featured.py history.py sideexport.py marketing deploy/supervisor.sh deploy/WORLD_LABEL >>"$LOG" 2>&1
+  git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web xpost.py featured.py history.py sideexport.py marketing deploy/supervisor.sh deploy/WORLD_LABEL deploy/X_MEDIATEST >>"$LOG" 2>&1
   want=$(git show origin/main:deploy/UNFREEZE 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._-')
   if [ -n "$want" ] && [ "$want" != "$(cat "$DATA/unfreeze_seen" 2>/dev/null)" ]; then
     echo "$want" > "$DATA/unfreeze_seen"; rm -f "$DATA/FROZEN" "$DATA/HALTED"
@@ -118,6 +118,18 @@ LANDNAM_WORLD_LABEL=$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo "the te
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$X_API_KEY$X_CLIENT_ID" ] && cd "$DATA" && "$PY" "$REPO/xpost.py" run --state "${LANDNAM_EXPORT_DIR:-$DATA}/state.json" \
     --log "$DATA/xposts.json" --world "$(cat "$DATA/epoch" 2>/dev/null)" >>"$LOG" 2>&1 ) || true
+# Image upload check (17 Dec 2026): when deploy/X_MEDIATEST changes, upload marketing/img/test.png once and post
+# nothing. The result (no keys in it) and the list of posts made from here go beside state.json for review.
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+  [ -n "$X_CLIENT_ID" ] || exit 0
+  want=$(md5sum "$REPO/deploy/X_MEDIATEST" 2>/dev/null | cut -c1-32)
+  if [ -n "$want" ] && [ "$want" != "$(cat "$DATA/x_mediatest_seen" 2>/dev/null)" ]; then
+    echo "$want" > "$DATA/x_mediatest_seen"
+    cd "$DATA" && "$PY" "$REPO/xpost.py" mediatest --log "$DATA/xposts.json" >>"$LOG" 2>&1
+  fi
+  if [ -n "$LANDNAM_EXPORT_DIR" ]; then
+    for f in x-mediatest.txt x-posted.json; do [ -f "$DATA/$f" ] && cp -u "$DATA/$f" "$LANDNAM_EXPORT_DIR/$f"; done
+  fi ) || true
 }
 # The whole script is read before any of it runs, so a pull that replaces this file cannot upset it.
 # "9>&-" above: the world must not inherit the lock held by tick.sh, or no later update would ever run.
