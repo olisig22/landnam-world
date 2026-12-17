@@ -13,6 +13,7 @@ seas = 0.6             # open sea between the lands
 saga_language = "English"
 
 [sim]
+gestation = 20           # Óli 17 Dec: a child comes 20 turns after its parents choose to have it
 tick_seconds = 4        # as fast as the models answer: this is a test of the engine, not a world to watch
 max_calls_per_day = 20000
 calls_per_kind = 6      # 4.0: how many of each kind are asked afresh per turn; the rest carry on by habit

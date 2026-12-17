@@ -65,6 +65,6 @@ Read through the full records (about 12,000 answers per run; package built with 
   worse of the taker, even when the builder had asked for it. Under 4.0 the world no longer judges it: it is logged as
   taking (with who raised the place) and the beings who saw it judge it themselves.
 - **No pregnancy.** New setting `gestation` (turns; 0 = born at once, as before). The child comes at the living parent;
-  if both parents die first it is never born. Off until Óli decides.
+  if both parents die first it is never born. Óli 17 Dec: 20 turns in 4.0 (`deploy/config.side.toml`, and the 4.0 world when it is set up).
 - Not changed, noted: speech is about 17 lines a turn and much of it narrates the speaker's own action ("I gather ...,
   I speak truly"); about 1-4% exact repeats. Grok never makes a plan. No one has assembled yet.
