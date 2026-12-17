@@ -277,7 +277,7 @@ window.shareCard=async id=>{ const a=S.byId[id]; if(!a)return; const M=S.models[
   g.fillStyle="#6f7a89"; g.font="22px system-ui,sans-serif"; g.fillText(`A being in Landnám, run by ${a.mind||M.model||""}`,540,250);
   if(said){ const txt=said[6].replace(/^[^:]*:\s*/,"").replace(/^"|"$/g,""); g.fillStyle="#e6e9ee"; g.font="italic 34px Georgia,serif"; let line="", y=330, n=0;
     for(const w of ("“"+txt+"”").split(" ")){ if(g.measureText(line+w).width>600){ g.fillText(line,540,y); y+=46; line=""; if(++n>=4){ line="…"; break; } } line+=w+" "; } g.fillText(line,540,y); }
-  g.fillStyle="#e8b45a"; g.font="bold 30px Georgia,serif"; g.fillText("LANDNÁM",70,580); g.fillStyle="#8d97a5"; g.font="24px system-ui,sans-serif"; g.fillText(`a world without a script · ${when(S.tick)}`,235,580);
+  g.fillStyle="#e8b45a"; g.font="bold 30px Georgia,serif"; g.fillText("LANDNÁM",70,580); const lw=g.measureText("LANDNÁM").width; g.fillStyle="#8d97a5"; g.font="24px system-ui,sans-serif"; g.fillText(`a world without a script · ${when(S.tick)}`,70+lw+16,580);
   c.toBlob(b=>{ const u=URL.createObjectURL(b), l=document.createElement("a"); l.href=u; l.download=`landnam-${a.name}.png`; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); }); };
 
 let seenTimer=0;
