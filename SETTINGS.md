@@ -166,3 +166,7 @@ comes about (D) changed little. Full tables: abtest-ab2-2026-12-15.md and abtest
 
 What this is: a setting of the world, like hunger itself. It is published here and in the rules text every being is
 given, and the same for every kind.
+
+## Temperament (decided 17 Dec 2026)
+
+Óli: beings are told their temperament again (`tell_traits = true`) in round 3 and in 4.0. The 15 Dec review removed it; after that, smoke-5 on 4.0 had 1 attempt to work things together in 400 turns, against 7 things made in round 2's first 400 turns with temperament told. The creed nudge and the other neutral-text changes stay.
