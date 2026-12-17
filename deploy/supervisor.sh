@@ -75,16 +75,20 @@ fi
 # its page. Its own config (deploy/config.side.toml on that branch) sets its models and its spending limit.
 # A report on it is copied beside state.json as side-<name>.md every minute while it exists.
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
-  read -r sn sb st <<<"$(git -C "$REPO" show origin/main:deploy/SIDE 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._ -')"
-  case "$st" in ''|*[!0-9]*) st=300;; esac
-  if [ -n "$sn" ] && [ -n "$sb" ] && [ ! -e "$P/side/$sn" ]; then
-    if git -C "$REPO" fetch -q origin "$sb" >>"$LOG" 2>&1; then
-      mkdir -p "$P/side/$sn/src" && git -C "$REPO" archive FETCH_HEAD | tar -x -C "$P/side/$sn/src"
-      ( cd "$P/side/$sn" && LANDNAM_EXPORT_DIR= exec nohup setsid "$PY" src/run.py --config src/deploy/config.side.toml \
-        --db side.db --ticks "$st" >>run.log 2>&1 ) 9>&- &
-      echo "$(date -u +%FT%TZ) side world $sn started from $sb for $st turns" >>"$LOG"
+  # One side world per line of deploy/SIDE: "<name> <branch> <turns> [config file under deploy/, default config.side.toml]".
+  git -C "$REPO" show origin/main:deploy/SIDE 2>/dev/null | head -8 | tr -cd 'A-Za-z0-9._ \n-' | while read -r sn sb st sc; do
+    case "$st" in ''|*[!0-9]*) st=300;; esac
+    case "$sc" in config.*.toml) ;; *) sc=config.side.toml;; esac
+    if [ -n "$sn" ] && [ -n "$sb" ] && [ ! -e "$P/side/$sn" ]; then
+      if git -C "$REPO" fetch -q origin "$sb" >>"$LOG" 2>&1; then
+        mkdir -p "$P/side/$sn/src" && git -C "$REPO" archive FETCH_HEAD | tar -x -C "$P/side/$sn/src"
+        [ -f "$P/side/$sn/src/deploy/$sc" ] || sc=config.side.toml
+        ( cd "$P/side/$sn" && LANDNAM_EXPORT_DIR= exec nohup setsid "$PY" src/run.py --config "src/deploy/$sc" \
+          --db side.db --ticks "$st" >>run.log 2>&1 ) 9>&- </dev/null &
+        echo "$(date -u +%FT%TZ) side world $sn started from $sb for $st turns ($sc)" >>"$LOG"
+      fi
     fi
-  fi
+  done
   if [ -n "$LANDNAM_EXPORT_DIR" ]; then
     for d in "$P"/side/*/; do [ -f "$d/side.db" ] || continue; n=$(basename "$d")
       { "$PY" "$d/src/sidereport.py" --db "$d/side.db" 2>&1; echo; echo '## Log (last lines)'; echo; tail -5 "$d/run.log" 2>/dev/null | cut -c1-300 | sed 's/^/    /'; } \
