@@ -1111,7 +1111,8 @@ Actions:
             L.append(f"Your stated aim: {a.goal}")
         L.append("Carrying: " + (", ".join(f"{k} {n}" + (f" ({self.like(k)})" if self.discovery and self.like(k) else "")
                                          for k, n in a.inv.items() if n) or "nothing")
-                 + f" (max {self.cap(a)}).")
+                 + (f" ({self.load(a)} of {self.cap(a)}: your hands are full)." if self.phys4 and self.load(a) >= self.cap(a)
+                    else f" (max {self.cap(a)})."))
         tech_names = [self.techs[i]["name"] for i in a.techs if i in self.techs]
         if a.techs:
             L.append("You know: " + "; ".join(
@@ -1262,6 +1263,15 @@ Actions:
             return {"action": "gather", "what": "food", "_plan": 1, "_habit": 1}
         h = getattr(a, "was", None)
         if h and h.get("action") in REPEATABLE:
+            act = h.get("action")
+            # Habit does not walk into a wall: no picking up with full hands, no gathering where nothing is left.
+            if act in ("gather", "take", "dig") and self.load(a) >= self.cap(a):
+                return {"action": "rest", "_plan": 1, "_habit": 1}
+            if act == "gather":
+                what = clip(h.get("what", "food"), 10).lower()
+                attr = tres(here, what)
+                if not ((attr and getattr(here, attr) > 0) or here.stock.get(what, 0) > 0):
+                    return {"action": "rest", "_plan": 1, "_habit": 1}
             return dict(h, _plan=1, _habit=1)
         return {"action": "rest", "_plan": 1, "_habit": 1}
 
