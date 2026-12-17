@@ -1026,7 +1026,7 @@ Actions:
                 'knows it dies. No physical ability can be had this way')
 
     def tdesc(self, t):
-        bits = [t.biome]
+        bits = ["ice (frozen water; it will not last past winter)" if self.frozen(t) else t.biome]
         for k in ("food", "wood", "stone"):
             if getattr(t, k):
                 bits.append(f"{k} {getattr(t, k)}")
@@ -1479,6 +1479,46 @@ Actions:
     def do_rest(self, a, d):
         return ""
 
+    # ---- ice (4.0, Óli 17 Dec): in a hard winter the water near the shore freezes and can be walked on, so a kind on
+    # an island is never shut in for ever by the sea. Nobody is told it will happen; they see ice when it is there.
+    def hard_winter(self):
+        return self.phys4 and self.winter() and self.ws.get("hard_winter") == self.year()
+
+    def frozen(self, t):
+        if t.biome != "water" or not self.hard_winter():
+            return False
+        key = (t.x, t.y)
+        cache = self.__dict__.setdefault("_ice", {})
+        if key not in cache:
+            r = int(self.s("ice_reach", 3))
+            cache[key] = any(self.tile(t.x + dx, t.y + dy).biome != "water"
+                             for dx in range(-r, r + 1) for dy in range(-r, r + 1) if abs(dx) + abs(dy) <= r)
+        return cache[key]
+
+    def ice_season(self):
+        """At the start of each winter decide whether it is a hard one; when it ends, anyone left on the water
+        struggles ashore."""
+        if not self.phys4:
+            return
+        Y, w = self.Y(), int(self.s("winter_length", 30))
+        if w > 0 and (self.tick - 1) % Y == Y - w:
+            self._ice = {}
+            p = float(self.s("ice_chance", 0.33)) * (2 - self.ws.get("climate", 1.0))
+            if self.rng.random() < p:
+                self.ws["hard_winter"] = self.year()
+                self.log("ice", 0, "A hard winter: the water near the shores freezes over.", imp=2)
+        elif not self.hard_winter():
+            for a in self.alive():
+                t = self.tile(a.x, a.y)
+                if t.biome == "water" and not self.bonus(a, "cross_water"):
+                    shore = min(((abs(dx) + abs(dy), dx, dy) for dx in range(-6, 7) for dy in range(-6, 7)
+                                 if self.tile(a.x + dx, a.y + dy).biome != "water"), default=None)
+                    if shore:
+                        a.x, a.y = a.x + shore[1], a.y + shore[2]
+                        a.energy = max(1, a.energy - 10 * shore[0])
+                        self.tell(a, "The ice broke up under you. You struggled ashore, worn out.")
+                        self.log("ice", a.id, f"The ice broke up under {a.name}, who struggled ashore.")
+
     def do_move(self, a, d):
         dx, dy = DIRS.get(clip(d.get("dir"), 5).lower()[:1], (0, 0))
         if not (dx or dy):
@@ -1502,7 +1542,11 @@ Actions:
             return (msg + (" " if msg else "") + f"{', '.join(took)} came with you.") if took else msg
         t = self.tile(a.x + dx, a.y + dy)
         if t.biome == "water" and not self.bonus(a, "cross_water"):
-            return self.no("Water blocks the way. You have no means of crossing it.")
+            if self.frozen(t):
+                if self.tile(a.x, a.y).biome != "water":
+                    self.first("ice", a.id, f"a being walks out onto the ice: {a.name} of the {a.kind}.")
+            else:
+                return self.no("Water blocks the way. You have no means of crossing it.")
         a.energy -= max(0, EXTRA_MOVE_COST[t.biome] - self.bonus(a, "travel"))
         a.x, a.y = t.x, t.y
         return ""
@@ -2694,6 +2738,7 @@ Actions:
         self.score_opportunities(opps)
         self.upkeep()
         self.births_due()
+        self.ice_season()
         self.immigration()
         self.reveal()
         self.save()

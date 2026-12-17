@@ -77,3 +77,13 @@ Four arms x three seeds x 400 turns, five cloud models, everything else as `conf
 Configs: `deploy/config.exp-<arm>-s<seed>.toml`, seeds 11, 23, 37. Started through deploy/SIDE on main, one seed
 (four worlds) at a time. Measures fixed beforehand: work attempts and new made things per kind, deliberate strikes
 (by how many different beings), deaths by cause, share of valid actions by origin. The world is the unit: 3 per arm.
+
+## Ice (Óli 17 Dec)
+
+In a hard winter (chance `ice_chance` 0.33 a winter, more when the long weather has turned lean) the water within
+`ice_reach` (3) tiles of any shore freezes and can be walked on. Beings see "ice (frozen water; it will not last past
+winter)" where it is; they are told nothing beforehand. When the winter ends anyone still on the water struggles ashore,
+worn out. First walk onto the ice is a recorded first. Measured: on the test seeds the home islands lie 23 (seed 37) and
+58 (seed 23) water tiles apart, so shore ice alone does not join them; the opening map needs narrower straits for it to
+matter (a choice of map, open).
+
