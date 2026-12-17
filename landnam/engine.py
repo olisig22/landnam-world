@@ -2513,6 +2513,17 @@ Actions:
                 text = f"(chronicler silent: {clip(e, 100)})"
         self.db.execute("INSERT OR REPLACE INTO saga VALUES(?,?)", (self.tick, clip(text, 2500)))
 
+    def stand_in(self, a):
+        """What a being does while its model cannot be reached: eat when hungry, gather food where it stands, else rest.
+        Counted apart; it is never shown as the being's own choice."""
+        self.bump(a.model, "standin")
+        if a.energy < 45 and a.inv.get("food", 0) > 0:
+            return {"action": "eat", "_standin": 1, "_plan": 1}
+        here = self.tile(a.x, a.y)
+        if here.food > 0 and sum(a.inv.values()) < self.cap(a):
+            return {"action": "gather", "what": "food", "_standin": 1, "_plan": 1}
+        return {"action": "rest", "_standin": 1, "_plan": 1}
+
     # ------------------------------------------------------------ main loop
     def step(self):
         self.tick += 1
@@ -2560,12 +2571,25 @@ Actions:
             n, e = bad.get(a.model, (0, 0))
             bad[a.model] = (n + 1, e + int(bool(fresh[a.id].get("_err"))))
         down = [k for k, (n, e) in bad.items() if e and e >= max(1, n * float(self.s("outage_ratio", 0.5)))]
-        if down:  # do not let beings lose a turn (and starve) because their mind was unreachable
+        # A model that stays unreachable past the grace time (an empty account, a provider down) no longer holds the
+        # whole world: its beings carry on by plain habit until it answers again. A busy graphics card is different:
+        # the world rests for everyone, so no kind loses turns that the others get.
+        now, grace = __import__("time").time(), 60 * float(self.s("outage_grace_min", 10))
+        ds = self.__dict__.setdefault("_down_since", {})
+        for k in [k for k in ds if k not in down]:
+            ds.pop(k)
+        why_of = {k: next((fresh[a.id].get("thought", "") for a in need if a.model == k and fresh[a.id].get("_err")), "")
+                  for k in down}
+        hard = [k for k in down if "gpu busy" in why_of[k] or now - ds.setdefault(k, now) < grace]
+        self._standin = [k for k in down if k not in hard]
+        if hard:  # do not let beings lose a turn (and starve) because their mind was unreachable
             self._held = dict(decisions)
-            self._held.update({i: d for i, d in fresh.items() if not d.get("_err")})
+            self._held.update({i: d for i, d in fresh.items() if not d.get("_err") or d.get("_standin")})
             self.tick -= 1
-            why = next((d.get("thought", "") for d in fresh.values() if d.get("_err")), "")
-            raise Outage(", ".join(down) + " " + clip(why, 220))
+            raise Outage(", ".join(hard) + " " + clip(why_of[hard[0]], 220))
+        for a in need:
+            if a.model in self._standin and fresh[a.id].get("_err"):
+                fresh[a.id] = self.stand_in(a)
         self._held = {}
         decisions.update(fresh)
         self.hazards()
@@ -2581,6 +2605,11 @@ Actions:
         self.immigration()
         self.reveal()
         self.save()
+        if getattr(self, "_standin", None):
+            since = min(self._down_since[k] for k in self._standin)
+            names = ", ".join(self.people.get(k, k) for k in self._standin)
+            self.set_status(f"The {names} carry on by habit: their model has not answered since "
+                            f"{__import__('time').strftime('%H:%M', __import__('time').gmtime(since))} UTC.")
         if self.mode == "world" and self.tick % self.Y() == 0:
             self.saga()
             self.db.commit()
