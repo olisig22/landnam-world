@@ -1,1 +1,4 @@
-v4-long-1 v4 1200
+exp-none-s11 v4 400 config.exp-none-s11.toml
+exp-cur-s11 v4 400 config.exp-cur-s11.toml
+exp-agg-s11 v4 400 config.exp-agg-s11.toml
+exp-all-s11 v4 400 config.exp-all-s11.toml
