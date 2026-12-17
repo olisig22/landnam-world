@@ -68,3 +68,12 @@ Read through the full records (about 12,000 answers per run; package built with 
   if both parents die first it is never born. Óli 17 Dec: 20 turns in 4.0 (`deploy/config.side.toml`, and the 4.0 world when it is set up).
 - Not changed, noted: speech is about 17 lines a turn and much of it narrates the speaker's own action ("I gather ...,
   I speak truly"); about 1-4% exact repeats. Grok never makes a plan. No one has assembled yet.
+
+## Temperament experiment (agreed with Óli 17 Dec, after three outside reviews)
+
+Four arms x three seeds x 400 turns, five cloud models, everything else as `config.side.toml` (gestation 20, all fixes):
+`none` (no temperament told), `cur` (only curiosity told), `agg` (only aggression told), `all` (all five).
+`tell_traits` may now be a list of trait names; a being whose listed trait is middling is told nothing.
+Configs: `deploy/config.exp-<arm>-s<seed>.toml`, seeds 11, 23, 37. Started through deploy/SIDE on main, one seed
+(four worlds) at a time. Measures fixed beforehand: work attempts and new made things per kind, deliberate strikes
+(by how many different beings), deaths by cause, share of valid actions by origin. The world is the unit: 3 per arm.

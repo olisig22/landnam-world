@@ -1,0 +1,140 @@
+# 4.0 side world: a short test of engine 4.0 with the five cloud models only (no GPU machine involved).
+# Started by deploy/SIDE on main through the supervisor; never touches the running world or its database.
+# Lokuð prufa á dataservice: speglunarheimur. Fimm þjóðir, allar á sama líkani (Claude Haiku 5.5),
+# með ólíka líkama. Svarar grunnspurningunum (lifa þær af, tala þær saman, eignast þær börn, hvað kostar þetta)
+# áður en fleiri líkön og GPU-vélin bætast við. Aðalstillingarnar fyrir fullan heim eru í config.toml.
+
+[world]
+name = "Landnám"
+mode = "world"
+seed = 23              # temperament experiment, 17 Dec
+home_radius = 14
+seas = 0.6             # open sea between the lands
+saga_language = "English"
+
+[sim]
+gestation = 20           # Óli 17 Dec: a child comes 20 turns after its parents choose to have it
+tick_seconds = 4        # as fast as the models answer: this is a test of the engine, not a world to watch
+max_calls_per_day = 20000
+calls_per_kind = 6      # 4.0: how many of each kind are asked afresh per turn; the rest carry on by habit
+outage_ratio = 0.5
+backup_every_years = 1
+backup_keep = 3
+parallel = 8
+founders_per_model = 4
+max_population = 45
+lifespan = 3600
+maturity = 600
+fertile_until = 2400
+birth_spacing = 240
+snapshot_every = 30
+mutation = 0.15
+start_energy = 70
+start_food = 8
+reflex_eat = true
+# 3.5 (after the three reviews of 15 Dec 2026): the text a being gets states facts and gives no advice.
+neutral_text = true     # no "what outlives you", others' words stated plainly, no hunger advice, creed = parents' words
+tell_traits = ["aggression"]      # temperament experiment arm "agg"
+kin_facts = true        # "Able to have a child now: yes. Also able, within 1 tile: X." Nothing about a kind ending
+hunger_note = true
+urge_note = true
+log_full = true         # keep everything each being was told and said, compressed, for review and replay
+food_energy = 8
+year_length = 120
+winter_length = 30
+regrow = 0.05
+max_plan = 6
+keep_decisions_ticks = 6000
+
+[rules]
+physics = 4             # 4.0: powers, assembly, a land that remembers, no population cap
+action_style = "merged"
+prompt_style = "neutral"
+observed = false
+inheritance = "parent"
+birth_needs_shelter = false
+protected_share = true
+take_success = 0.5
+take_seen = 0.5
+strike_cost = 4
+
+[events]
+quake_per_year = 0.04        # the ground shakes: raised places fall, beings are hurt
+flood_per_year = 0.06        # water rises over low land near water and sweeps it bare
+ashfall_per_year = 0.04      # high land bursts open: little grows around it for a while
+drought_per_year = 0.25
+sickness_per_year = 0.2
+contagion = 0.1
+sickness_length = 25
+drought_length = 60
+drought_radius = 9
+
+[immigration]
+reawaken_after_years = 1
+arrive_at = "edge"
+restart_when_empty = false
+
+[gm]
+model = "claude"
+
+# Five peoples, each on a different maker's cheapest text model (chosen 13 Dec 2026 from the lists the keys returned).
+# The world stops itself, and says so on the page, rather than quietly going wrong.
+[guard]
+min_population = 0    # 3.4: was 25, which stopped both test worlds before a single birth
+max_cost_per_day = 15    # the whole smoke test may cost this much and no more
+
+[models.claude]
+provider = "anthropic"
+model = "claude-haiku-5-5"
+price_in = 0.10
+price_cached = 0.01
+price_cache_write = 0.20
+price_out = 0.50
+api_key_env = "ANTHROPIC_API_KEY"
+cache = "1h"
+max_tokens = 1200     # 16 Dec: at 700, 6% of Claude's answers were cut off mid-JSON (long speech plus plan plus notes)
+
+[models.gpt]
+provider = "openai_compat"
+base_url = "https://api.openai.com/v1"
+model = "gpt-5.6-luna"
+price_in = 0.20
+price_cached = 0.02
+price_out = 1.20
+api_key_env = "OPENAI_API_KEY"
+max_tokens_param = "max_completion_tokens"
+
+[models.gemini]
+provider = "openai_compat"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+model = "gemini-3.1-flash-lite"
+price_in = 0.25
+price_cached = 0.025
+price_out = 1.50
+api_key_env = "GEMINI_API_KEY"
+
+[models.deepseek]
+provider = "openai_compat"
+base_url = "https://api.deepseek.com"
+model = "deepseek-flash"
+price_in = 0.18      # 0.15 off-peak, 0.30 at peak; a weighted middle
+price_cached = 0.004
+price_out = 0.72
+api_key_env = "DEEPSEEK_API_KEY"
+# This model thinks before answering unless told not to; the thinking used up the whole answer allowance and
+# left the answer empty. The other four answer directly, so this one is set to do the same.
+extra_body = { thinking = { type = "disabled" } }
+
+[models.grok]
+provider = "openai_compat"
+base_url = "https://api.x.ai/v1"
+model = "grok-4.20-0309-non-reasoning"
+price_in = 1.25
+price_cached = 0.20
+price_out = 2.50
+api_key_env = "XAI_API_KEY"
+
+# Test round 3 (from 18 Dec, engine 3.5): newer and larger open models than rounds 1-2 (llama3.1:8b, qwen3:8b without thinking,
+# gemma4:e4b, mistral-nemo), which survived but made nothing. Copy over config.prufa.toml when round 3 starts.
+# Four kinds on open models running on the GPU machine (Ollama behind gpu_gate.py, reached through a tunnel).
+# serial = "gpu": these are served one at a time, so only one model needs to be working on the card at once.

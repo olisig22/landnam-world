@@ -869,9 +869,11 @@ class Engine:
         return ""
 
     def trait_text(self, a):
+        only = self.s("tell_traits", True)  # a list names the traits a being is told of (the temperament experiment)
+        told = [k for k in TRAITS if not isinstance(only, list) or k in only]
         out = [TRAIT_TEXT[k][0] if a.traits.get(k, .5) < 0.35 else TRAIT_TEXT[k][1]
-               for k in TRAITS if not 0.35 <= a.traits.get(k, .5) <= 0.65]
-        return " ".join(out) or "You have an even temperament."
+               for k in told if not 0.35 <= a.traits.get(k, .5) <= 0.65]
+        return " ".join(out) or ("" if isinstance(only, list) else "You have an even temperament.")
 
     @staticmethod
     def body(a):
@@ -887,7 +889,7 @@ class Engine:
         """The only part of the instructions that differs between beings. Sent after the shared rules."""
         if self.s("neutral_text", False):  # 3.5, after the review of 15 Dec 2026: no written temperament, no creed nudge
             out = f"You are {a.name}.\nYour body: {self.body(a)}."
-            if self.s("tell_traits", False):
+            if self.s("tell_traits", False) and self.trait_text(a):
                 out += f"\nYour character: {self.trait_text(a)}"
             if a.creed:
                 out += f"\nWords your parents gave you at birth: {a.creed}"
