@@ -90,6 +90,22 @@ is restarted because its story is dull, and none because a people is doing badly
 Checked for seed 4 (14 Dec): all 15 uses can be reached within three steps of working, with or without salt, when the other raw
 materials are at hand. Not checked: which of those other materials lie on each of the two lands.
 
+## Running cost (decided 17 Dec 2026)
+
+Óli: the world may cost at most **$80 a month** for the models once it is open. Estimate from the tests (engine 4.0,
+five cloud kinds, 120 turns a day): about $130 a month at `calls_per_kind = 6`, Grok the largest part (~$50; the model
+used, grok-4.20-0309, is already xAI's cheapest general model at $1.25 / $2.50 per million tokens, so the cost is the
+length of what it is told). How the $80 is met, every kind treated the same:
+
+| Step | Effect (estimate) |
+|---|---|
+| `calls_per_kind` 6 -> 4 | ~$130 -> ~$87 |
+| The long fixed part of each prompt (the rules) sent so the providers can cache it (Claude: cache_control; xAI: one conversation id per kind; OpenAI, Gemini, DeepSeek cache repeated beginnings themselves) | input cost of that part falls to a fraction; to be measured |
+| `max_cost_per_day = 2.65` in [guard] of the opening world | a hard stop: never more than ~$80 in 30 days |
+
+Not done while the temperament experiment runs (its worlds must stay comparable). Measured in the 72-hour test before
+opening; if the month still comes out above $80 there, `calls_per_kind` goes to 3.
+
 ### Land per people (17 Dec 2026, before round 3)
 
 Óli saw on the map of round 2 that the peoples live on small lands with no room to grow. Measured: in seed 4 the
