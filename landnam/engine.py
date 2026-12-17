@@ -1067,7 +1067,7 @@ Actions:
             bits.append("parched by drought")
         return ", ".join(bits)
 
-    def observe(self, a):
+    def observe(self, a, trim=0):
         here = self.tile(a.x, a.y)
         v = self.vision(a)
         near = [o for o in self.alive() if o.id != a.id and abs(o.x - a.x) <= v and abs(o.y - a.y) <= v]
@@ -1201,11 +1201,11 @@ Actions:
                                      else f"{self.who(p['from'])} promised you")
                 + f': "{p["text"]}" (turn {p["tick"]})' for p in prom))
         if a.recent:
-            L.append("Since your last turns:\n" + "\n".join(" - " + x for x in a.recent[-10:]))
+            L.append("Since your last turns:\n" + "\n".join(" - " + x for x in a.recent[-max(2, 10 >> trim):]))
         if a.life:
-            L.append("Your life so far:\n" + "\n".join(" - " + x for x in a.life[-8:]))
+            L.append("Your life so far:\n" + "\n".join(" - " + x for x in a.life[-max(2, 8 >> trim):]))
         if a.notes:
-            L.append("Your notes:\n" + "\n".join(" - " + n for n in a.notes))
+            L.append("Your notes:\n" + "\n".join(" - " + n for n in (a.notes if not trim else a.notes[-max(2, 16 >> trim):])))
         sh = [(abs(dx) + abs(dy), dx, dy) for dx in range(-v, v + 1) for dy in range(-v, v + 1)
               if (dx or dy) and sfn(self.tile(a.x + dx, a.y + dy)) == "shelter"]
         shelter_dir = ""
@@ -1225,6 +1225,17 @@ Actions:
     # ------------------------------------------------------------ deciding
     def decide(self, a):
         user, ctx = self.observe(a)
+        # A model with a known context (the local ones) must never be sent more than it can take in: that stalled the
+        # world for 7 hours on 17 Dec. Shorten the being's remembered past step by step instead (about 3.3 characters
+        # a token, the answer's room and a margin kept free).
+        cl = self.client(a)
+        room = int(getattr(cl, "context", 0) or 0) - int(getattr(cl, "max_tokens", 700)) - 300
+        trim = 0
+        while room > 0 and trim < 4 and (len(self._rules) + len(self.identity(a)) + len(user)) / 3.3 > room:
+            trim += 1
+            user, ctx = self.observe(a, trim)
+        if trim:
+            self.bump(a.model, "trimmed")
         try:
             raw = self.client(a).chat(self._rules, self.out(self.identity(a) + "\n\n" + user), ctx)
         except Exception as e:
