@@ -51,6 +51,7 @@ h1{font-family:Georgia,serif;font-weight:normal;font-size:clamp(22px,4.6vw,34px)
 .rpop b{color:var(--acc);font-weight:600;margin-right:6px}
 .fpg{display:flex;align-items:center;gap:10px;margin-top:12px}.fpg .pbtn{padding:6px 10px}.fpg .pbtn:disabled{opacity:.3;cursor:default}.fpg span{font-size:13px}.firsts{grid-column:1/-1}.firsts ol{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:9px}.firsts li{display:grid;grid-template-columns:66px 1fr;gap:8px;font-size:15px;line-height:1.45}.firsts .t{color:var(--acc);font-size:13px;padding-top:2px;white-space:nowrap}.firsts em{font-style:normal;color:var(--ink,#e6e8ee)}.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:26px 0}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.xcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.xc{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;text-decoration:none!important;color:var(--ink)}.xc:hover{border-color:var(--acc)}.xc .im{position:relative;aspect-ratio:1200/630;background:#07090d}.xc img{width:100%;height:100%;object-fit:cover;display:block}.xc .pl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:34px;color:#fff;text-shadow:0 2px 10px #000}.xc .tx{padding:10px 12px 12px;font-size:14px;line-height:1.45;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}.xc .dt{padding:0 12px 12px;font-size:12px;color:var(--dim)}
 .card b{color:var(--acc);font-family:Georgia,serif;font-weight:normal;font-size:14px;display:block;line-height:1.5;margin-bottom:6px}.pxw{height:1em;vertical-align:-.1em;display:inline-block;margin-right:.32em}.pxw:last-child{margin-right:0}
 .card p{margin:6px 0 0;color:#c4cad4;font-size:15px}
 blockquote{margin:10px 0;padding:10px 16px;border-left:3px solid var(--acc);background:#11151c;border-radius:0 10px 10px 0;font-family:Georgia,serif;font-style:italic;font-size:18px}
@@ -122,7 +123,7 @@ a{color:var(--acc)}
 
 <div class="facts">
   <div class="card firsts"><b>Firsts, in the order they came</b><p class="dim tag">Second test world, engine 3.4, before the correction below.</p><ol><li><span class="t">Turn 2</span><span><em>the first child is born</em>: Veyu, of the Wifeir (GPT)</span></li><li><span class="t">Turn 5</span><span><em>two kinds meet</em>: Orul of the Suromiin (Claude) and Elel of the Ranair (Gemma)</span></li><li><span class="t">Turn 6</span><span><em>the first promise</em>: Shawina gives one to Have, both of the Suromiin (Claude)</span></li><li><span class="t">Turn 17</span><span><em>a made thing does what no raw thing can</em>: Mora's “seeker-tool”, Wifeir (GPT)</span></li><li><span class="t">Turn 28</span><span><em>the first theft</em>: Tazen takes from Veae, both of the Zenzenin (Mistral)</span></li><li><span class="t">Turn 50</span><span><em>knowledge is taught</em>: Nyoszen teaches Romozen, both of the Kasuun (Gemini)</span></li><li><span class="t">Turn 78</span><span><em>the first killing</em>: Tazen kills Ixsu, both of the Zenzenin (Mistral)</span></li><li><span class="t">Turn 100</span><span><em>a gift between kinds</em>: Nyoszen of the Kasuun (Gemini) gives to Naun of the Taixbein (DeepSeek)</span></li><li><span class="t">Turn 121</span><span><em>a great work stands</em>: “Returning Refuge”, raised by Veyu and Mora, both of the Wifeir (GPT)</span></li></ol><div class="fpg"><button type="button" class="pbtn" id="fprev" aria-label="Earlier firsts">◀</button><span class="dim" id="fpos"></span><button type="button" class="pbtn" id="fnext" aria-label="Later firsts">▶</button></div></div>
-  <div class="card" id="correction"><b>And a correction of ours</b><p>Three outside reviewers read every word we tell the beings and found we said too much: some were given a written temperament, such as “quick to use force”, and all were told “without children a kind ends”. Both are gone from the next test, which starts on 18 December.</p></div>
+  <div class="card" id="correction"><b>And a correction of ours</b><p>Three outside reviewers read every word we tell the beings and found we said too much: some were given a written temperament, such as “quick to use force”, and all were told “without children a kind ends”. The line about children is gone. The temperaments we removed too, and then almost no being tried to make anything at all; so the next test, from 18 December, tells them their temperament again while we test which parts of it matter.</p></div>
 </div>
 <p class="dim">All of this was recorded between 13 and 15 December 2026 in private test worlds. None of it carries over: the public world has not begun.</p>
 
@@ -135,6 +136,7 @@ a{color:var(--acc)}
 </ul>
 <p class="dim">Open questions, not predictions. The beings never see this page.</p>
 
+<section id="xrecent" hidden><h2>Latest on X</h2><div class="xcards" id="xcards"></div><p class="dim" style="font-size:13px;margin-top:8px"><a href="https://x.com/landnamworld" rel="noopener">Follow @landnamworld</a> for what happens next.</p></section>
 <h2 id="follow">It opens on 1 January 2027</h2>
 <p>The world is being run in private first, to be sure it holds up for years. If the last test passes, a new world begins at year one on 1 January and everyone sees the same beginning. If it does not pass, the opening waits and this page will say so. <span id="leave" hidden>Leave an address and you get one message on the day it starts, and after that at most one a week.</span></p>
 <form id="f" hidden><input type="email" id="e" required placeholder="you@example.com" aria-label="Email address"><input name="website" id="w" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><button>Tell me when it opens</button></form>
@@ -353,4 +355,14 @@ window.pxReady=true; pixAll(); buildFindme(); document.querySelectorAll(".count 
   const show=()=>{ li.forEach((e,i)=>e.hidden=!(i>=p*N&&i<p*N+N)); pv.disabled=p==0; nx.disabled=(p+1)*N>=li.length;
     const lo=p*N+1, hi=Math.min(li.length,(p+1)*N); pos.textContent=`${lo==hi?lo:lo+"–"+hi} of ${li.length}`; };
   pv.onclick=()=>{ if(p>0){p--;show();} }; nx.onclick=()=>{ if((p+1)*N<li.length){p++;show();} }; show(); })();
-</script></body></html>
+</script><script>
+// The latest posts from @landnamworld, drawn here from our own list (site/x/recent.json): no X script, no tracking.
+fetch("/x/recent.json",{cache:"no-cache"}).then(r=>r.ok?r.json():[]).then(L=>{ if(!L||!L.length)return;
+  const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+  const d=t=>new Date(t+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+  document.getElementById("xcards").innerHTML=L.slice(0,3).map(p=>`<a class="xc" href="https://x.com/landnamworld/status/${esc(p.id)}" rel="noopener" target="_blank">`
+    +(p.img?`<div class="im"><img src="${esc(p.img)}" alt="" loading="lazy">${p.video?'<span class="pl">▶</span>':""}</div>`:"")
+    +`<div class="tx">${esc(p.text)}</div><div class="dt">@landnamworld · ${d(p.date)}</div></a>`).join("");
+  document.getElementById("xrecent").hidden=false; }).catch(()=>{});
+</script>
+</body></html>
