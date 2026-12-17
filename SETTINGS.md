@@ -170,3 +170,7 @@ given, and the same for every kind.
 ## Temperament (decided 17 Dec 2026)
 
 Óli: beings are told their temperament again (`tell_traits = true`) in round 3 and in 4.0. The 15 Dec review removed it; after that, smoke-5 on 4.0 had 1 attempt to work things together in 400 turns, against 7 things made in round 2's first 400 turns with temperament told. The creed nudge and the other neutral-text changes stay.
+
+## Outages (decided 17 Dec 2026)
+
+`outage_grace_min` (default 10): when one kind's model has not answered for this many minutes (an empty account, a provider down), the world no longer waits for it. That kind's beings carry on by plain habit (eat when hungry, gather food where they stand, else rest), counted as `standin` and never shown as their own choice, and the page says so. A busy graphics card still rests the whole world, so no kind loses turns the others get.
