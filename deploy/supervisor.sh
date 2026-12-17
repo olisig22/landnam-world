@@ -17,7 +17,7 @@ old=$(git rev-parse HEAD 2>/dev/null)
 if [ -f "$DATA/FROZEN" ]; then
   # Frozen: the engine, its rules and its settings stay exactly as they were. Only the page (web/) is refreshed,
   # so the site can be worked on without touching the world (and xpost.py, which only tells of the world on X). Delete data/FROZEN to follow the repository again.
-  git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web xpost.py featured.py history.py marketing deploy/supervisor.sh deploy/WORLD_LABEL >>"$LOG" 2>&1
+  git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web xpost.py featured.py history.py sideexport.py marketing deploy/supervisor.sh deploy/WORLD_LABEL >>"$LOG" 2>&1
   want=$(git show origin/main:deploy/UNFREEZE 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._-')
   if [ -n "$want" ] && [ "$want" != "$(cat "$DATA/unfreeze_seen" 2>/dev/null)" ]; then
     echo "$want" > "$DATA/unfreeze_seen"; rm -f "$DATA/FROZEN" "$DATA/HALTED"
@@ -89,6 +89,11 @@ fi
     for d in "$P"/side/*/; do [ -f "$d/side.db" ] || continue; n=$(basename "$d")
       { "$PY" "$d/src/sidereport.py" --db "$d/side.db" 2>&1; echo; echo '## Log (last lines)'; echo; tail -5 "$d/run.log" 2>/dev/null | cut -c1-300 | sed 's/^/    /'; } \
         >"$LANDNAM_EXPORT_DIR/side-$n.md.tmp" && mv "$LANDNAM_EXPORT_DIR/side-$n.md.tmp" "$LANDNAM_EXPORT_DIR/side-$n.md"
+      # Everything it recorded, for outside review (17 Dec 2026): written again at most every 30 minutes while it runs.
+      x="$LANDNAM_EXPORT_DIR/side-$n-full.jsonl.gz"
+      if [ -f "$REPO/sideexport.py" ] && { [ ! -f "$x" ] || [ $(( $(stat -c %Y "$d/side.db") - $(stat -c %Y "$x") )) -gt 1800 ]; }; then
+        nice "$PY" "$REPO/sideexport.py" --db "$d/side.db" --out "$x.tmp" >>"$LOG" 2>&1 && mv "$x.tmp" "$x"
+      fi
     done
   fi ) || true
 # The page's music (web/music) beside index.html; the engine itself copies only index.html.
