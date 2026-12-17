@@ -53,3 +53,18 @@ Gate: 28 December. 4.0 opens the world only if it passes; otherwise the world op
 No energy or health above the limits, no carrying above capacity, population between 18 and 41 with no cap,
 richer ground bounded (largest change +0.26), powers grow slowly (largest 2.0 at tier 4). New made things kept
 appearing through all 50 years. Mock minds never fill water or lay paths, so those two are untested at scale.
+
+## Own review of smoke-5, -6 and -7 (17 Dec)
+
+Read through the full records (about 12,000 answers per run; package built with `tools/reviewpack.py`). Fixed on v4:
+
+- **'say' given as the action** (Gemini 51 times in smoke-6, GPT 17, Grok 14): the words were lost and the turn counted
+  invalid. Now read as speech plus rest, counted `said_as_action`. Also: a whole action put inside "action", 'go' for
+  move, 'drop' for put.
+- **"Raid" said too much.** Taking from a place someone else raised was logged as a raid and made every witness think
+  worse of the taker, even when the builder had asked for it. Under 4.0 the world no longer judges it: it is logged as
+  taking (with who raised the place) and the beings who saw it judge it themselves.
+- **No pregnancy.** New setting `gestation` (turns; 0 = born at once, as before). The child comes at the living parent;
+  if both parents die first it is never born. Off until Óli decides.
+- Not changed, noted: speech is about 17 lines a turn and much of it narrates the speaker's own action ("I gather ...,
+  I speak truly"); about 1-4% exact repeats. Grok never makes a plan. No one has assembled yet.

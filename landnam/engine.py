@@ -1343,6 +1343,34 @@ Actions:
                     lst.append(f'{speaker.name} said "{clip(text, 90)}"')
                     del lst[:-3]
 
+    def _lenient(self, a, d):
+        """4.0: read what a being plainly meant when its reply puts things in the wrong place (from the review of
+        smoke-6/7: 'say' given as the action, about 2% of Gemini's answers, lost both the words and the turn)."""
+        if isinstance(d.get("action"), dict):  # the whole action put inside "action"
+            inner = d["action"]
+            for k, v in inner.items():
+                if k != "action":
+                    d.setdefault(k, v)
+            d["action"] = inner.get("action", "rest")
+        act = str(d.get("action", "")).strip().lower()
+        words = d.get("text") or d.get("message") or d.get("words")
+        if act in ("say", "speak", "talk", "shout", "announce"):
+            if not d.get("say") and isinstance(words, str):
+                d["say"] = words
+            d["action"] = "rest"
+            self.bump(a.model, "said_as_action")
+        elif act == "whisper":
+            if not d.get("whisper") and isinstance(words, str):
+                d["whisper"] = words
+            if not d.get("whisper_to"):
+                d["whisper_to"] = d.get("to") or d.get("target") or d.get("who")
+            d["action"] = "rest"
+            self.bump(a.model, "said_as_action")
+        elif act in ("go", "walk"):
+            d["action"] = "move"
+        elif act == "drop":
+            d["action"] = "put"
+
     def apply(self, a, d):
         self.touched.add(a.id)
         if d.get("_bad"):
@@ -1367,6 +1395,8 @@ Actions:
             o = self.by_name(d["opinion_of"])
             if o and o.id != a.id:
                 a.relations.setdefault(str(o.id), {})["note"] = clip(d["opinion"], 120)
+        if self.phys4:
+            self._lenient(a, d)
         if d.get("say"):
             txt = cliptext(d["say"], 240)
             hearers = self.witness(a.x, a.y, f'{a.name} says: "{txt}"', exclude=(a.id,),
@@ -2074,15 +2104,22 @@ Actions:
         owner = self.agents.get(t.owner) if sfn(t) == "hold" else None
         own = (owner is None or owner.id == a.id or bool(a.tribe and a.tribe == owner.tribe)
                or bool(self.kin(a, owner)))
+        if not own and self.phys4:
+            # 4.0: the world does not judge it. Taking from a place someone else raised can be asked for (the review of
+            # smoke-6 found a sample taken from a common store at its builder's request logged as a raid). The beings
+            # who see it are told what happened and judge it themselves.
+            self.act("take_place", a, owner)
+            own = True
         if not own:
             self.act("raid", a, owner)
             if owner.alive:
                 for wtn in self.alive():
                     if wtn.id != a.id and abs(wtn.x - a.x) + abs(wtn.y - a.y) <= 3:
                         self.relate(wtn, a, "seen_harm" if wtn.id != owner.id else "harm")
+        others = owner is not None and owner.id != a.id
         self.log("take" if own else "raid", a.id, f"{a.name} took {n} {what} from "
                  + (f'"{sname(t)}"' if t.structure else "the ground")
-                 + ("" if own else f" (raised by {owner.name})") + f" at ({a.x},{a.y}).")
+                 + (f" (raised by {owner.name})" if others and (not own or self.phys4) else "") + f" at ({a.x},{a.y}).")
         self.witness(a.x, a.y, f"{a.name} takes {n} {what} from here.", exclude=(a.id,), radius=3)
         return f"You took {n} {what}."
 
@@ -2261,7 +2298,22 @@ Actions:
                   for k in TRAITS}
         creed = " / ".join(c for c in (mine[3], theirs[3]) if c)
         techs = [t for t in set(a.techs) | set(o.techs) if self.rng.random() < 0.5]
-        child = self.spawn(model, a.x, a.y, parents=(a, o), name=mine[2] or theirs[2], creed=creed,
+        wait = int(self.s("gestation", 0))
+        if wait > 0:  # a child takes time to come (setting; 0 = born at once, as before 4.0)
+            for p in (a, o):
+                p.last_birth = self.tick
+            self.ws.setdefault("expecting", []).append(
+                {"due": self.tick + wait, "a": a.id, "o": o.id, "model": model, "name": mine[2] or theirs[2],
+                 "creed": creed, "traits": traits, "techs": techs})
+            self.tell(o, f"You and {a.name} will have a child, in about {wait} turns.")
+            self.act("mate", a, o)
+            self.log("expecting", a.id, f"{a.name} and {o.name} are expecting a child.")
+            return f"You and {o.name} will have a child, in about {wait} turns."
+        return self._born(a, o, model, mine[2] or theirs[2], creed, traits, techs)
+
+    def _born(self, a, o, model, name, creed, traits, techs, delayed=False):
+        at = a if a.alive or not o.alive else o  # where the child comes into the world
+        child = self.spawn(model, at.x, at.y, parents=(a, o), name=name, creed=creed,
                            traits=traits, gen=max(a.gen, o.gen) + 1, techs=techs)
         child.energy = 50
         self.remember_life(child, f"Born to {a.name} and {o.name}.")
@@ -2273,12 +2325,30 @@ Actions:
             p.last_birth = self.tick
             p.children.append(child.id)
             self.remember_life(p, f"Had a child, {child.name}, with {q.name}.")
-        self.tell(o, f"You and {a.name} have a child: {child.name}.")
-        self.act("mate", a, o)
+        for p in ((a, o) if delayed else (o,)):
+            if p.alive:
+                self.tell(p, f"You and {(o if p is a else a).name} have a child: {child.name}.")
+        if not delayed:
+            self.act("mate", a, o)
         self.log("birth", child.id, f"{child.name} was born to {a.name} and {o.name} "
                  f"(generation {child.gen}, of the {child.kind}).")
-        self.witness(a.x, a.y, f"A child, {child.name}, is born to {a.name} and {o.name}.", exclude=(a.id, o.id))
+        self.witness(at.x, at.y, f"A child, {child.name}, is born to {a.name} and {o.name}.", exclude=(a.id, o.id))
         return f"You and {o.name} have a child: {child.name}."
+
+    def births_due(self):
+        """Children whose time has come (setting gestation > 0). A child whose parents have both died is never born."""
+        keep = []
+        for e in self.ws.get("expecting", []):
+            if e["due"] > self.tick:
+                keep.append(e)
+                continue
+            a, o = self.agents.get(e["a"]), self.agents.get(e["o"])
+            if a and o and (a.alive or o.alive):
+                self._born(a, o, e["model"], e["name"], e["creed"], e["traits"], e["techs"], delayed=True)
+            elif a and o:
+                self.log("lost", a.id, f"The child that {a.name} and {o.name} were expecting was never born.")
+        if "expecting" in self.ws:
+            self.ws["expecting"] = keep
 
     # ------------------------------------------------------------ life & death
     def die(self, a, cause):
@@ -2613,6 +2683,7 @@ Actions:
                 self.apply(a, decisions[a.id])
         self.score_opportunities(opps)
         self.upkeep()
+        self.births_due()
         self.immigration()
         self.reveal()
         self.save()
