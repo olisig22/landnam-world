@@ -147,7 +147,7 @@ def mediatest(store_dir):
         res = f"{when} ok: image uploaded (media id {mid}); nothing was posted. Token scope: {_scope(store_dir)}"
     except Exception as ex:
         res = f"{when} failed: {str(ex)[:300]} Token scope: {_scope(store_dir)}"
-        if "media.write" not in _scope(store_dir):
+        if not any(s in ("media", "media.write") for s in _scope(store_dir).split()):
             res += " (media.write is missing: the token must be made again with it)"
     with open(os.path.join(store_dir, "x-mediatest.txt"), "w", encoding="utf-8") as f:
         f.write(res + "\n")
