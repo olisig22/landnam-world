@@ -1658,6 +1658,8 @@ Actions:
         have = o.inv.get(what, 0)
         if have <= 0:
             return self.no(f"{o.name} carries no {what}.")
+        if self.cap(a) - self.load(a) <= 0:  # 18 Dec: was logged as taking 0, counted as a theft and seen as harm
+            return self.no(f"Your hands are full: you could not take {what} from {o.name}.")
         self.first("taking", a.id, f"one being takes from another without consent: {a.name} from {o.name}.")
         self.act("steal", a, o)
         if self.rng.random() > float(self.r("take_success", 0.5)):
