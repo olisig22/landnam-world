@@ -1464,6 +1464,8 @@ Actions:
             n = clip(name, 30)
             if self.phys4 and n and any(b.tribe and b.tribe.lower() == n.lower() for b in self.alive()):
                 return None, self.no(f"'{n}' is a group, not a being: name one of its members, or leave things at a place.")
+            if self.phys4 and n and any(t.structure and sname(t).lower() == n.lower() for t in self.tiles.values()):
+                return None, self.no(f"'{n}' is a place, not a being: go there and put things down, or name a being.")
             return None, self.no(f"There is no one called '{n}' alive.")
         if abs(o.x - a.x) + abs(o.y - a.y) > reach:
             return None, self.no(f"{o.name} is too far away.")
