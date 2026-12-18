@@ -95,7 +95,9 @@ fi
         >"$LANDNAM_EXPORT_DIR/side-$n.md.tmp" && mv "$LANDNAM_EXPORT_DIR/side-$n.md.tmp" "$LANDNAM_EXPORT_DIR/side-$n.md"
       # Everything it recorded, for outside review (17 Dec 2026): written again at most every 30 minutes while it runs.
       x="$LANDNAM_EXPORT_DIR/side-$n-full.jsonl.gz"
-      if [ -f "$REPO/sideexport.py" ] && { [ ! -f "$x" ] || [ $(( $(stat -c %Y "$d/side.db") - $(stat -c %Y "$x") )) -gt 1800 ]; }; then
+      # Also once more after it stops (18 Dec 2026): a world that ended within 30 min of its last export kept a stale one.
+      dm=$(stat -c %Y "$d/side.db"); xm=$(stat -c %Y "$x" 2>/dev/null || echo 0)
+      if [ -f "$REPO/sideexport.py" ] && { [ $((dm - xm)) -gt 1800 ] || { [ "$dm" -gt "$xm" ] && [ $(( $(date +%s) - dm )) -gt 300 ]; }; }; then
         nice "$PY" "$REPO/sideexport.py" --db "$d/side.db" --out "$x.tmp" >>"$LOG" 2>&1 && mv "$x.tmp" "$x"
       fi
     done
