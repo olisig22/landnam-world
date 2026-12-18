@@ -90,6 +90,14 @@ is restarted because its story is dull, and none because a people is doing badly
 Checked for seed 4 (14 Dec): all 15 uses can be reached within three steps of working, with or without salt, when the other raw
 materials are at hand. Not checked: which of those other materials lie on each of the two lands.
 
+### Temperament without aggression (decided 18 Dec 2026, round 3 is the test)
+
+The experiment of 17–18 Dec (12 worlds, see "Landnám: every test so far") showed that telling a being its aggression
+makes it violent: 26–58 strikes and 5–6 deaths a world, against none when only curiosity is told. In v4-long-1 one
+Grok being killed eight of its own kind and gave "I am quick to use force" as its reason. Óli, 18 Dec: leave
+aggression out, as a test. Round 3 tells curiosity, sociability, honesty and greed (`tell_traits` as a list); the
+aggression trait still exists in every being, it is only not told. Violence that comes now is the beings' own.
+
 ## Running cost (decided 17 Dec 2026)
 
 Óli: the world may cost at most **$80 a month** for the models once it is open. Estimate from the tests (engine 4.0,

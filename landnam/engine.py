@@ -810,10 +810,11 @@ class Engine:
             return "your sibling"
         return ""
 
-    def trait_text(self, a):
+    def trait_text(self, a, only=None):
+        """only: the traits to tell (tell_traits as a list, Óli 18 Dec: round 3 without aggression); None = all."""
         out = [TRAIT_TEXT[k][0] if a.traits.get(k, .5) < 0.35 else TRAIT_TEXT[k][1]
-               for k in TRAITS if not 0.35 <= a.traits.get(k, .5) <= 0.65]
-        return " ".join(out) or "You have an even temperament."
+               for k in TRAITS if (only is None or k in only) and not 0.35 <= a.traits.get(k, .5) <= 0.65]
+        return " ".join(out) or ("" if only is not None else "You have an even temperament.")
 
     @staticmethod
     def body(a):
@@ -829,8 +830,11 @@ class Engine:
         """The only part of the instructions that differs between beings. Sent after the shared rules."""
         if self.s("neutral_text", False):  # 3.5, after the review of 15 Dec 2026: no written temperament, no creed nudge
             out = f"You are {a.name}.\nYour body: {self.body(a)}."
-            if self.s("tell_traits", False):
-                out += f"\nYour character: {self.trait_text(a)}"
+            tt = self.s("tell_traits", False)
+            if tt:
+                said = self.trait_text(a, tt if isinstance(tt, list) else None)
+                if said:
+                    out += f"\nYour character: {said}"
             if a.creed:
                 out += f"\nWords your parents gave you at birth: {a.creed}"
             elif a.parents:

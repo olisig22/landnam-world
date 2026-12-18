@@ -30,7 +30,7 @@ start_food = 8
 reflex_eat = true
 # 3.5 (after the three reviews of 15 Dec 2026): the text a being gets states facts and gives no advice.
 neutral_text = true     # no "what outlives you", others' words stated plainly, no hunger advice, creed = parents' words
-tell_traits = true      # Óli 17 Dec: beings are told their temperament again; without it almost nobody works things together (smoke-5: 1 try in 400 turns)
+tell_traits = ["curiosity", "sociability", "honesty", "greed"]  # Óli 18 Dec: temperament told, but not aggression (experiment: told aggression = 26-58 strikes and 5-6 deaths a world); round 3 is the test of this
 kin_facts = true        # "Able to have a child now: yes. Also able, within 1 tile: X." Nothing about a kind ending
 hunger_note = true      # round 3 (chosen 16 Dec from A/B 2): "You are weak with hunger..." when energy is low. Without it eating fell by half or more in seven of nine kinds
 urge_note = true        # round 3 (chosen 16 Dec from A/B 3): "You feel a strong urge to have a child." when able. The only arm in which more than two kinds chose to have a child
