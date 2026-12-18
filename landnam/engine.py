@@ -991,8 +991,11 @@ Actions:
             able = lambda b: mat <= b.age <= fert and b.energy >= 50 and self.tick - b.last_birth >= gap
             if mat <= a.age <= fert:
                 kin = [o.name for o in self.alive() if o.id != a.id and abs(o.x - a.x) + abs(o.y - a.y) <= 1 and able(o)]
-                if self.s("urge_note", False) and able(a):  # A/B 3: a drive felt in the body, like hunger; no reason given
-                    L.append("You feel a strong urge to have a child.")
+                un = self.s("urge_note", False)
+                if un and able(a):  # A/B 3: a drive felt in the body, like hunger; no reason given
+                    # 18 Dec: a string replaces the words (test of a plain fact instead of a drive, after a being
+                    # used force on another to get a child, round 3 turn 23)
+                    L.append(un if isinstance(un, str) else "You feel a strong urge to have a child.")
                 if self.s("birth_note", False) and able(a) and kin:  # A/B 2: the mechanics in plain words, no value
                     L.append(f"Able to have a child now: yes. You and {' or '.join(kin[:3])} could have a child together "
                              "if both of you choose 'mate' within 3 turns.")
