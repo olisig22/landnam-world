@@ -98,7 +98,9 @@ fi
       # Also once more after it stops (18 Dec 2026): a world that ended within 30 min of its last export kept a stale one.
       dm=$(stat -c %Y "$d/side.db"); xm=$(stat -c %Y "$x" 2>/dev/null || echo 0)
       if [ -f "$REPO/sideexport.py" ] && { [ $((dm - xm)) -gt 1800 ] || { [ "$dm" -gt "$xm" ] && [ $(( $(date +%s) - dm )) -gt 300 ]; }; }; then
-        nice "$PY" "$REPO/sideexport.py" --db "$d/side.db" --out "$x.tmp" >>"$LOG" 2>&1 && mv "$x.tmp" "$x"
+        # 18 Dec: an export that fails leaves its last lines in side-<name>-export.txt (beside state.json) for review
+        if nice "$PY" "$REPO/sideexport.py" --db "$d/side.db" --out "$x.tmp" >"$d/export.log" 2>&1; then mv "$x.tmp" "$x"
+        else { date -u +%FT%TZ; tail -15 "$d/export.log"; } >"$LANDNAM_EXPORT_DIR/side-$n-export.txt"; fi
       fi
     done
   fi ) || true
