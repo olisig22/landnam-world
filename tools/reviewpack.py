@@ -117,7 +117,7 @@ for run, (path, what) in SRC.items():
             f.write("\t".join(str(a.get(k, "")) for k in keys) + "\n")
 
     with open(os.path.join(od, "README.md"), "w") as f:
-        f.write(f"# {run}\n\n{what}\n\nEngine {d['meta'].get('version')}, {d['meta'].get('tick')} turns. {len(d['decision'])} answers from the models, {len(d['event'])} events.\n\n"
+        f.write(f"# {run}\n\n{what}\n\nEngine {d['meta'].get('version')}, {d['meta'].get('tick')} turns. {len(d['decision'])} decisions ({sum(1 for x in d['decision'] if not x.get('planned'))} fresh model answers, the rest the being's own plan or habit), {len(d['event'])} events.\n\n"
                 "| file | what |\n|---|---|\n"
                 "| timeline.md | everything that happened, without the speech |\n"
                 "| speech.tsv | everything said aloud or whispered |\n"
