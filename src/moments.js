@@ -9,7 +9,7 @@ const json = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s
 async function source(env) {
   const url = env.MOMENTS_URL || (env.FEATURED_URL || "").replace(/featured\.json(\?.*)?$/, "moments.json$1");
   if (!url || !/moments\.json/.test(url)) return null;
-  const r = await fetch(url, { cf: { cacheTtl: 300, cacheEverything: true } });
+  const r = await fetch(url, { cf: { cacheTtlByStatus: { "200-299": 300, "300-599": 0 }, cacheEverything: true } });
   if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) return null;
   return r.json();
 }
