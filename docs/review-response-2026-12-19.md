@@ -27,7 +27,7 @@ Rýnin var gerð á main `789e5c7` og v4 `cac4fac`. Breytingarnar eru á main og
 | B5 Síðasta bréfið | Áskrift að veru sem dó er fjarlægð aðeins eftir að bréfið fór. Ef ekkert fór: 502 og sent aftur næst. |
 | B6 Sjálfvirk próf | `.github/workflows/test.yml`: hrun og endurhleðsla (3.5 og 4.0), ár, Worker (staða, atkvæði, jafntefli, skráning), setningafræði. Útgáfumerki: sett eftir lokaæfingu. |
 | B7 Tengja kóðann | Forsíða og fótur vísa á opna safnið og SETTINGS.md, kostnaður nefndur. LessWrong-drögin eru hjá höfundi, hann leiðréttir tengilinn. sitemap lastmod uppfært. |
-| B8 Kostnaður óklárraðra umferða | Lagað. Talinn í dagsþaki í öllum tilvikum. Afrit byrjar með eigið þak. |
+| B8 Kostnaður umferða sem ljúka ekki | Lagað. Talinn í dagsþaki í öllum tilvikum. Afrit byrjar með eigið þak. |
 | B9 Varðveisla frumgagna | Lagað. Svör eldri en 6.000 umferða fara í `archive/decisions-<frá>-<til>.jsonl.gz` áður en þeim er eytt úr gagnagrunni. Prófað. |
 | Hver valdi aðgerðina | `decisions.planned`: 0 nýtt svar, 1 eigin áætlun eða venja, 2 afleysing heimsins. |
 | Gagnaflutningur | Lifandi síðan sækir á 15 sek. fresti (ekki 2,5), ekkert á meðan flipinn er falinn. |
