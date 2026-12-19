@@ -76,8 +76,38 @@ fi
 # A report on it is copied beside state.json as side-<name>.md every minute while it exists.
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   # One side world per line of deploy/SIDE: "<name> <branch> <turns> [config file under deploy/, default config.side.toml]".
-  git -C "$REPO" show origin/main:deploy/SIDE 2>/dev/null | head -8 | tr -cd 'A-Za-z0-9._ \n-' | while read -r sn sb st sc; do
+  # Landnám Labs (19 Dec 2026): "<name> fork:<source>[@<turn>] <turns> <config> [reset:<selector>]" copies a running
+  # world (source "main" = the public/test world, or the name of a side world) with fork.py, once the source has reached
+  # <turn> (at once without @), and continues the copy under <config> (from deploy/ on main). The copy runs the same
+  # engine code as its source, records its parent, turn and changed settings, and never touches the source.
+  git -C "$REPO" show origin/main:deploy/SIDE 2>/dev/null | head -8 | tr -cd 'A-Za-z0-9._ \n:@,-' | while read -r sn sb st sc sr; do
+    case "$sn" in ''|*[!A-Za-z0-9._-]*) continue;; esac
     case "$st" in ''|*[!0-9]*) st=300;; esac
+    case "$sb" in fork:*)
+      [ -e "$P/side/$sn" ] && continue
+      case "$sc" in config.*.toml) ;; *) echo "$(date -u +%FT%TZ) fork $sn: no config named" >>"$LOG"; continue;; esac
+      fs=${sb#fork:}; fn=${fs%%@*}; fat=0; case "$fs" in *@*) fat=${fs#*@};; esac
+      case "$fat" in ''|*[!0-9]*) fat=0;; esac
+      if [ "$fn" = main ]; then fdb="$DATA/landnam.db"; fcode="$REPO"; fpar=$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo "the world")
+      else case "$fn" in *[!A-Za-z0-9._-]*) continue;; esac; fdb="$P/side/$fn/side.db"; fcode="$P/side/$fn/src"; fpar="side world $fn"; fi
+      [ -f "$fdb" ] || continue
+      ft=$("$PY" -c "import sqlite3,sys;print(sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True).execute(\"SELECT v FROM meta WHERE k='tick'\").fetchone()[0])" "$fdb" 2>/dev/null || echo 0)
+      [ "${ft:-0}" -ge "$fat" ] 2>/dev/null || continue          # wait until the source reaches the turn asked for
+      git -C "$REPO" show "origin/main:deploy/$sc" >/dev/null 2>&1 || { echo "$(date -u +%FT%TZ) fork $sn: deploy/$sc not on main" >>"$LOG"; continue; }
+      mkdir -p "$P/side/$sn/src"
+      tar -C "$fcode" --exclude=.git --exclude='*.db' --exclude='*.db-wal' --exclude='*.db-shm' -cf - . | tar -x -C "$P/side/$sn/src"
+      mkdir -p "$P/side/$sn/src/deploy"; git -C "$REPO" show "origin/main:deploy/$sc" >"$P/side/$sn/src/deploy/$sc"
+      git -C "$REPO" show origin/main:fork.py >"$P/side/$sn/fork.py"
+      [ -f "$P/side/$sn/src/sidereport.py" ] || git -C "$REPO" show origin/v4:sidereport.py >"$P/side/$sn/src/sidereport.py" 2>/dev/null
+      rs=""; case "$sr" in reset:*) rs=${sr#reset:};; esac
+      if ( cd "$P/side/$sn" && "$PY" fork.py "$fdb" side.db --parent "$fpar" --config "src/deploy/$sc" --note "Landnam Labs: $sn" \
+             ${rs:+--reset-memory "$rs"} ) >>"$P/side/$sn/run.log" 2>&1; then
+        ( cd "$P/side/$sn" && LANDNAM_EXPORT_DIR= exec nohup setsid "$PY" src/run.py \
+          --config "src/deploy/$sc" --db side.db --ticks "$st" >>run.log 2>&1 ) 9>&- </dev/null &
+        echo "$(date -u +%FT%TZ) fork $sn of $fn at turn $ft started for $st turns ($sc${rs:+, memory reset $rs})" >>"$LOG"
+      else echo "$(date -u +%FT%TZ) fork $sn of $fn failed, see side/$sn/run.log" >>"$LOG"; fi
+      continue;;
+    esac
     case "$sc" in config.*.toml) ;; *) sc=config.side.toml;; esac
     if [ -n "$sn" ] && [ -n "$sb" ] && [ ! -e "$P/side/$sn" ]; then
       if git -C "$REPO" fetch -q origin "$sb" >>"$LOG" 2>&1; then
