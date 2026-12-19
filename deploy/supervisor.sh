@@ -141,7 +141,7 @@ LANDNAM_WORLD_LABEL=$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo "the te
     cd "$DATA" && "$PY" "$REPO/xpost.py" mediatest --log "$DATA/xposts.json" >>"$LOG" 2>&1
   fi
   if [ -n "$LANDNAM_EXPORT_DIR" ]; then
-    for f in x-mediatest.txt x-posted.json; do [ -f "$DATA/$f" ] && cp -u "$DATA/$f" "$LANDNAM_EXPORT_DIR/$f"; done
+    for f in x-mediatest.txt x-posted.json notify-last.txt; do [ -f "$DATA/$f" ] && cp -u "$DATA/$f" "$LANDNAM_EXPORT_DIR/$f"; done
   fi ) || true
 }
 # The whole script is read before any of it runs, so a pull that replaces this file cannot upset it.

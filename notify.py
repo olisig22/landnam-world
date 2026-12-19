@@ -88,9 +88,13 @@ def main():
     if a.dry:
         print(json.dumps({"world": world, "since": since, "tick": tick, "items": items}, ensure_ascii=False, indent=1)[:4000])
         return
+    msg = f"{time.strftime('%FT%TZ', time.gmtime())} notify: {len(ids)} followed, {len(items)} with news"
     if items:
         r = call(a.url, secret, {"world": world, "items": items})
-        print(time.strftime("%FT%TZ", time.gmtime()), "notify:", len(ids), "followed,", len(items), "with news,", r)
+        msg += f", {r}"
+    print(msg)
+    with open(os.path.join(os.path.dirname(memo), "notify-last.txt"), "w") as f:   # no addresses in it
+        f.write(msg + "\n")
     seen[world] = tick
     json.dump(seen, open(memo, "w"))
 
