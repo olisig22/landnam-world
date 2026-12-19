@@ -17,7 +17,7 @@ old=$(git rev-parse HEAD 2>/dev/null)
 if [ -f "$DATA/FROZEN" ]; then
   # Frozen: the engine, its rules and its settings stay exactly as they were. Only the page (web/) is refreshed,
   # so the site can be worked on without touching the world (and xpost.py, which only tells of the world on X). Delete data/FROZEN to follow the repository again.
-  git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web xpost.py featured.py history.py sideexport.py marketing deploy/supervisor.sh deploy/WORLD_LABEL deploy/X_MEDIATEST >>"$LOG" 2>&1
+  git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web xpost.py featured.py history.py sideexport.py notify.py marketing deploy/supervisor.sh deploy/WORLD_LABEL deploy/X_MEDIATEST >>"$LOG" 2>&1
   want=$(git show origin/main:deploy/UNFREEZE 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._-')
   if [ -n "$want" ] && [ "$want" != "$(cat "$DATA/unfreeze_seen" 2>/dev/null)" ]; then
     echo "$want" > "$DATA/unfreeze_seen"; rm -f "$DATA/FROZEN" "$DATA/HALTED"
@@ -105,6 +105,14 @@ fi
       fi
     done
   fi ) || true
+# Follow a being (19 Dec 2026): once a day after 18:00 UTC, the day's news about followed beings goes to landnam.world,
+# which mails each follower one letter. Needs NOTIFY_SECRET in .env (the same value as the Worker secret).
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+  [ -n "$NOTIFY_SECRET" ] && [ -f "$DATA/landnam.db" ] && [ -f "$REPO/notify.py" ] || exit 0
+  today=$(date -u +%F); [ "$(date -u +%H)" -ge 18 ] || exit 0
+  [ "$(cat "$DATA/notify_day" 2>/dev/null)" = "$today" ] && exit 0
+  echo "$today" > "$DATA/notify_day"
+  "$PY" "$REPO/notify.py" --db "$DATA/landnam.db" --world "$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo world)" >>"$LOG" 2>&1 ) || true
 # The page's music (web/music) beside index.html; the engine itself copies only index.html.
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$LANDNAM_EXPORT_DIR" ] && [ -d "$REPO/web/music" ] && mkdir -p "$LANDNAM_EXPORT_DIR/music" \

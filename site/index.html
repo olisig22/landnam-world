@@ -285,10 +285,11 @@ function buildFindme(){ const f=document.getElementById("findme"), t=[AUTHOR.x&&
   if(t){ f.innerHTML=`<div class="tiles">${t}</div><p>Find me on X or LinkedIn. Questions, ideas and corrections are welcome there${XHANDLE?`, or to <a href="https://x.com/${XHANDLE}">@${XHANDLE}</a>`:""}.</p>`; f.hidden=false; } }
 // Mailing list: the form shows only once the sign-up service is connected (double opt-in, see src/worker.js).
 (async()=>{ const f=document.getElementById("f"), m=document.getElementById("msg"), q=new URLSearchParams(location.search);
+  if(q.has("followed")){ const n=q.get("followed"); m.textContent=n&&n!=="0"?`Done. You follow ${n}; at most one letter a day.`:"That follow link did not work or is more than a week old."; document.getElementById("follow")?.scrollIntoView(); }
   if(q.has("subscribed")) m.textContent=q.get("subscribed")=="1"?"Confirmed. You will hear from us when the world opens.":"That link did not work or is more than a week old. Please sign up again.";
   try{ const r=await (await fetch("/api/subscribe")).json(); if(!r.ready) throw 0;
     f.hidden=false; document.getElementById("leave").hidden=false; }
-  catch{ if(!q.has("subscribed")) m.textContent="The mailing list opens in a few days. Until then, news is posted on X."; }
+  catch{ if(!q.has("subscribed")&&!q.has("followed")) m.textContent="The mailing list opens in a few days. Until then, news is posted on X."; }
   f.addEventListener("submit",async ev=>{ ev.preventDefault(); const e=document.getElementById("e").value.trim();
     try{ const r=await fetch("/api/subscribe",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:e,website:document.getElementById("w").value})});
       m.textContent=r.ok?"Almost done: we sent a link to "+e+". Open it to confirm.":"That address does not look right."; if(r.ok) f.reset(); }
