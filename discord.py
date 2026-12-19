@@ -38,8 +38,12 @@ def main():
     try:
         n = run()
         status = f"ok: {n} posted" if n else "ok: nothing new"
-    except Exception as e:  # the webhook address never appears here
-        status = f"error: {type(e).__name__} {str(e)[:120]}"
+    except Exception as e:  # the webhook address and its token never appear here
+        msg = str(getattr(e, "code", "") or type(e).__name__)
+        status = f"error: {msg}"
+    url = os.environ.get("DISCORD_WEBHOOK", "")
+    if url and not re.match(r"^https://(?:\w+\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]+$", url):
+        status = "error: DISCORD_WEBHOOK in .env is not a whole webhook address (https://discord.com/api/webhooks/<id>/<token>)"
     out = os.environ.get("DISCORD_STATUS", "")
     if out:
         open(out, "w").write(time.strftime("%Y-%m-%dT%H:%M:%SZ ", time.gmtime()) + status + "\n")
@@ -57,6 +61,8 @@ def run():
     a = ap.parse_args()
     url = os.environ.get("DISCORD_WEBHOOK", "")
     if not url and not a.dry:
+        return 0
+    if url and not re.match(r"^https://(?:\w+\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]+$", url):
         return 0
     st_path = a.state or os.path.join(os.path.dirname(os.path.abspath(a.db)), "discord-state.json")
     st = json.load(open(st_path)) if os.path.exists(st_path) else {}
