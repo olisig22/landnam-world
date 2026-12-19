@@ -1,0 +1,7 @@
+{
+  "_": "Set by the keeper after the 28 December gate, never by a clock. state: pending (countdown, then 'being confirmed'), open (the entrance shows only once the named world is seen running), delayed (note is shown). world must match deploy/WORLD_LABEL of the public world.",
+  "state": "pending",
+  "world": "the world",
+  "url": "",
+  "note": ""
+}

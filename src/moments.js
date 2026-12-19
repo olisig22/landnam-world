@@ -72,9 +72,10 @@ export async function vote(req, env) {
   const raw = new TextEncoder().encode(`${env.SIGN_SECRET}|vote|${m.day}|${ip}`);
   const who = [...new Uint8Array(await crypto.subtle.digest("SHA-256", raw))].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
   const key = `v:${m.day}:${who}`, before = await env.FOLLOWS.get(key);
+  // the totals shown are the last count (taken before this vote is stored) with this vote moved in, until the next
+  // recount; the vote itself is what is stored
+  const c = { ...(await counts(env, m.day, false).catch(() => ({}))) };
   await env.FOLLOWS.put(key, d.cid, { metadata: { c: d.cid }, expirationTtl: 86400 * 14 });
-  // the vote itself is stored; the totals shown are the last count with this vote moved in, until the next recount
-  const c = { ...(await counts(env, m.day, false).catch(() => ({})) ) };
   if (before !== d.cid) {
     if (before && c[before] > 0) c[before]--;
     c[d.cid] = (c[d.cid] || 0) + 1;
