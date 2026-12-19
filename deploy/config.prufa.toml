@@ -5,14 +5,14 @@
 [world]
 name = "Landnám"
 mode = "world"
-seed = 4               # chosen for its lands alone, by the rule in SETTINGS.md, before any model had run in it
+seed = 23              # 17 Dec: chosen by the stricter land rule in SETTINGS.md (at least 2000 tiles per people); seed 4 gave four peoples 849 tiles between them
 home_radius = 14
 seas = 0.6             # open sea between the lands
 saga_language = "English"
 
 [sim]
-tick_seconds = 144      # test round 2 only: five times the public pace (720)
-max_calls_per_day = 30000
+tick_seconds = 720      # the public pace: one year a day
+max_calls_per_day = 7000
 outage_ratio = 0.5
 backup_every_years = 1
 backup_keep = 3
@@ -28,7 +28,13 @@ mutation = 0.15
 start_energy = 70
 start_food = 8
 reflex_eat = true
-say_kin = true          # 3.4: a being is told when a child is possible with someone beside it       # at the edge of starving, a being that carries food eats one by itself
+# 3.5 (after the three reviews of 15 Dec 2026): the text a being gets states facts and gives no advice.
+neutral_text = true     # no "what outlives you", others' words stated plainly, no hunger advice, creed = parents' words
+tell_traits = ["curiosity", "sociability", "honesty", "greed"]  # Óli 18 Dec: temperament told, but not aggression (experiment: told aggression = 26-58 strikes and 5-6 deaths a world); round 3 is the test of this
+kin_facts = true        # "Able to have a child now: yes. Also able, within 1 tile: X." Nothing about a kind ending
+hunger_note = true      # round 3 (chosen 16 Dec from A/B 2): "You are weak with hunger..." when energy is low. Without it eating fell by half or more in seven of nine kinds
+urge_note = true        # round 3 (chosen 16 Dec from A/B 3): "You feel a strong urge to have a child." when able. The only arm in which more than two kinds chose to have a child
+log_full = true         # keep everything each being was told and said, compressed, for review and replay
 food_energy = 8
 year_length = 120
 winter_length = 30
@@ -70,7 +76,7 @@ model = "claude"
 # The world stops itself, and says so on the page, rather than quietly going wrong.
 [guard]
 min_population = 12   # 3.4: was 25, which stopped both test worlds before a single birth
-max_cost_per_day = 20    # dollars of model calls in one day (UTC): pause until midnight
+max_cost_per_day = 10    # dollars of model calls in one day (UTC): pause until midnight
 
 [models.claude]
 provider = "anthropic"
@@ -81,6 +87,7 @@ price_cache_write = 0.20
 price_out = 0.50
 api_key_env = "ANTHROPIC_API_KEY"
 cache = "1h"
+max_tokens = 1200     # 16 Dec: at 700, 6% of Claude's answers were cut off mid-JSON (long speech plus plan plus notes)
 
 [models.gpt]
 provider = "openai_compat"
@@ -122,7 +129,9 @@ price_cached = 0.20
 price_out = 2.50
 api_key_env = "XAI_API_KEY"
 
-# Four peoples on open models running on the GPU machine (Ollama behind gpu_gate.py, reached through a tunnel).
+# Test round 3 (from 18 Dec, engine 3.5): newer and larger open models than rounds 1-2 (llama3.1:8b, qwen3:8b without thinking,
+# gemma4:e4b, mistral-nemo), which survived but made nothing. Copy over config.prufa.toml when round 3 starts.
+# Four kinds on open models running on the GPU machine (Ollama behind gpu_gate.py, reached through a tunnel).
 # serial = "gpu": these are served one at a time, so only one model needs to be working on the card at once.
 [models.llama]
 provider = "openai_compat"

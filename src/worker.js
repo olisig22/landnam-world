@@ -1,6 +1,8 @@
 // landnam.world: serves ./site, and handles the mailing list.
 // Sign-up is double opt-in: an address is only added after its owner clicks the link sent to it.
-// Secrets (set in Cloudflare, never in git): RESEND_API_KEY, SIGN_SECRET.  Vars: MAIL_FROM, RESEND_SEGMENT (optional).
+// Secrets (set in Cloudflare, never in git): RESEND_API_KEY, SIGN_SECRET, NOTIFY_SECRET.  Vars: MAIL_FROM, RESEND_SEGMENT (optional).
+// KV: FOLLOWS (follow a being, see follow.js).
+import { follow, confirmFollow, stopFollow, notify, cors } from "./follow.js";
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json" } });
 const ok = /^[^\s@<>"]{1,64}@[^\s@<>"]{1,180}\.[a-z]{2,24}$/i;
 
@@ -84,6 +86,12 @@ export default {
     if (url.pathname === "/api/subscribe" && req.method === "POST") return subscribe(req, env);
     if (url.pathname === "/api/subscribe") return json({ ready: !!(env.RESEND_API_KEY && env.SIGN_SECRET) });
     if (url.pathname === "/api/confirm") return confirm(url, env);
+    if (url.pathname === "/api/follow" && req.method === "OPTIONS") return new Response(null, { headers: cors(req) });
+    if (url.pathname === "/api/follow" && req.method === "POST") return follow(req, env);
+    if (url.pathname === "/api/follow") return json({ ready: !!(env.FOLLOWS && env.RESEND_API_KEY && env.SIGN_SECRET) });
+    if (url.pathname === "/api/follow/confirm") return confirmFollow(url, env);
+    if (url.pathname === "/api/follow/stop") return stopFollow(url, env);
+    if (url.pathname === "/api/notify") return notify(req, env);
     if (url.pathname === "/api/featured") {         // one being a day, from the world's own record
       try {
         const r = await fetch(env.FEATURED_URL, { cf: { cacheTtl: 600, cacheEverything: true } });

@@ -17,7 +17,7 @@ old=$(git rev-parse HEAD 2>/dev/null)
 if [ -f "$DATA/FROZEN" ]; then
   # Frozen: the engine, its rules and its settings stay exactly as they were. Only the page (web/) is refreshed,
   # so the site can be worked on without touching the world (and xpost.py, which only tells of the world on X). Delete data/FROZEN to follow the repository again.
-  git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web xpost.py featured.py history.py sideexport.py marketing deploy/supervisor.sh deploy/WORLD_LABEL deploy/X_MEDIATEST >>"$LOG" 2>&1
+  git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web xpost.py featured.py history.py sideexport.py notify.py marketing deploy/supervisor.sh deploy/WORLD_LABEL deploy/X_MEDIATEST >>"$LOG" 2>&1
   want=$(git show origin/main:deploy/UNFREEZE 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._-')
   if [ -n "$want" ] && [ "$want" != "$(cat "$DATA/unfreeze_seen" 2>/dev/null)" ]; then
     echo "$want" > "$DATA/unfreeze_seen"; rm -f "$DATA/FROZEN" "$DATA/HALTED"
@@ -96,12 +96,23 @@ fi
       # Everything it recorded, for outside review (17 Dec 2026): written again at most every 30 minutes while it runs.
       x="$LANDNAM_EXPORT_DIR/side-$n-full.jsonl.gz"
       # Also once more after it stops (18 Dec 2026): a world that ended within 30 min of its last export kept a stale one.
-      dm=$(stat -c %Y "$d/side.db"); xm=$(stat -c %Y "$x" 2>/dev/null || echo 0)
+      # The database writes into side.db-wal first (WAL mode), so the newer of the two says when it last changed.
+      dm=$(stat -c %Y "$d/side.db" "$d/side.db-wal" 2>/dev/null | sort -n | tail -1); xm=$(stat -c %Y "$x" 2>/dev/null || echo 0)
       if [ -f "$REPO/sideexport.py" ] && { [ $((dm - xm)) -gt 1800 ] || { [ "$dm" -gt "$xm" ] && [ $(( $(date +%s) - dm )) -gt 300 ]; }; }; then
-        nice "$PY" "$REPO/sideexport.py" --db "$d/side.db" --out "$x.tmp" >>"$LOG" 2>&1 && mv "$x.tmp" "$x"
+        # 18 Dec: an export that fails leaves its last lines in side-<name>-export.txt (beside state.json) for review
+        if nice "$PY" "$REPO/sideexport.py" --db "$d/side.db" --out "$x.tmp" >"$d/export.log" 2>&1; then mv "$x.tmp" "$x"
+        else { date -u +%FT%TZ; tail -15 "$d/export.log"; } >"$LANDNAM_EXPORT_DIR/side-$n-export.txt"; fi
       fi
     done
   fi ) || true
+# Follow a being (19 Dec 2026): once a day after 18:00 UTC, the day's news about followed beings goes to landnam.world,
+# which mails each follower one letter. Needs NOTIFY_SECRET in .env (the same value as the Worker secret).
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+  [ -n "$NOTIFY_SECRET" ] && [ -f "$DATA/landnam.db" ] && [ -f "$REPO/notify.py" ] || exit 0
+  today=$(date -u +%F); [ "$(date -u +%H)" -ge 18 ] || exit 0
+  [ "$(cat "$DATA/notify_day" 2>/dev/null)" = "$today" ] && exit 0
+  echo "$today" > "$DATA/notify_day"
+  "$PY" "$REPO/notify.py" --db "$DATA/landnam.db" --world "$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo world)" >>"$LOG" 2>&1 ) || true
 # The page's music (web/music) beside index.html; the engine itself copies only index.html.
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$LANDNAM_EXPORT_DIR" ] && [ -d "$REPO/web/music" ] && mkdir -p "$LANDNAM_EXPORT_DIR/music" \

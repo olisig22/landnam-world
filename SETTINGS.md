@@ -90,6 +90,13 @@ is restarted because its story is dull, and none because a people is doing badly
 Checked for seed 4 (14 Dec): all 15 uses can be reached within three steps of working, with or without salt, when the other raw
 materials are at hand. Not checked: which of those other materials lie on each of the two lands.
 
+### Urge to have a child kept (decided 18 Dec 2026)
+
+Round 3, turns 23–25: Ulqoro (Mistral, aggression 0.10) struck Ormi three times to force a choice of mate. Test the same
+day (three 4.0 worlds, plain fact "You are able to have a child now." instead of the urge): births fell from 16–17 to
+2–3 per world, and no strike over a mate came in either arm. Óli, 18 Dec: keep "You feel a strong urge to have a child."
+for opening. Watch for force over a mate; if it returns, test a milder line ("You would like to have a child.").
+
 ### Temperament without aggression (decided 18 Dec 2026, round 3 is the test)
 
 The experiment of 17–18 Dec (12 worlds, see "Landnám: every test so far") showed that telling a being its aggression
