@@ -50,22 +50,28 @@ def main():
         moments = json.load(open(mp, encoding="utf-8")) if os.path.exists(mp) else None
     except ValueError:
         moments = None
+    # The pulse: which world runs, at which turn, and when it last took one. landnam.world reads it to say whether
+    # the world is really running (the opening on 1 January waits for it), refreshed on every run of this script.
+    pulse = {"world": a.world, "prompt": S.get("prompt_hash", ""), "tick": S.get("tick", 0),
+             "heartbeat": S.get("heartbeat", 0), "tick_seconds": S.get("tick_seconds", 0),
+             "status": (S.get("status") or "")[:200], "at": int(time.time())}
     if os.path.exists(out):
         try:
             f = json.load(open(out, encoding="utf-8"))
             if f.get("day") == day:
                 if moments and (f.get("moments") or {}).get("day") != moments.get("day"):
                     f["moments"] = moments
-                    tmp = out + ".tmp"
-                    json.dump(f, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
-                    os.replace(tmp, out)
+                f["pulse"] = pulse
+                tmp = out + ".tmp"
+                json.dump(f, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
+                os.replace(tmp, out)
                 return
         except ValueError:
             pass
     b = pick(S, day)
     if not b:
         return
-    f = dict(card(S, b), day=day, date=time.strftime("%Y-%m-%d", time.gmtime()), world=a.world)
+    f = dict(card(S, b), day=day, date=time.strftime("%Y-%m-%d", time.gmtime()), world=a.world, pulse=pulse)
     if moments:
         f["moments"] = moments
     # "Another one" on the front page: the most eventful living being of each kind, today

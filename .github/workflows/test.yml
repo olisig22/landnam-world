@@ -1,0 +1,18 @@
+# Runs on every push: no model calls, no secrets. Engine: a broken turn plus reload equals a world that never broke,
+# on the configs of the running engine; years at turn 120. Worker: opening status, votes, ties, sign-up failures.
+name: tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: python3 tests/test_engine.py config.toml $( [ -f deploy/config.side.toml ] && echo deploy/config.side.toml )
+      - run: node tests/worker.test.mjs
+      - run: for f in site/*.js src/*.js; do node --check "$f" 2>/dev/null || node -e "import('./$f')"; done
+      - run: python3 -m py_compile run.py fork.py featured.py moments.py history.py notify.py discord.py xpost.py
+      - run: sh -n deploy/supervisor.sh

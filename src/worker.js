@@ -84,6 +84,24 @@ async function confirm(url, env) {
   return Response.redirect(`${url.origin}/?subscribed=0#follow`, 303);
 }
 
+// GET /api/status (19 Dec 2026): is the public world open? Decided by the keeper (site/opening.json, set after the
+// 28 December gate) AND by the world itself: the entrance is shown only while the named world is seen taking turns
+// (the pulse in featured.json). A visitor's clock never opens anything.
+async function status(req, env) {
+  let opening = { state: "pending" }, pulse = null;
+  try { opening = await (await env.ASSETS.fetch(new URL("/opening.json", req.url))).json(); } catch {}
+  try {
+    const r = await fetch(env.FEATURED_URL, { cf: { cacheTtlByStatus: { "200-299": 120, "300-599": 0 }, cacheEverything: true } });
+    if (r.ok) pulse = (await r.json()).pulse || null;
+  } catch {}
+  const now = Date.now() / 1000;
+  const fresh = !!pulse && now - (pulse.heartbeat || 0) < Math.max(3600, 3 * (pulse.tick_seconds || 0));
+  const live = opening.state === "open" && !!opening.url && !!pulse && pulse.world === opening.world && fresh;
+  return json({ state: opening.state || "pending", note: opening.note || "", url: live ? opening.url : "",
+                live, world: pulse && pulse.world, tick: pulse && pulse.tick, heartbeat: pulse && pulse.heartbeat },
+              200, { "cache-control": "public, max-age=60" });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -99,6 +117,7 @@ export default {
     if (url.pathname === "/api/notify") return notify(req, env);
     if (url.pathname === "/api/moments/vote" && req.method === "POST") return vote(req, env);
     if (url.pathname === "/api/moments") return moments(req, env);
+    if (url.pathname === "/api/status") return status(req, env);
     if (url.pathname === "/api/featured") {         // one being a day, from the world's own record
       try {
         const r = await fetch(env.FEATURED_URL, { cf: { cacheTtl: 600, cacheEverything: true } });
