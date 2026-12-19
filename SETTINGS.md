@@ -90,6 +90,26 @@ is restarted because its story is dull, and none because a people is doing badly
 Checked for seed 4 (14 Dec): all 15 uses can be reached within three steps of working, with or without salt, when the other raw
 materials are at hand. Not checked: which of those other materials lie on each of the two lands.
 
+### The opening map (proposed 19 Dec 2026, for the 28 Dec decision)
+
+Óli, 19 Dec: the kinds should live nearer each other, with straits that freeze (year-1 review: every world had one
+meeting of two kinds in its first year). The rule, applied before any model has run on the map (engine 4.0, 9 kinds):
+
+1. Try home_radius 10 and 14 with seas 0.55 and 0.6, seeds 1, 2, 3, ... 25 in that order.
+2. Keep the first map where the homelands lie on 2 or 3 lands, each land has at least 2000 walkable tiles per people
+   on it, every land with a homeland is joined to another by a strait of at most 6 water tiles (ice reaches 3 tiles
+   from each shore in a hard winter, so such a strait can freeze shut), and every people's home lies within 25 tiles of
+   another people's home.
+
+Of the 100 maps tried, one meets it: home_radius 14, seas 0.55, seed 2. Two lands, 18577 and 10040 walkable tiles,
+a strait of 6 tiles between them; Claude, GPT, Grok, Llama, Qwen and Mistral on the larger, Gemini, DeepSeek and
+Gemma on the smaller (3096 tiles per people at the least); no home is more than 14 tiles from another people's.
+GPT, Qwen, Llama and Grok begin within about 12 tiles of each other. Salt lies on the smaller land.
+
+The other opening settings (config.open.toml on v4): winter_length 40, drought_per_year 0.35, ice_chance 0.5,
+start_food 5, richer_every 12 (the land is poorer at home and richer further out; the default 20 is unchanged for
+other worlds). None of these change what any being is told.
+
 ### Urge to have a child kept (decided 18 Dec 2026)
 
 Round 3, turns 23–25: Ulqoro (Mistral, aggression 0.10) struck Ormi three times to force a choice of mate. Test the same

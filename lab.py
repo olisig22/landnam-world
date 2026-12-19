@@ -157,4 +157,4 @@ for m in dict.fromkeys(r["model"] for r in allrows):
         v = [r[c] for r in allrows if r["model"] == m and r[c] != ""]
         line += f"{(f'{statistics.mean(v):.3g} ({statistics.pstdev(v):.2g})' if v else '-'):>19}"
     print(line)
-print(f"\nSkrifað: {out}/summary.csv")
+print(f"\nWritten: {out}/summary.csv")
