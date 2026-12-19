@@ -3,9 +3,8 @@
 # kinds living nearer each other with straits that freeze, lean seasons, poorer at home and richer further out.
 # 4.0 side world: a short test of engine 4.0 with the five cloud models only (no GPU machine involved).
 # Started by deploy/SIDE on main through the supervisor; never touches the running world or its database.
-# Lokuð prufa á dataservice: speglunarheimur. Fimm þjóðir, allar á sama líkani (Claude Haiku 5.5),
-# með ólíka líkama. Svarar grunnspurningunum (lifa þær af, tala þær saman, eignast þær börn, hvað kostar þetta)
-# áður en fleiri líkön og GPU-vélin bætast við. Aðalstillingarnar fyrir fullan heim eru í config.toml.
+# A world config run on the server (engine 4.0). What each test was for is in SETTINGS.md on main and in the
+# comment at the top of this file; the main settings for a full world are in config.toml.
 
 [world]
 name = "Landnám"
