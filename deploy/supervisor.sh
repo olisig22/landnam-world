@@ -138,7 +138,14 @@ fi
 # Follow a being (19 Dec 2026): once a day after 18:00 UTC, the day's news about followed beings goes to landnam.world,
 # which mails each follower one letter. Needs NOTIFY_SECRET in .env (the same value as the Worker secret).
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
-  [ -n "$NOTIFY_SECRET" ] && [ -f "$DATA/landnam.db" ] && [ -f "$REPO/notify.py" ] || exit 0
+  [ -f "$DATA/landnam.db" ] && [ -f "$REPO/notify.py" ] || exit 0
+  # once an hour: does the Worker accept the server's secret? (notify-check.txt beside state.json; no secret in it)
+  if [ -n "$LANDNAM_EXPORT_DIR" ] && [ "$(cat "$DATA/notify_check_hour" 2>/dev/null)" != "$(date -u +%F%H)" ]; then
+    date -u +%F%H > "$DATA/notify_check_hour"
+    "$PY" "$REPO/notify.py" --check --db "$DATA/landnam.db" --world "$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo world)" \
+      >"$LANDNAM_EXPORT_DIR/notify-check.txt" 2>&1
+  fi
+  [ -n "$NOTIFY_SECRET" ] || exit 0
   today=$(date -u +%F); [ "$(date -u +%H)" -ge 18 ] || exit 0
   [ "$(cat "$DATA/notify_day" 2>/dev/null)" = "$today" ] && exit 0
   echo "$today" > "$DATA/notify_day"

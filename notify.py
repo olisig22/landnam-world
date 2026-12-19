@@ -71,12 +71,23 @@ def main():
     ap.add_argument("--url", default="https://landnam.world/api/notify")
     ap.add_argument("--memo", default="")
     ap.add_argument("--dry", action="store_true")
+    ap.add_argument("--check", action="store_true", help="only ask landnam.world whether the secret is accepted")
     a = ap.parse_args()
     secret = os.environ.get("NOTIFY_SECRET", "")
     world = slug(a.world)
     memo = a.memo or os.path.join(os.path.dirname(os.path.abspath(a.db)), "notify-state.json")
     seen = json.load(open(memo)) if os.path.exists(memo) else {}
     since = int(seen.get(world, 0))
+    if a.check:   # 19 Dec: proves the server's NOTIFY_SECRET matches the Worker's, without showing it
+        if not secret:
+            print(time.strftime("%FT%TZ", time.gmtime()), "check: NOTIFY_SECRET is missing from .env")
+            return
+        try:
+            n = len(call(f"{a.url}?world={world}", secret).get("ids", []))
+            print(time.strftime("%FT%TZ", time.gmtime()), f"check: secret accepted by landnam.world; {n} beings followed in {world}")
+        except Exception as e:
+            print(time.strftime("%FT%TZ", time.gmtime()), f"check: refused or failed ({str(e)[:80]})")
+        return
     if a.dry:
         ids = [int(x) for x in os.environ.get("NOTIFY_IDS", "").split(",") if x]
     else:
