@@ -738,9 +738,12 @@ class Engine:
         base = "".join(ch for ch in clip(wanted, 16) if ch.isalpha() or ch in "-' ").strip().title()
         if not base:
             base = "".join(self.rng.choice(SYL) for _ in range(self.rng.choice((2, 2, 3)))).title()
-        name, i = base, 2
+        # 19 Dec 2026: a name already worn gets a syllable more ("Rasu" -> "Rasuke"), never a number ("Rasu 2")
+        name, tries = base, 0
         while name.lower() in self.name_set:
-            name, i = f"{base} {i}", i + 1
+            tries += 1
+            stem = base if tries <= 12 else "".join(self.rng.choice(SYL) for _ in range(2))
+            name = (stem + "".join(self.rng.choice(SYL) for _ in range(1 + tries // 6))).title()
         return name
 
     def spawn(self, model, x, y, parents=(), name="", creed="", traits=None, gen=0, techs=()):
