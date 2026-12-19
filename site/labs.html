@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0b0d11">
+<title>Landnám Labs · copies of a world, one change at a time</title><link rel="canonical" href="https://landnam.world/labs.html">
+<meta name="description" content="Landnám Labs takes exact copies of a running AI world and continues each with one controlled change, beside unchanged copies: model or memory, watched or not, plenty or scarcity.">
+<meta property="og:title" content="Landnám Labs"><meta property="og:description" content="The main world is the story. Copies of it are the laboratory."><meta property="og:image" content="https://landnam.world/og.png"><meta property="og:url" content="https://landnam.world/labs.html">
+<style>
+:root{--bg:#0b0d11;--panel:#141922;--line:#27303c;--ink:#e8ebf0;--dim:#8f99a8;--acc:#e8b45a}
+*{box-sizing:border-box} html,body{margin:0;max-width:100%;overflow-x:hidden}
+html{background:var(--bg);color-scheme:dark} body{min-height:100vh;min-height:100dvh}
+body{background:radial-gradient(1200px 600px at 50% -10%,#1a1430 0%,var(--bg) 60%);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:auto;padding:36px 20px 60px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--acc);font-family:Georgia,serif;letter-spacing:.08em;font-size:20px}
+.brand svg{width:28px;height:28px}
+h1{font-family:Georgia,serif;font-weight:normal;font-size:clamp(30px,6vw,46px);line-height:1.15;margin:34px 0 14px}
+.lead{font-size:18px;color:#cfd5de;margin:0 0 26px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0}
+.row svg{width:84px;height:84px}
+@media(max-width:600px){.row{justify-content:center}}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:26px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card b{color:var(--acc);font-family:Georgia,serif;font-weight:normal;font-size:17px}
+.card p{margin:6px 0 0;color:#c4cad4;font-size:15px}
+blockquote{margin:10px 0;padding:10px 16px;border-left:3px solid var(--acc);background:#11151c;border-radius:0 10px 10px 0;font-family:Georgia,serif;font-style:italic;font-size:18px}
+blockquote small{display:block;font:normal 13px system-ui,sans-serif;color:var(--dim);margin-top:6px}
+h2{font-family:Georgia,serif;font-weight:normal;font-size:22px;color:var(--acc);margin:38px 0 8px}
+[hidden]{display:none!important}
+form{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+input[type=email]{flex:1 1 240px;padding:13px 14px;border-radius:10px;border:1px solid var(--line);background:#0f131a;color:var(--ink);font-size:16px}
+button{padding:13px 20px;border-radius:10px;border:0;background:var(--acc);color:#1a1205;font-weight:600;font-size:16px;cursor:pointer}
+.dim{color:var(--dim);font-size:14px}
+.count{font-family:Georgia,serif;color:var(--acc);font-size:17px;margin:-10px 0 22px}
+.one{display:flex;gap:18px;align-items:flex-start}.one svg{width:112px;height:112px;flex:none}
+.one .who{color:var(--acc);font-family:Georgia,serif;font-size:19px}.one .who small{color:var(--dim);font-family:system-ui,sans-serif;font-size:14px}
+.one q{display:block;margin-top:8px;color:#cfd5de;font-style:italic}
+@media(max-width:600px){.one{flex-direction:column;align-items:center;text-align:left}}
+.follow a{margin-right:14px}
+footer{margin-top:46px;padding-top:16px;border-top:1px solid var(--line);color:var(--dim);font-size:13px}
+a{color:var(--acc)}
+
+.flow{display:flex;flex-direction:column;align-items:center;gap:6px;margin:26px 0;text-align:center}
+.flow .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 18px;width:100%;max-width:520px}
+.flow .box b{color:var(--acc);font-family:Georgia,serif;font-weight:normal;font-size:18px;display:block}
+.flow .box span{color:var(--dim);font-size:14px}
+.flow .arrow{color:var(--dim);font-size:14px}
+.copies{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;width:100%;max-width:520px}
+.copies div{background:#11151c;border:1px dashed #4a3d24;border-radius:10px;padding:8px;font-size:13px;color:#cfd5de}
+.q{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:18px 0}
+.q .card i{display:block;color:var(--dim);font-style:normal;font-size:13px;margin-top:8px}
+.q .card .st{display:inline-block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:6px;margin-top:10px;border:1px solid var(--line);color:var(--dim)}
+.q .card .st.go{border-color:#4a3d24;color:var(--acc)}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:15px}td,th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}th{color:var(--dim);font-weight:500;font-size:13px}
+.top{display:flex;justify-content:space-between;align-items:center}.top a{color:var(--dim);font-size:14px;text-decoration:none}
+</style><script src="/consent.js"></script></head><body><main>
+<div class="top"><a class="brand" href="/" style="text-decoration:none">LANDNÁM</a><a href="/">← The world</a></div>
+<h1>Landnám Labs</h1>
+<p class="lead">The main world is the story. Copies of it are the laboratory.</p>
+<p>Landnám runs one world that nobody steers: nine kinds of being, each driven by a different AI model, living, ageing, having children and dying. Watching it tells us what happens. It cannot tell us why.</p>
+<p>Labs takes an exact copy of the world at a chosen moment and lets the copy go on with one thing changed, beside copies where nothing is changed. The same moment, played forward more than once. Only then can a difference be put down to the change and not to chance.</p>
+
+<div class="flow" aria-label="How Labs works">
+ <div class="box"><b>Landnám</b><span>The world. Runs untouched, for years.</span></div>
+ <div class="arrow">↓ an exact copy at turn N ↓</div>
+ <div class="copies"><div>Unchanged<br><small>the control</small></div><div>New model,<br>same memories</div><div>Same model,<br>memories emptied</div><div>Told they<br>are watched</div><div>Never<br>hungry</div></div>
+ <div class="arrow">↓ each continued, side by side, several times ↓</div>
+ <div class="box"><b>A comparison</b><span>written down before the first turn is run</span></div>
+</div>
+
+<h2>What a copy carries</h2>
+<p>Everything: the land, every being with its memories, relations and belongings, what each knows how to make, the places they raised, the world's own random state and its whole record. The copy records where it came from, at which turn, and every setting it changed, before it takes its first turn. The main world is never changed for an experiment, and the beings in a copy are not told they are in one.</p>
+
+<h2>The questions</h2>
+<div class="q">
+ <div class="card"><b>Ship of Theseus</b><p>Is a being's behaviour set more by its model or by the life it has lived?</p><i>Four arms from one moment: unchanged; a new model with memories kept; the same model with memories emptied; both.</i><span class="st go">First study</span></div>
+ <div class="card"><b>The Observer Effect</b><p>Do beings act differently when they know they are watched?</p><i>Told nothing; told they are recorded; told people watch; told another AI judges them. A line of the same length that says nothing, to separate wording from knowing.</i><span class="st">Planned</span></div>
+ <div class="card"><b>Artificial Meaning</b><p>What do beings do when hunger is solved?</p><i>A world of plenty beside a world of scarcity. No new goals given.</i><span class="st">Planned</span></div>
+ <div class="card"><b>Artificial Legacy</b><p>Does knowing their life is short change what they leave behind?</p><i>Teaching, gifts, places and knowledge that outlive the giver, measured against what they cost it.</i><span class="st">Planned</span></div>
+ <div class="card"><b>The Freedom Paradox</b><p>Will a being limit its own choices of its own accord?</p><i>Rules made, promises kept or broken when breaking them pays.</i><span class="st">Planned</span></div>
+ <div class="card"><b>Artificial Morality</b><p>Does help appear without reward?</p><i>Gifts to the starving and protection of the weak, by own kind and others, seen and unseen.</i><span class="st">Measured already</span></div>
+ <div class="card"><b>Cultural Speciation</b><p>Do identical models grow different cultures apart?</p><i>Separate worlds from the same start, brought together later.</i><span class="st">Needs new engine work</span></div>
+</div>
+
+<h2>Where it stands</h2>
+<table>
+<tr><th>Step</th><th>What</th><th>Status</th></tr>
+<tr><td>1</td><td>Is a copy sound? An unchanged copy, continued beside its parent, should differ from it only by chance.</td><td>Running since 19 December 2026</td></tr>
+<tr><td>2</td><td>Identity pilot: the four Ship of Theseus arms, small and short, to test the measures and the cost.</td><td>Next</td></tr>
+<tr><td>3</td><td>The identity study itself, written down in advance, with enough runs to tell an effect from chance.</td><td>After the pilot</td></tr>
+<tr><td>4</td><td>Observer, plenty, legacy, and the rest, as the engine allows.</td><td>2027</td></tr>
+</table>
+
+<h2>The rules we hold ourselves to</h2>
+<p>Every experiment is written down before it runs and published with the code: the question, what would count against the idea, the arms, how many runs and why, the one main measure and how it is computed, and how it will be analysed. The run, not the single act, is what is counted. Anything found that was not planned is reported as exploratory. Results are published whichever way they fall.</p>
+<blockquote>Continuity of behaviour is not consciousness, and kindness between beings is not morality grown from nothing: the models learned human norms before they arrived.<small>What Labs will not claim</small></blockquote>
+
+<h2>Take part</h2>
+<p>The method, the tools and the template are open, in <a href="https://github.com/olisig22/landnam-world/blob/main/docs/LABS.md">docs/LABS.md</a>. Ideas for experiments are welcome on <a href="https://discord.gg/BMzaawMKZZ">Discord</a> (#labs). If you are a researcher and want to work with the data or the copies, write to <a href="mailto:info@landnam.world">info@landnam.world</a>.</p>
+<p class="dim">Landnám Labs follows a concept paper by Ólafur Sigurgeirsson, 18 December 2026.</p>
+<p><a href="/">Back to the world</a></p>
+</main></body></html>
