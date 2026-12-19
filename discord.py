@@ -91,7 +91,7 @@ def run():
             m = {}
         if m.get("candidates") and m.get("day") != st.get("moments_day"):
             lines = [f"**Moment of the day** · {m.get('date')} · {m.get('world')}", "Three things from the world's last day, "
-                     "word for word from its record. Vote for one on https://landnam.world/#moment"]
+                     "word for word from its record. Vote for one on <https://landnam.world/#moment>"]
             for i, c in enumerate(m["candidates"], 1):
                 b = c.get("being") or {}
                 mm = str(b.get("model", "")).lower()
