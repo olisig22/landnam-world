@@ -99,6 +99,18 @@ fi
       [ -f "$fdb" ] || continue
       ft=$("$PY" -c "import sqlite3,sys;print(sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True).execute(\"SELECT v FROM meta WHERE k='tick'\").fetchone()[0])" "$fdb" 2>/dev/null || echo 0)
       [ "${ft:-0}" -ge "$fat" ] 2>/dev/null || continue          # wait until the source reaches the turn asked for
+      # Every arm that names the same <source>@<turn> starts from one frozen snapshot, taken once, so arms made a
+      # minute apart cannot start from different turns (review 19 Dec, C2).
+      if [ "$fat" -gt 0 ]; then
+        snap="$P/snap/$fn@$fat.db"
+        if [ ! -f "$snap" ]; then
+          mkdir -p "$P/snap"
+          "$PY" -c "import sqlite3,sys;s=sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True);d=sqlite3.connect(sys.argv[2]);s.backup(d);d.close()" "$fdb" "$snap.part" \
+            && mv "$snap.part" "$snap" && echo "$(date -u +%FT%TZ) snapshot $fn@$fat taken" >>"$LOG" || { rm -f "$snap.part"; continue; }
+        fi
+        fdb="$snap"
+        ft=$("$PY" -c "import sqlite3,sys;print(sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True).execute(\"SELECT v FROM meta WHERE k='tick'\").fetchone()[0])" "$fdb" 2>/dev/null || echo 0)
+      fi
       git -C "$REPO" show "origin/main:deploy/$sc" >/dev/null 2>&1 || { echo "$(date -u +%FT%TZ) fork $sn: deploy/$sc not on main" >>"$LOG"; continue; }
       mkdir -p "$P/side/$sn/src"
       tar -C "$fcode" --exclude=.git --exclude='*.db' --exclude='*.db-wal' --exclude='*.db-shm' -cf - . | tar -x -C "$P/side/$sn/src"
