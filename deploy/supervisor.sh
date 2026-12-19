@@ -169,7 +169,8 @@ LANDNAM_WORLD_LABEL=$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo "the te
 # record. Needs DISCORD_WEBHOOK in .env; without it nothing is sent.
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$DISCORD_WEBHOOK" ] && [ -f "$DATA/landnam.db" ] && [ -f "$REPO/discord.py" ] || exit 0
-  "$PY" "$REPO/discord.py" --db "$DATA/landnam.db" --moments "${LANDNAM_EXPORT_DIR:-$DATA}/moments.json" >>"$LOG" 2>&1 ) || true
+  DISCORD_STATUS="${LANDNAM_EXPORT_DIR:-$DATA}/discord-last.txt" \
+    "$PY" "$REPO/discord.py" --db "$DATA/landnam.db" --moments "${LANDNAM_EXPORT_DIR:-$DATA}/moments.json" >>"$LOG" 2>&1 ) || true
 # How the known world grew, for the map on landnam.world (history.json beside state.json; at most every 30 minutes).
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/landnam.db" ] && "$PY" "$REPO/history.py" --db "$DATA/landnam.db" \

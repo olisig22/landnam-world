@@ -30,10 +30,25 @@ def send(url, text, dry):
                                  headers={"content-type": "application/json", "user-agent": "landnam-discord"})
     with urllib.request.urlopen(req, timeout=30):
         pass
+    SENT[0] += 1
     time.sleep(1.5)  # stay well inside Discord's webhook rate limit
 
 
 def main():
+    try:
+        n = run()
+        status = f"ok: {n} posted" if n else "ok: nothing new"
+    except Exception as e:  # the webhook address never appears here
+        status = f"error: {type(e).__name__} {str(e)[:120]}"
+    out = os.environ.get("DISCORD_STATUS", "")
+    if out:
+        open(out, "w").write(time.strftime("%Y-%m-%dT%H:%M:%SZ ", time.gmtime()) + status + "\n")
+
+
+SENT = [0]
+
+
+def run():
     ap = argparse.ArgumentParser()
     ap.add_argument("--db", required=True)
     ap.add_argument("--moments", default="")
@@ -42,7 +57,7 @@ def main():
     a = ap.parse_args()
     url = os.environ.get("DISCORD_WEBHOOK", "")
     if not url and not a.dry:
-        return
+        return 0
     st_path = a.state or os.path.join(os.path.dirname(os.path.abspath(a.db)), "discord-state.json")
     st = json.load(open(st_path)) if os.path.exists(st_path) else {}
     con = sqlite3.connect(f"file:{a.db}?mode=ro", uri=True)
@@ -81,6 +96,7 @@ def main():
     tmp = st_path + ".tmp"
     json.dump(st, open(tmp, "w"))
     os.replace(tmp, st_path)
+    return SENT[0]
 
 
 if __name__ == "__main__":
