@@ -42,6 +42,11 @@ const winner = (cands, c) => {
 
 // GET /api/moments: today's three with their votes, and which of yesterday's readers chose.
 export async function moments(req, env) {
+  if (new URL(req.url).searchParams.has("why")) {           // which step fails, for checking the setup (no secrets)
+    const url = env.MOMENTS_URL || "";
+    try { const r = await fetch(url, { redirect: "manual" }); return json({ url, status: r.status, type: r.headers.get("content-type"), location: r.headers.get("location") }); }
+    catch (e) { return json({ url, error: String(e) }); }
+  }
   const m = await source(env).catch(() => null);
   if (!m || !m.candidates) return json({ none: true }, 404);
   const today = env.FOLLOWS ? await counts(env, m.day, false) : {};
