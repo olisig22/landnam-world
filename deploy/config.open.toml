@@ -10,9 +10,9 @@
 [world]
 name = "Landnám"
 mode = "world"
-seed = 0               # set by the opening-map rule in SETTINGS.md
+seed = 2               # the opening-map rule in SETTINGS.md (19 Dec): 2 lands, a 6-tile strait that can freeze
 home_radius = 14
-seas = 0.6             # open sea between the lands
+seas = 0.55            # opening-map rule
 saga_language = "English"
 richer_every = 12       # 19 Dec: poorer at home, richer further out (default 20)
 
