@@ -24,7 +24,10 @@ On the server a copy is one line in `deploy/SIDE`:
 ```
 
 - `source` is `main` (the running world) or the name of a side world. With `@<turn>` the copy is made when the source
-  reaches that turn; a world cannot be rewound, so a turn already past means "now".
+  reaches that turn; a world cannot be rewound, so a turn already past means "now". All arms that name the same
+  `<source>@<turn>` start from one snapshot, taken once (`snap/<source>@<turn>.db` on the server), so they begin at
+  the same turn with the same random state. Arms of one study always use `@<turn>`.
+- Arms of one study run at the same pace and with the same daily budget; only the setting under study differs.
 - The copy runs the same engine code as its source, with `<config>` from `deploy/` on main, for `<turns>` turns, in
   its own folder, with no access to the source or to the public page.
 - `reset:<selector>` empties what the chosen living beings remember (`all`, `kind:<model key>`, or ids `12,15`):
