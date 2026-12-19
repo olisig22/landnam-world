@@ -29,7 +29,7 @@ for key, mc in cfg["models"].items():
     m = Model(key, mc)
     print(f"\n== {key}  ({m.provider}, model '{m.model}')")
     if mc.get("api_key_env") and not m.api_key:
-        print(f"   VANTAR: umhverfisbreytan {mc['api_key_env']} er ekki stillt")
+        print(f"   MISSING: the environment variable {mc['api_key_env']} is not set")
         continue
     if args.list:
         try:
@@ -39,21 +39,21 @@ for key, mc in cfg["models"].items():
                 url, h = m.base_url + "/models", ({"authorization": "Bearer " + m.api_key} if m.api_key else {})
             d = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers=dict(h, **{"user-agent": "landnam/3 (+https://landnam.world)"})), timeout=30).read())
             ids = [x.get("id") for x in d.get("data", d.get("models", []))]
-            print("   í boði:", ", ".join(str(i) for i in ids[:60]))
+            print("   offered:", ", ".join(str(i) for i in ids[:60]))
         except Exception as e:
-            print("   gat ekki sótt lista:", e)
+            print("   could not fetch the list:", e)
     try:
         out = m.chat("You answer with one JSON object only.", 'Reply exactly: {"action":"rest"}')
-        print(f"   Í LAGI  svar: {out.strip()[:80]!r}  tokens inn/út: {m.tokens_in}/{m.tokens_out}")
+        print(f"   OK  answer: {out.strip()[:80]!r}  tokens in/out: {m.tokens_in}/{m.tokens_out}")
         # A real turn: the world's own rules and what a newly woken being sees. Does the model answer with one
         # usable action, and what does a turn cost in tokens (hidden reasoning shows up as tokens out)?
         i0, o0, c0 = m.tokens_in, m.tokens_out, m.tokens_cached
         raw = m.chat(E._rules, E.out(E.identity(A) + "\n\n" + OBS))
         d = parse_json(raw)
-        print(f"   alvöru hringur: {'aðgerð ' + repr(d.get('action')) if isinstance(d, dict) and d.get('action') else 'ÓLÆSILEGT SVAR'}"
-              f"  tokens inn/út: {m.tokens_in - i0}/{m.tokens_out - o0}  svar: {raw.strip()[:160]!r}")
+        print(f"   real turn: {'action ' + repr(d.get('action')) if isinstance(d, dict) and d.get('action') else 'UNREADABLE ANSWER'}"
+              f"  tokens in/out: {m.tokens_in - i0}/{m.tokens_out - o0}  answer: {raw.strip()[:160]!r}")
         i1, o1, c1 = m.tokens_in, m.tokens_out, m.tokens_cached
         m.chat(E._rules, E.out(E.identity(A) + "\n\n" + OBS))
-        print(f"   annar hringur:  tokens inn/út: {m.tokens_in - i1}/{m.tokens_out - o1}, þar af úr skyndiminni: {m.tokens_cached - c1}")
+        print(f"   second turn:  tokens in/out: {m.tokens_in - i1}/{m.tokens_out - o1}, of which cached: {m.tokens_cached - c1}")
     except Exception as e:
-        print("   VILLA:", str(e)[:300])
+        print("   ERROR:", str(e)[:300])

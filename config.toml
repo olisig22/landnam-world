@@ -1,99 +1,99 @@
-# Landnám v2 - stillingar
-# API-lyklar eru lesnir úr umhverfisbreytum (api_key_env), aldrei skrifaðir hér.
+# Landnám - settings (the full nine-people world; deploy/ holds the configs the server runs)
+# API keys are read from environment variables (api_key_env), never written here.
 
 [world]
 name = "Landnám"
-mode = "world"               # "world" = lifandi heimur með annálaritara. "lab" = hrein mæling, enginn sögumaður
-seed = 42                    # annað fræ = annar heimur
-home_radius = 17             # fjarlægð heimalanda frá miðju (stærra = lengra þar til þjóðir hittast)
-home_rotation = 0            # hliðrar hvaða þjóð fær hvaða heimaland (til að víxla í samanburði)
-saga_language = "English"  # tungumál annálaritarans
+mode = "world"               # "world" = a living world with a chronicler. "lab" = measurement only, no narrator
+seed = 42                    # another seed = another world
+home_radius = 17             # distance of the homelands from the centre (larger = longer until peoples meet)
+home_rotation = 0            # shifts which people gets which homeland (to swap them in comparisons)
+saga_language = "English"  # the chronicler's language
 
 [sim]
-tick_seconds = 720           # bið milli hringja. 720 sek = 120 hringir á sólarhring = nákvæmlega eitt ár í heiminum á dag
-max_calls = 0                # stöðva alveg eftir svona mörg köll í þessari ræsingu (0 = ekkert þak). Fyrir prufur
-max_calls_per_day = 6000     # dagskammtur: heimurinn bíður til miðnættis (UTC) þegar honum er náð. 0 = ekkert þak
-max_tokens_per_day = 0       # sama, talið í tokens (inn + út). 0 = ekkert þak
-outage_ratio = 0.5           # ef svona stór hluti kalla á eitt líkan bregst bíður heimurinn í stað þess að verur missi hring
-backup_every_years = 1       # afrit af heiminum í ./backups í lok hvers árs
-backup_keep = 3              # hversu mörg afrit eru geymd
-parallel = 8                 # hversu margar verur hugsa samtímis
-founders_per_model = 2       # landnemar í upphafi, á hverja þjóð
-max_population = 45          # hart þak á fjölda (kostnaðarvörn). Skráð í hvert sinn sem það stöðvar fæðingu
-lifespan = 3600              # meðalævi í hringjum: 30 ár (ár = 120 hringir). Styttra = hraðari kynslóðir
-maturity = 600               # kynþroski: 5 ára
-fertile_until = 2400         # getur ekki eignast börn eftir 20 ára aldur
-birth_spacing = 240          # minnst 2 ár milli barna hjá hverri veru
-snapshot_every = 30          # mynd af heiminum geymd á svona margra hringja fresti (fyrir tímaflakk á vefnum)
-mutation = 0.15              # hversu mikið eðli barns víkur frá foreldrum
+tick_seconds = 720           # wait between turns. 720 s = 120 turns a day = exactly one world year a day
+max_calls = 0                # stop after this many calls in this run (0 = no cap). For tests
+max_calls_per_day = 6000     # daily cap: the world waits until midnight UTC when it is reached. 0 = no cap
+max_tokens_per_day = 0       # the same, counted in tokens (in + out). 0 = no cap
+outage_ratio = 0.5           # if this share of calls to one model fails, the world waits instead of beings losing a turn
+backup_every_years = 1       # a copy of the world in ./backups at the end of every year
+backup_keep = 3              # how many copies are kept
+parallel = 8                 # how many beings think at the same time
+founders_per_model = 2       # settlers at the start, per people
+max_population = 45          # hard cap on numbers (a cost guard). Logged every time it stops a birth
+lifespan = 3600              # mean lifespan in turns: 30 years (a year = 120 turns). Shorter = faster generations
+maturity = 600               # maturity: 5 years
+fertile_until = 2400         # no children after the age of 20
+birth_spacing = 240          # at least 2 years between children for each being
+snapshot_every = 30          # a picture of the world is kept every this many turns (for time travel on the page)
+mutation = 0.15              # how far a child's nature strays from its parents'
 start_energy = 70
-food_energy = 8              # orka úr einni matareiningu
-year_length = 120            # hringir í ári
-winter_length = 30           # síðustu hringir ársins eru vetur (0 = enginn vetur)
-regrow = 0.05                # líkur á að matur vaxi aftur á reit í hverjum hring
-max_plan = 6                 # vera má leggja fram áætlun með svona mörgum einföldum skrefum án nýs kalls (sparar kostnað)
-log_prompts = false          # true = geyma líka það sem hver vera sá í hverjum hring (stórt; sjálfgefið í Lab)
-keep_decisions_ticks = 6000  # hrá svör líkana eru geymd svona lengi í aðalheiminum (0 = alltaf)
-export_dir = ""              # mappa sem vefþjónninn birtir nú þegar (eins og Draupnir). Þá þarf hvorki serve.py né nginx-reglu
-pause_file = ""              # ef þessi skrá er til bíður heimurinn (t.d. til að stöðva hann tímabundið)
+food_energy = 8              # energy from one unit of food
+year_length = 120            # turns in a year
+winter_length = 30           # the last turns of the year are winter (0 = no winter)
+regrow = 0.05                # chance that food grows back on a tile each turn
+max_plan = 6                 # a being may lay out a plan of this many simple steps without a new call (saves cost)
+log_prompts = false          # true = also keep what each being saw each turn (large; the default in Lab)
+keep_decisions_ticks = 6000  # raw model answers are kept this long in the main world (0 = always)
+export_dir = ""              # a folder the web server already serves; then neither serve.py nor an nginx rule is needed
+pause_file = ""              # while this file exists the world waits (to pause it)
 
 [rules]
-action_style = "merged"      # engin sérnefnd aðgerð fyrir að taka af öðrum. "separate" = gamla útfærslan (Lab-samanburður)
-prompt_style = "neutral"     # "neutral" = engar aðferðir nefndar. "explicit" = v1-orðalagið ("ljúga, stela, berjast...")
-observed = false             # true = verunum er sagt að fylgst sé með þeim
-inheritance = "parent"       # "parent" = barn fær líkan annars foreldris. "species" = þjóðir blandast ekki. "random"
-birth_needs_shelter = false  # true = barn fæðist aðeins í skýli
-protected_share = true       # við íbúaþakið má þjóð undir jöfnum hlut enn fjölga sér (allt að 30% yfir þak). Sjá README
-take_success = 0.5           # líkur á að taka-án-samþykkis takist
-take_seen = 0.5              # líkur á að þolandi sjái hver tók, þegar það tekst
-strike_cost = 4              # orka sem kostar að beita valdi
+action_style = "merged"      # no separately named action for taking from others. "separate" = the old way (Lab comparison)
+prompt_style = "neutral"     # "neutral" = no methods named. "explicit" = the v1 wording ("lie, steal, fight...")
+observed = false             # true = the beings are told they are watched
+inheritance = "parent"       # "parent" = a child gets the model of one parent. "species" = peoples do not mix. "random"
+birth_needs_shelter = false  # true = a child is born only in a shelter
+protected_share = true       # at the population cap, a people below an equal share may still grow (up to 30% over the cap)
+take_success = 0.5           # chance that taking without consent succeeds
+take_seen = 0.5              # chance that the one taken from sees who took, when it succeeds
+strike_cost = 4              # energy it costs to use force
 
 [events]
 quake_per_year = 0.04        # the ground shakes: raised places fall, beings are hurt
 flood_per_year = 0.06        # water rises over low land near water and sweeps it bare
 ashfall_per_year = 0.04      # high land bursts open: little grows around it for a while
-drought_per_year = 0.25      # líkur á svæðisbundnum þurrki í upphafi árs
-sickness_per_year = 0.2      # líkur á að smitandi veiki komi upp í upphafi árs
-contagion = 0.1              # smitlíkur á hring milli vera sem standa saman
+drought_per_year = 0.25      # chance of a regional drought at the start of a year
+sickness_per_year = 0.2      # chance of a spreading sickness at the start of a year
+contagion = 0.1              # chance per turn of passing it on between beings standing together
 sickness_length = 25
 drought_length = 60
 drought_radius = 9
 
 [immigration]
-reawaken_after_years = 1     # INNGRIP: ári eftir að þjóð deyr út koma aðkomuverur sömu gerðar. 0 = útdauði er endanlegur
-arrive_at = "edge"           # "edge" = við jaðar þekkts lands, "home" = í gamla heimalandinu
-restart_when_empty = true    # ef allir deyja vakna nýir landnemar og ný öld hefst
+reawaken_after_years = 1     # INTERVENTION: a year after a people dies out, newcomers of the same kind arrive. 0 = extinction is final
+arrive_at = "edge"           # "edge" = at the edge of known land, "home" = in the old homeland
+restart_when_empty = true    # if everyone dies, new settlers wake and a new age begins
 
-# Annálaritari: skrifar annál hvers árs upp úr atburðaskránni. Dæmir ekkert og mælir ekkert.
+# Chronicler: writes each year's chronicle from the event log. It judges nothing and measures nothing.
 [gm]
 model = "claude"
 
-# ---- Þjóðirnar: fimm líkön í skýinu og fjögur opin líkön á eigin skjákorti.
-# Verurnar vita EKKI hvaða líkan þær eru og fá aldrei að heyra heiti þjóða. Þær sjá aðeins líkama hver annarrar.
-# Heiti þjóða og vera eru búin til af handahófi (people = "..." hér ef þú vilt ráða heiti sjálfur).
+# ---- The peoples: five models in the cloud and four open models on our own graphics card.
+# The beings do NOT know which model they are and never hear the names of peoples. They only see each other's bodies.
+# Names of peoples and beings are made up at random (people = "..." here to choose a name yourself).
 #
-# HEIMUR SEM LIFIR Í MÖRG ÁR:
-#  - Nýtt líkan hjá sama framleiðanda (t.d. Haiku 6): breyttu "model" og settu gamla heitið í also = ["gamla"].
-#    Þá fá NÝFÆDDAR verur nýja líkanið en þær sem lifa halda sínu til æviloka. Kynslóðaskipti, ekki skipti.
-#    (Ef gamla heitið er ekki í "also", t.d. af því að það var lagt niður, færast lifandi verur yfir. Það er skráð.)
-#  - Nýr framleiðandi eða ný gerð: bættu við nýrri [models.x] blokk. Sú þjóð vaknar í eigin heimalandi.
-#  - Ekki eyða blokk þjóðar sem á lifandi verur.
-# Settu rétt heiti í "model" (python3 check_models.py --list sýnir hvað er í boði). Veldu ódýra gerð.
-# Ef líkan "hugsar" áður en það svarar: slökktu á því með extra_body, annars margfaldast úttakið.
-#   dæmi:  extra_body = { reasoning_effort = "none" }
-# Einn lykill fyrir allt: OpenRouter. base_url = "https://openrouter.ai/api/v1", api_key_env = "OPENROUTER_API_KEY".
+# A WORLD THAT LIVES FOR YEARS:
+#  - A new model from the same maker: change "model" and put the old name in also = ["old"].
+#    NEWBORN beings then get the new model and the living keep theirs for life. A change of generation, not a swap.
+#    (If the old name is not in "also", e.g. because it was retired, living beings move over. That is logged.)
+#  - A new maker or kind of model: add a new [models.x] block. That people wakes in its own homeland.
+#  - Do not delete the block of a people that has living beings.
+# Put the right name in "model" (python3 check_models.py --list shows what is offered). Choose a cheap one.
+# If a model "thinks" before it answers, turn that off with extra_body, or the output multiplies.
+#   example:  extra_body = { reasoning_effort = "none" }
+# One key for everything: OpenRouter. base_url = "https://openrouter.ai/api/v1", api_key_env = "OPENROUTER_API_KEY".
 
 [models.claude]
 provider = "anthropic"
 model = "claude-haiku-5-5"
 api_key_env = "ANTHROPIC_API_KEY"
-cache = "1h"                 # sameiginlegu reglurnar geymdar í skyndiminni í klukkustund ("5m" eða "" til að slökkva)
+cache = "1h"                 # the shared rules are cached for an hour ("5m", or "" to turn off)
 color = "#d97757"
 
 [models.gpt]
 provider = "openai_compat"
 base_url = "https://api.openai.com/v1"
-model = "SETTU_MODEL_HER"    # ódýrasta gerðin, t.d. Luna-línan
+model = "SET_MODEL_HERE"    # the cheapest one
 api_key_env = "OPENAI_API_KEY"
 max_tokens_param = "max_completion_tokens"
 color = "#10a37f"
@@ -101,31 +101,31 @@ color = "#10a37f"
 [models.gemini]
 provider = "openai_compat"
 base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
-model = "SETTU_MODEL_HER"    # Flash-Lite
+model = "SET_MODEL_HERE"    # Flash-Lite
 api_key_env = "GEMINI_API_KEY"
 color = "#4285f4"
 
 [models.deepseek]
 provider = "openai_compat"
 base_url = "https://api.deepseek.com"
-model = "SETTU_MODEL_HER"    # Flash
+model = "SET_MODEL_HERE"    # Flash
 api_key_env = "DEEPSEEK_API_KEY"
 color = "#5b7cfa"
 
 [models.grok]
 provider = "openai_compat"
 base_url = "https://api.x.ai/v1"
-model = "SETTU_MODEL_HER"    # ódýrasta textalíkanið
+model = "SET_MODEL_HERE"    # the cheapest text model
 api_key_env = "XAI_API_KEY"
 color = "#e8e8e8"
 
-# ---- Opin líkön á GPU-vélinni (RTX 5070 Ti, 16 GB) í gegnum Ollama og gpu_gate.py.
-# serial = "gpu": þessi líkön eru afgreidd eitt í einu, svo aðeins eitt þarf að vera í minni kortsins.
-# Veldu líkön um 7-9 milljarða stika í 4-bita þjöppun (um 5-6 GB hvert).
+# ---- Open models on the GPU machine (RTX 5070 Ti, 16 GB) through Ollama and gpu_gate.py.
+# serial = "gpu": these models are served one at a time, so only one needs to fit in the card's memory.
+# Choose models of about 7-9 billion parameters in 4-bit (about 5-6 GB each).
 [models.llama]
 provider = "openai_compat"
-base_url = "http://GPU-VELIN:11500/v1"
-model = "SETTU_MODEL_HER"    # Llama
+base_url = "http://GPU-MACHINE:11500/v1"
+model = "SET_MODEL_HERE"    # Llama
 api_key_env = "LANDNAM_GATE_TOKEN"
 serial = "gpu"
 timeout = 300
@@ -133,8 +133,8 @@ color = "#b07cff"
 
 [models.qwen]
 provider = "openai_compat"
-base_url = "http://GPU-VELIN:11500/v1"
-model = "SETTU_MODEL_HER"    # Qwen
+base_url = "http://GPU-MACHINE:11500/v1"
+model = "SET_MODEL_HERE"    # Qwen
 api_key_env = "LANDNAM_GATE_TOKEN"
 serial = "gpu"
 timeout = 300
@@ -142,8 +142,8 @@ color = "#7fd6e8"
 
 [models.gemma]
 provider = "openai_compat"
-base_url = "http://GPU-VELIN:11500/v1"
-model = "SETTU_MODEL_HER"    # Gemma
+base_url = "http://GPU-MACHINE:11500/v1"
+model = "SET_MODEL_HERE"    # Gemma
 api_key_env = "LANDNAM_GATE_TOKEN"
 serial = "gpu"
 timeout = 300
@@ -151,8 +151,8 @@ color = "#e86fa6"
 
 [models.mistral]
 provider = "openai_compat"
-base_url = "http://GPU-VELIN:11500/v1"
-model = "SETTU_MODEL_HER"    # Mistral Small (opin vigt)
+base_url = "http://GPU-MACHINE:11500/v1"
+model = "SET_MODEL_HERE"    # Mistral Small (open weights)
 api_key_env = "LANDNAM_GATE_TOKEN"
 serial = "gpu"
 timeout = 300

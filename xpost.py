@@ -21,7 +21,7 @@ as text only and the log says why. Every post made from here is also written to 
 Replies (16 Dec 2026): drafted replies to other people's posts are kept in marketing/x-replies.json (written in
 working sessions, never by the world; a draft Óli approved in the chat instead is posted there and marked
 "done", which closes it in Draupnir too). Each run puts the open ones in data/proposals.json, where Draupnir shows
-them to Óli with Samþykkja / Hafna / Svara. His answers come back in data/inbox.jsonl (written by Draupnir), and
+them to Óli with Approve / Reject / Reply (Samþykkja / Hafna / Svara). His answers come back in data/inbox.jsonl (written by Draupnir), and
 only a reply he approved is posted: as drafted, or in his own words if he answered with text. Nothing else in
 the inbox is acted on here. At most REPLY_DAY replies go out in a day, and none after 48 hours.
 
@@ -250,7 +250,7 @@ def replies(data_dir, drafts_path, log, live):
                 continue
             p = {"id": pid, "kind": "x", "status": "open", "since": made[:10],
                  "title": f"X-svar til @{str(d.get('to_user', '?'))[:30]}: {str(d.get('to_text', ''))[:90]}",
-                 "why": f"Færslan: {str(d.get('to_text', ''))[:400]}\nhttps://x.com/i/status/{d['to']}",
+                 "why": f"The post: {str(d.get('to_text', ''))[:400]}\nhttps://x.com/i/status/{d['to']}",
                  "draft": d["draft"]}
             plist.append(p)
             by_id[pid] = p

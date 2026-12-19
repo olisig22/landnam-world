@@ -1,6 +1,5 @@
-# Lokuð prufa á dataservice: speglunarheimur. Fimm þjóðir, allar á sama líkani (Claude Haiku 5.5),
-# með ólíka líkama. Svarar grunnspurningunum (lifa þær af, tala þær saman, eignast þær börn, hvað kostar þetta)
-# áður en fleiri líkön og GPU-vélin bætast við. Aðalstillingarnar fyrir fullan heim eru í config.toml.
+# The closed test world ("prufa"): see SETTINGS.md, "The closed test world".
+# The main settings for a full world are in config.toml; deploy/ holds what the server runs.
 
 [world]
 name = "Landnám"
