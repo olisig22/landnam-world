@@ -110,12 +110,16 @@ class Model:
         headers = {"content-type": "application/json"}
         if self.api_key:
             headers["authorization"] = "Bearer " + self.api_key
-        d = _post(
-            self.base_url + "/chat/completions", headers,
-            dict({"model": self.model, self.max_tokens_param: self.max_tokens,
-                  "messages": [{"role": "system", "content": system},
-                               {"role": "user", "content": user}]}, **self.extra_body),
-            self.timeout)
+        body = dict({"model": self.model, self.max_tokens_param: self.max_tokens,
+                     "messages": [{"role": "system", "content": system},
+                                  {"role": "user", "content": user}]}, **self.extra_body)
+        # 19 Dec ($80 a month): ask the provider to send this kind's calls to the same cache, so the long fixed
+        # rules at the start of every prompt are billed at the cached price more often. Changes nothing in the text.
+        if "x.ai" in self.base_url:
+            headers["x-grok-conv-id"] = "landnam-" + self.key
+        elif "api.openai.com" in self.base_url:
+            body.setdefault("prompt_cache_key", "landnam-" + self.key)
+        d = _post(self.base_url + "/chat/completions", headers, body, self.timeout)
         u = d.get("usage", {}) or {}
         self.tokens_in += u.get("prompt_tokens", 0) or 0
         self.max_in = max(self.max_in, u.get("prompt_tokens", 0) or 0)
