@@ -40,7 +40,7 @@ function confirmHtml(link, origin) {
 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#e8b45a" style="border-radius:10px;">
 <a href="${href}" target="_blank" style="display:inline-block;padding:15px 30px;font-family:${serif};font-size:18px;letter-spacing:.04em;color:#0b0d11;text-decoration:none;border-radius:10px;">Yes, keep me posted</a>
 </td></tr></table></td></tr>
-<tr><td style="padding:18px 28px 0;font-family:${sans};font-size:14px;line-height:1.6;color:#8f99a8;">One message when the world opens on <span style="color:#e8b45a;">1 January 2027</span>, then at most one a week. If this wasn't you, ignore this and you won't hear from us again.</td></tr>
+<tr><td style="padding:18px 28px 0;font-family:${sans};font-size:14px;line-height:1.6;color:#8f99a8;">One message when the world opens on <span style="color:#e8b45a;">1 January 2027</span>, then at most one a week: what happened in the world, and Landnám Labs results when there are new ones. If this wasn't you, ignore this and you won't hear from us again.</td></tr>
 <tr><td style="padding:34px 28px 0;"><div style="border-top:1px solid #27303c;font-size:0;line-height:0;">&nbsp;</div></td></tr>
 <tr><td style="padding:16px 28px 30px;font-family:${sans};font-size:12px;line-height:1.6;color:#5f6876;">
 <a href="${origin}" style="color:#e8b45a;text-decoration:none;">landnam.world</a> &nbsp;·&nbsp; <a href="https://x.com/landnamworld" style="color:#8f99a8;text-decoration:none;">@landnamworld</a> &nbsp;·&nbsp; <a href="${origin}/privacy.html" style="color:#8f99a8;text-decoration:none;">Privacy</a><br>A world without a script.</td></tr>
@@ -62,7 +62,7 @@ async function subscribe(req, env) {
     subject: "One click and you're in",
     html: confirmHtml(link, new URL(req.url).origin),
     text: `Someone, hopefully you, asked to hear from Landnám at this address.\n\nTo confirm, open this link:\n${link}\n\n` +
-          "You will get one message when the world opens on 1 January 2027, and after that at most one a week. " +
+          "You will get one message when the world opens on 1 January 2027, and after that at most one a week: what happened in the world, and Landnám Labs results when there are new ones. " +
           "If this was not you, do nothing and you will not hear from us again.\n\nlandnam.world",
   });
   // The same answer whether or not the address was known; a failed send is said plainly (nothing was sent).
