@@ -17,7 +17,7 @@ old=$(git rev-parse HEAD 2>/dev/null)
 if [ -f "$DATA/FROZEN" ]; then
   # Frozen: the engine, its rules and its settings stay exactly as they were. Only the page (web/) is refreshed,
   # so the site can be worked on without touching the world (and xpost.py, which only tells of the world on X). Delete data/FROZEN to follow the repository again.
-  git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web xpost.py featured.py history.py sideexport.py notify.py marketing deploy/supervisor.sh deploy/WORLD_LABEL deploy/X_MEDIATEST >>"$LOG" 2>&1
+  git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web xpost.py featured.py history.py moments.py sideexport.py notify.py marketing deploy/supervisor.sh deploy/WORLD_LABEL deploy/X_MEDIATEST >>"$LOG" 2>&1
   want=$(git show origin/main:deploy/UNFREEZE 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._-')
   if [ -n "$want" ] && [ "$want" != "$(cat "$DATA/unfreeze_seen" 2>/dev/null)" ]; then
     echo "$want" > "$DATA/unfreeze_seen"; rm -f "$DATA/FROZEN" "$DATA/HALTED"
@@ -122,6 +122,12 @@ LANDNAM_WORLD_LABEL=$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo "the te
 # One being a day for the front page of landnam.world (featured.json beside state.json).
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$LANDNAM_EXPORT_DIR" ] && "$PY" "$REPO/featured.py" --state "$LANDNAM_EXPORT_DIR/state.json" >>"$LOG" 2>&1 ) || true
+# Moment of the day (19 Dec 2026): three moments from the world's last day for readers to vote on (moments.json beside
+# state.json; once a day, after 00:05 UTC so a whole world year has passed). Reads the database only.
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+  [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/landnam.db" ] && [ -f "$REPO/moments.py" ] || exit 0
+  [ "$(date -u +%H%M)" -ge 0005 ] && "$PY" "$REPO/moments.py" --db "$DATA/landnam.db" \
+    --state "$LANDNAM_EXPORT_DIR/state.json" >>"$LOG" 2>&1 ) || true
 # How the known world grew, for the map on landnam.world (history.json beside state.json; at most every 30 minutes).
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/landnam.db" ] && "$PY" "$REPO/history.py" --db "$DATA/landnam.db" \
