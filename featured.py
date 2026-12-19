@@ -43,9 +43,22 @@ def main():
     out = a.out or os.path.join(os.path.dirname(os.path.abspath(a.state)), "featured.json")
     S = json.load(open(a.state, encoding="utf-8"))
     day = int(time.time() // 86400)
+    # The moment of the day (moments.py) travels inside featured.json: it is the one file landnam.world may read
+    # from this server without signing in.
+    mp = os.path.join(os.path.dirname(out), "moments.json")
+    try:
+        moments = json.load(open(mp, encoding="utf-8")) if os.path.exists(mp) else None
+    except ValueError:
+        moments = None
     if os.path.exists(out):
         try:
-            if json.load(open(out, encoding="utf-8")).get("day") == day:
+            f = json.load(open(out, encoding="utf-8"))
+            if f.get("day") == day:
+                if moments and (f.get("moments") or {}).get("day") != moments.get("day"):
+                    f["moments"] = moments
+                    tmp = out + ".tmp"
+                    json.dump(f, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
+                    os.replace(tmp, out)
                 return
         except ValueError:
             pass
@@ -53,6 +66,8 @@ def main():
     if not b:
         return
     f = dict(card(S, b), day=day, date=time.strftime("%Y-%m-%d", time.gmtime()), world=a.world)
+    if moments:
+        f["moments"] = moments
     # "Another one" on the front page: the most eventful living being of each kind, today
     alive = [x for x in S.get("agents") or [] if x.get("alive")]
     f["more"] = [card(S, max((x for x in alive if x.get("model") == k), key=score))

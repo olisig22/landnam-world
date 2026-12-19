@@ -6,12 +6,12 @@
 // "n:<day>" -> {counts}, recounted from the votes after each vote.
 const json = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", ...h } });
 
+// moments.json travels inside featured.json, the file this Worker may read from the world's server without signing in
 async function source(env) {
-  const url = env.MOMENTS_URL || (env.FEATURED_URL || "").replace(/featured\.json(\?.*)?$/, "moments.json$1");
-  if (!url || !/moments\.json/.test(url)) return null;
-  const r = await fetch(url, { cf: { cacheTtlByStatus: { "200-299": 300, "300-599": 0 }, cacheEverything: true } });
+  if (!env.FEATURED_URL) return null;
+  const r = await fetch(env.FEATURED_URL, { cf: { cacheTtlByStatus: { "200-299": 300, "300-599": 0 }, cacheEverything: true } });
   if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) return null;
-  return r.json();
+  return (await r.json()).moments || null;
 }
 
 async function recount(env, day) {
@@ -42,11 +42,6 @@ const winner = (cands, c) => {
 
 // GET /api/moments: today's three with their votes, and which of yesterday's readers chose.
 export async function moments(req, env) {
-  if (new URL(req.url).searchParams.has("why")) {           // which step fails, for checking the setup (no secrets)
-    const url = env.MOMENTS_URL || "";
-    try { const r = await fetch(url, { redirect: "manual" }); return json({ url, status: r.status, type: r.headers.get("content-type"), location: r.headers.get("location") }); }
-    catch (e) { return json({ url, error: String(e) }); }
-  }
   const m = await source(env).catch(() => null);
   if (!m || !m.candidates) return json({ none: true }, 404);
   const today = env.FOLLOWS ? await counts(env, m.day, false) : {};

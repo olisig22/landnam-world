@@ -119,15 +119,15 @@ fi
     && cp -u "$REPO"/web/music/*.mp3 "$LANDNAM_EXPORT_DIR/music/" ) || true
 # What the front page calls the running world ("second test world", "third test world", "the world"); edit deploy/WORLD_LABEL.
 LANDNAM_WORLD_LABEL=$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo "the test world"); export LANDNAM_WORLD_LABEL
-# One being a day for the front page of landnam.world (featured.json beside state.json).
-( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
-  [ -n "$LANDNAM_EXPORT_DIR" ] && "$PY" "$REPO/featured.py" --state "$LANDNAM_EXPORT_DIR/state.json" >>"$LOG" 2>&1 ) || true
 # Moment of the day (19 Dec 2026): three moments from the world's last day for readers to vote on (moments.json beside
-# state.json; once a day, after 00:05 UTC so a whole world year has passed). Reads the database only.
+# state.json, carried inside featured.json by featured.py below; once a day, after 00:05 UTC so a whole world year has passed). Reads the database only.
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/landnam.db" ] && [ -f "$REPO/moments.py" ] || exit 0
   [ "$(date -u +%H%M)" -ge 0005 ] && "$PY" "$REPO/moments.py" --db "$DATA/landnam.db" \
     --state "$LANDNAM_EXPORT_DIR/state.json" >>"$LOG" 2>&1 ) || true
+# One being a day for the front page of landnam.world (featured.json beside state.json).
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+  [ -n "$LANDNAM_EXPORT_DIR" ] && "$PY" "$REPO/featured.py" --state "$LANDNAM_EXPORT_DIR/state.json" >>"$LOG" 2>&1 ) || true
 # How the known world grew, for the map on landnam.world (history.json beside state.json; at most every 30 minutes).
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/landnam.db" ] && "$PY" "$REPO/history.py" --db "$DATA/landnam.db" \
