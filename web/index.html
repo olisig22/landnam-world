@@ -252,7 +252,7 @@ function show(t){tab=t;FOLLOW_OPEN=0;document.querySelectorAll("nav button").for
 async function pick0(id){sel=id;const a=S.byId[id];if(a)window.MUSIC&&MUSIC.call(a.model);if(a&&a.alive){auto=false;cam.x=a.x+.5;cam.y=a.y+.5;if(cam.z<12)cam.z=16;}show("being");
   try{bio[id]=(await (await fetch(STATIC?"being/"+id+".json?t="+Date.now():"api/being?id="+id)).json()).events;render();}catch(e){}}
 function pick(id){ppl=null;setHash("being/"+id);return pick0(id)}
-window.pick=pick; window.setNews=v=>{allNews=v;render()}; window.back=()=>{sel=null;ppl=null;setHash("");render()};
+window.pick=pick; window.setNews=v=>{allNews=v;render()}; window.back=()=>{sel=null;ppl=null;FOLLOW_OPEN=0;setHash("");render()};
 // Every being, people and milestone has an address of its own that can be shared.
 const BASE=location.origin+location.pathname;
 function setHash(h){ try{history.replaceState(null,"",h?"#"+h:location.pathname+location.search)}catch(e){} }
