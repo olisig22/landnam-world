@@ -95,7 +95,7 @@ def main():
     if not cands:
         return
     for c in cands:
-        c["year"] = c["turn"] // Y + 1
+        c["year"] = max(0, c["turn"] - 1) // Y + 1  # turns 1-120 are year 1, as in the engine
     f = {"day": day, "date": time.strftime("%Y-%m-%d", time.gmtime()), "world": a.world, "until": now,
          "candidates": cands,
          "prev": {k: old[k] for k in ("day", "date", "world", "candidates") if k in old} if old.get("candidates") else None}

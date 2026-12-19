@@ -29,13 +29,19 @@ function same(a, b) {               // compare secrets without leaking how much 
   return d === 0;
 }
 
-async function send(env, mails) {    // Resend takes up to 100 letters per batch call
+async function send(env, mails) {    // Resend takes up to 100 letters per batch call; returns the addresses reached
+  const sent = new Set();
   for (let i = 0; i < mails.length; i += 100) {
-    await fetch("https://api.resend.com/emails/batch", {
-      method: "POST", body: JSON.stringify(mails.slice(i, i + 100)),
-      headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
-    });
+    const part = mails.slice(i, i + 100);
+    try {
+      const r = await fetch("https://api.resend.com/emails/batch", {
+        method: "POST", body: JSON.stringify(part),
+        headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
+      });
+      if (r.ok) for (const m of part) sent.add(m.to[0]);
+    } catch {}
   }
+  return sent;
 }
 
 function letter(origin, title, intro, blocks, foot) {
@@ -127,7 +133,7 @@ export async function notify(req, env) {
     } while (cursor);
     return json({ world, ids: [...ids] });
   }
-  const d = await req.json(), world = slug(d.world), per = new Map();
+  const d = await req.json(), world = slug(d.world), per = new Map(), gone = [];
   for (const it of (d.items || []).slice(0, 500)) {
     const id = parseInt(it.id, 10), lines = (it.lines || []).map(String).slice(0, 12);
     if (!(id > 0) || (!lines.length && !it.died)) continue;
@@ -143,7 +149,8 @@ export async function notify(req, env) {
         per.get(email).push({ head: it.died ? `${it.name} has died` : it.name,
           lines: lines.concat(it.died && kids.length ? [`${it.name} leaves ${kids.join(", ")}. You can follow a child on its page.`] : []),
           link: stop, linkText: `Stop following ${it.name}` });
-        if (it.died) { await env.FOLLOWS.delete(k.name); await env.FOLLOWS.delete(`e:${email}:${world}:${id}`); }
+        // the follow of a being that died ends only once its last letter has gone out (below)
+        if (it.died) gone.push([email, k.name, `e:${email}:${world}:${id}`]);
       }
       cursor = r.list_complete ? null : r.cursor;
     } while (cursor);
@@ -155,6 +162,11 @@ export async function notify(req, env) {
       "You get this because you chose to follow these beings. Each has its own stop link above."),
     text: blocks.map((b) => `${b.head}\n${b.lines.map((l) => "- " + l).join("\n")}\nStop: ${b.link}`).join("\n\n"),
   }));
-  await send(env, mails);
+  const sent = await send(env, mails);
+  for (const [email, ...keys] of gone) if (sent.has(email)) for (const key of keys) await env.FOLLOWS.delete(key);
+  // nothing went out: 502, and the world's server sends the same news again next time. Some went out: said, not retried,
+  // so nobody gets a letter twice.
+  if (mails.length && !sent.size) return json({ ok: false, letters: 0, failed: mails.length }, 502);
+  if (sent.size < mails.length) return json({ ok: false, letters: sent.size, failed: mails.length - sent.size });
   return json({ ok: true, letters: mails.length });
 }

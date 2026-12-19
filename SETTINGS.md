@@ -239,3 +239,30 @@ given, and the same for every kind.
 ## Outages (decided 17 Dec 2026)
 
 `outage_grace_min` (default 10): when one kind's model has not answered for this many minutes (an empty account, a provider down), the world no longer waits for it. That kind's beings carry on by plain habit (eat when hungry, gather food where they stand, else rest), counted as `standin` and never shown as their own choice, and the page says so. A busy graphics card still rests the whole world, so no kind loses turns the others get.
+
+## Reliability fixes after the outside review (19 Dec 2026)
+
+An independent review of main and v4 (19 Dec) found these; all are fixed on both branches. None had happened in a
+running world.
+
+- **A turn that breaks half way.** `run.py` used to log an engine error and try again on the same engine object, so a
+  turn could stay half applied in memory, and `set_status` committed its half-written rows. Now the open transaction is
+  rolled back and the world is loaded again from its last whole turn. Tested: a crash injected after the fifth action
+  of turn 121, then 119 more turns, gives the same record as a clean restart at turn 120 (no doubled decisions).
+- **A world reloaded draws the same chances.** Beings and tiles are now gone through in a fixed order (by id, by
+  place), so a world loaded from its database continues exactly as one that never stopped (tested over 120 turns).
+- **Cost of a turn that did not finish** now counts against the day's limit (it was left out when a model failed half
+  way). A copy made by `fork.py` starts with a budget of its own instead of the parent's spend for that day.
+- **Old model answers are archived, not deleted.** `keep_decisions_ticks` still moves answers older than 6,000 turns
+  out of the live database, but first into `archive/decisions-<from>-<to>.jsonl.gz` beside it.
+- **Who chose an action.** In `decisions.planned`: 0 a fresh answer, 1 the being's own plan or habit, 2 the world's
+  stand-in while the kind's model was down.
+- **The live page says when its data is old.** It measures the age of state.json by the server's clock (not the file's
+  own times), says when the page cannot reach the world, and fetches every 15 s instead of every 2.5 s (none while the
+  tab is hidden).
+- **Year at a year's end.** Turn 120 is year 1 everywhere now (moments, featured, X posts, Discord, the history map), as
+  in the engine.
+- **Site:** sign-up and confirm only say "sent" or "confirmed" when the mail service said so; a vote is kept only once
+  the server has it; Google's script is not fetched before consent; a tie for the moment of the day is shown as a tie;
+  the last letter about a being that died is sent before its follow is removed.
+- **Frozen refresh** checks out each path on its own, so a missing folder cannot stop the page from updating.

@@ -57,7 +57,7 @@ async function subscribe(req, env) {
   const day = Math.floor(Date.now() / 864e5);
   const t = await sign(env.SIGN_SECRET, `${email}|${day}`);
   const link = `${new URL(req.url).origin}/api/confirm?e=${encodeURIComponent(email)}&d=${day}&t=${t}`;
-  await resend(env, "/emails", {
+  const sent = await resend(env, "/emails", {
     from: env.MAIL_FROM || "Landnám <hello@landnam.world>", to: [email],
     subject: "One click and you're in",
     html: confirmHtml(link, new URL(req.url).origin),
@@ -65,7 +65,9 @@ async function subscribe(req, env) {
           "You will get one message when the world opens on 1 January 2027, and after that at most one a week. " +
           "If this was not you, do nothing and you will not hear from us again.\n\nlandnam.world",
   });
-  return json({ ok: true });                         // the same answer whether or not the address was known
+  // The same answer whether or not the address was known; a failed send is said plainly (nothing was sent).
+  if (!sent) return json({ ok: false, reason: "mail" }, 502);
+  return json({ ok: true });
 }
 
 async function confirm(url, env) {
@@ -75,9 +77,11 @@ async function confirm(url, env) {
   if (good) {
     const body = { email, unsubscribed: false };
     if (env.RESEND_SEGMENT) body.segments = [{ id: env.RESEND_SEGMENT }];
-    await resend(env, "/contacts", body);
+    // 2: the link was good but the list could not be written just now; the same link works again later
+    const saved = await resend(env, "/contacts", body);
+    return Response.redirect(`${url.origin}/?subscribed=${saved ? 1 : 2}#follow`, 303);
   }
-  return Response.redirect(`${url.origin}/?subscribed=${good ? 1 : 0}#follow`, 303);
+  return Response.redirect(`${url.origin}/?subscribed=0#follow`, 303);
 }
 
 export default {

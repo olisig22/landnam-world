@@ -17,7 +17,13 @@ old=$(git rev-parse HEAD 2>/dev/null)
 if [ -f "$DATA/FROZEN" ]; then
   # Frozen: the engine, its rules and its settings stay exactly as they were. Only the page (web/) is refreshed,
   # so the site can be worked on without touching the world (and xpost.py, which only tells of the world on X). Delete data/FROZEN to follow the repository again.
-  git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web xpost.py featured.py history.py moments.py sideexport.py notify.py marketing deploy/supervisor.sh deploy/WORLD_LABEL deploy/X_MEDIATEST >>"$LOG" 2>&1
+  # One path at a time: a path missing from the repository (marketing/ is left out of the public copy) must not stop
+  # the others from being refreshed, as one shared checkout would.
+  if git fetch -q origin main >>"$LOG" 2>&1; then
+    for f in web xpost.py featured.py history.py moments.py discord.py sideexport.py notify.py marketing deploy/supervisor.sh deploy/WORLD_LABEL deploy/X_MEDIATEST; do
+      git cat-file -e "origin/main:$f" 2>/dev/null && { git checkout -q origin/main -- "$f" >>"$LOG" 2>&1 || echo "$(date -u +%FT%TZ) refresh failed: $f" >>"$LOG"; }
+    done
+  fi
   want=$(git show origin/main:deploy/UNFREEZE 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._-')
   if [ -n "$want" ] && [ "$want" != "$(cat "$DATA/unfreeze_seen" 2>/dev/null)" ]; then
     echo "$want" > "$DATA/unfreeze_seen"; rm -f "$DATA/FROZEN" "$DATA/HALTED"
@@ -138,7 +144,14 @@ fi
 # Follow a being (19 Dec 2026): once a day after 18:00 UTC, the day's news about followed beings goes to landnam.world,
 # which mails each follower one letter. Needs NOTIFY_SECRET in .env (the same value as the Worker secret).
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
-  [ -n "$NOTIFY_SECRET" ] && [ -f "$DATA/landnam.db" ] && [ -f "$REPO/notify.py" ] || exit 0
+  [ -f "$DATA/landnam.db" ] && [ -f "$REPO/notify.py" ] || exit 0
+  # once an hour: does the Worker accept the server's secret? (notify-check.txt beside state.json; no secret in it)
+  if [ -n "$LANDNAM_EXPORT_DIR" ] && [ "$(cat "$DATA/notify_check_hour" 2>/dev/null)" != "$(date -u +%F%H)" ]; then
+    date -u +%F%H > "$DATA/notify_check_hour"
+    "$PY" "$REPO/notify.py" --check --db "$DATA/landnam.db" --world "$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo world)" \
+      >"$LANDNAM_EXPORT_DIR/notify-check.txt" 2>&1
+  fi
+  [ -n "$NOTIFY_SECRET" ] || exit 0
   today=$(date -u +%F); [ "$(date -u +%H)" -ge 18 ] || exit 0
   [ "$(cat "$DATA/notify_day" 2>/dev/null)" = "$today" ] && exit 0
   echo "$today" > "$DATA/notify_day"
@@ -158,6 +171,12 @@ LANDNAM_WORLD_LABEL=$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo "the te
 # One being a day for the front page of landnam.world (featured.json beside state.json).
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$LANDNAM_EXPORT_DIR" ] && "$PY" "$REPO/featured.py" --state "$LANDNAM_EXPORT_DIR/state.json" >>"$LOG" 2>&1 ) || true
+# Discord (19 Dec 2026): new firsts and the moment of the day go to #moments through a webhook, word for word from the
+# record. Needs DISCORD_WEBHOOK in .env; without it nothing is sent.
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+  [ -n "$DISCORD_WEBHOOK" ] && [ -f "$DATA/landnam.db" ] && [ -f "$REPO/discord.py" ] || exit 0
+  DISCORD_STATUS="${LANDNAM_EXPORT_DIR:-$DATA}/discord-last.txt" \
+    "$PY" "$REPO/discord.py" --db "$DATA/landnam.db" --moments "${LANDNAM_EXPORT_DIR:-$DATA}/moments.json" >>"$LOG" 2>&1 ) || true
 # How the known world grew, for the map on landnam.world (history.json beside state.json; at most every 30 minutes).
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/landnam.db" ] && "$PY" "$REPO/history.py" --db "$DATA/landnam.db" \

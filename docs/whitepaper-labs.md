@@ -24,7 +24,7 @@ Speciation), whether help appears without reward (Artificial Morality), whether 
 Every experiment is written down before it runs: the question, the arms, the number of runs and why, the one main
 measure and how it is computed, and the analysis, with the run (not the single act) as the unit. The first step is not
 an experiment at all but a check: an unchanged copy, continued beside its parent, should differ from it only by chance.
-Only then do the identity arms follow: the same beings with a new model, with their memories emptied, and with both.
+Only then do the identity arms follow: the same beings with a new model, with their personal history reset, and with both.
 
 What Labs measures is behaviour in a designed world. Continuity of behaviour is not consciousness, and kindness between
 beings is not morality grown from nothing: the models learned human norms before they arrived. The aim is to say

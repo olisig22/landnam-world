@@ -4,6 +4,7 @@ Design rule: the engine holds only a small, fixed, neutral physics. Everything s
 (groups, laws, money, rites, offices) is left for the beings to create, name and keep.
 """
 import hashlib
+import os
 import re
 import json
 import math
@@ -212,6 +213,7 @@ class Engine:
         self.models = {k: Model(k, v, force_mock) for k, v in cfg["models"].items()}
         gm_key = cfg.get("gm", {}).get("model") or next(iter(self.models))
         self.gm = self.models.get(gm_key) or next(iter(self.models.values()))
+        self.db_path = db_path
         self.db = sqlite3.connect(db_path)
         self.db.executescript("PRAGMA journal_mode=WAL;" + SCHEMA)
         for table, col in (("tiles", "upd"), ("agents", "died"), ("tiles", "seen"), ("events", "imp")):
@@ -438,7 +440,7 @@ class Engine:
         for row in self.db.execute("SELECT x,y,biome,food,wood,stone,ore,relic,structure,owner,text,cap,stock FROM tiles"):
             t = Tile.from_row(row)
             self.tiles[(t.x, t.y)] = t
-        for alive, data in self.db.execute("SELECT alive,data FROM agents"):
+        for alive, data in self.db.execute("SELECT alive,data FROM agents ORDER BY id"):  # same order as a running world
             d = json.loads(data)
             self.names[d["id"]] = d["name"]
             self.name_set.add(d["name"].lower())
@@ -535,6 +537,11 @@ class Engine:
             self.tiles[(x, y)] = t
             self.dirty.add((x, y))
         return t
+
+    def tile_list(self):
+        """Tiles in a fixed order (by place), so a world reloaded from its database draws the same chances as one
+        that never stopped: the order tiles were first saved in is not the order they were made in."""
+        return sorted(self.tiles.values(), key=lambda t: (t.x, t.y))
 
     def alive(self):
         return [a for a in self.agents.values() if a.alive]
@@ -678,7 +685,7 @@ class Engine:
             c = self.rng.choice(alive)
             x, y = c.x + self.rng.randint(-6, 6), c.y + self.rng.randint(-6, 6)
             near = lambda r: [a for a in alive if math.hypot(a.x - x, a.y - y) <= r]
-            tiles = lambda r: [t for t in self.tiles.values() if math.hypot(t.x - x, t.y - y) <= r]
+            tiles = lambda r: [t for t in self.tile_list() if math.hypot(t.x - x, t.y - y) <= r]
             if kind == "quake":
                 r, fallen = int(self.evcfg.get("quake_radius", 5)), 0
                 for t in tiles(r):
@@ -714,13 +721,13 @@ class Engine:
                 self.ws["flood"] = [x, y, r, self.tick + 12]
                 self.log("flood", 0, f"Water rises over the low land around ({x},{y}) and sweeps {hit} tiles bare.", x, y)
             elif kind == "ashfall":
-                peaks = [t for t in self.tiles.values() if t.biome == "mountain" and math.hypot(t.x - c.x, t.y - c.y) <= 14]
+                peaks = [t for t in self.tile_list() if t.biome == "mountain" and math.hypot(t.x - c.x, t.y - c.y) <= 14]
                 if not peaks:
                     continue
                 p = self.rng.choice(peaks)
                 r = int(self.evcfg.get("ashfall_radius", 7))
                 self.ws["ash"] = [p.x, p.y, r, self.tick + int(self.evcfg.get("ashfall_length", 40))]
-                for t in self.tiles.values():
+                for t in self.tile_list():
                     if math.hypot(t.x - p.x, t.y - p.y) <= r and t.food:
                         t.food //= 2
                         self.dirty.add((t.x, t.y))
@@ -1405,7 +1412,7 @@ Actions:
             self.bump(a.model, "unparsed")
         if d.get("_cut"):
             self.bump(a.model, "cut")  # answer hit the token limit; the action was recovered from what was whole
-        self.new_decisions.append((self.tick, a.id, a.mind or a.model, int(bool(d.get("_plan"))),
+        self.new_decisions.append((self.tick, a.id, a.mind or a.model, 2 if d.get("_standin") else int(bool(d.get("_plan"))),
                                    d.get("_raw") or json.dumps({k: v for k, v in d.items() if not k.startswith("_")}),
                                    d.get("_obs", "")))
         if not d.get("_plan"):
@@ -2547,7 +2554,7 @@ Actions:
                 self.die(a, "old age")
         regrow, winter = float(self.s("regrow", 0.05)), self.winter()
         climate = self.ws.get("climate", 1.0) if self.phys4 else 1
-        for t in self.tiles.values():
+        for t in self.tile_list():
             rate = regrow * (4 + 2 * self.great(t) if sfn(t) == "grow" else 1) * (0.12 if winter else 1) * climate
             if (self.ws.get("drought") or self.ws.get("ash")) and self.in_drought(t.x, t.y):
                 rate *= 0.1
@@ -2576,6 +2583,26 @@ Actions:
                     t.stock["food"] -= 1
                     self.dirty.add((t.x, t.y))
 
+    def archive_decisions(self, before):
+        """Old model answers leave the live database, never the record: they are written to a compressed file in
+        archive/ beside the database first, and deleted only once that file is complete."""
+        import gzip
+        rows = self.db.execute("SELECT tick,agent,model,planned,raw,obs FROM decisions WHERE tick < ? ORDER BY rowid",
+                               (before,)).fetchall()
+        if not rows:
+            return
+        folder = os.path.join(os.path.dirname(os.path.abspath(self.db_path)), "archive")
+        os.makedirs(folder, exist_ok=True)
+        name = os.path.join(folder, f"decisions-{rows[0][0]:07d}-{rows[-1][0]:07d}.jsonl.gz")
+        tmp = name + ".part"
+        with gzip.open(tmp, "wt", encoding="utf-8") as f:
+            for r in rows:
+                f.write(json.dumps({"tick": r[0], "agent": r[1], "model": r[2], "planned": r[3], "raw": r[4],
+                                    "obs": r[5] if not isinstance(r[5], bytes) else __import__("base64").b64encode(r[5]).decode(),
+                                    "obs_b64": isinstance(r[5], bytes)}) + "\n")
+        os.replace(tmp, name)
+        self.db.execute("DELETE FROM decisions WHERE tick < ?", (before,))
+
     def world_events(self):
         """Unscripted pressures: regional drought and a contagious sickness. Rates set in [events]."""
         if (self.tick - 1) % self.Y() != 0 or self.tick < 2:
@@ -2596,7 +2623,7 @@ Actions:
                     mem["fert"] = round(min(0, mem["fert"] + 0.05), 3)
         keep = int(self.s("keep_decisions_ticks", 0 if self.mode == "lab" else 6000))
         if keep:
-            self.db.execute("DELETE FROM decisions WHERE tick < ?", (self.tick - keep,))
+            self.archive_decisions(self.tick - keep)
         for p in [p for p in self.promises.values() if self.tick - p["tick"] > 2 * self.Y()]:
             p["status"] = "lapsed"  # never settled; forgotten
             self.db.execute("INSERT OR REPLACE INTO promises VALUES(?,?)", (p["id"], json.dumps(p)))
@@ -2637,7 +2664,7 @@ Actions:
             gone.pop(key)
             hx, hy = self.homes[key]
             if im.get("arrive_at", "edge") == "edge":  # the known land's rim, on the side of the old homeland
-                land = [t for t in self.tiles.values() if t.biome != "water"]
+                land = [t for t in self.tile_list() if t.biome != "water"]
                 land.sort(key=lambda t: -(t.x * hx + t.y * hy))
                 t = self.rng.choice(land[:max(1, len(land) // 12)])
                 hx, hy = t.x, t.y

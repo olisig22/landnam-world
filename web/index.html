@@ -164,7 +164,11 @@ async function poll(){
   try{
     let d; const now=performance.now();
     if(STATIC!==true){ try{ const r=await fetch("api/state?since="+tsince,{cache:"no-store"}); if(!r.ok) throw 0; d=await r.json(); STATIC=false; }catch(e){ if(STATIC===false) throw e; STATIC=true; } }
-    if(STATIC===true){ d=await (await fetch("state.json?t="+Date.now(),{cache:"no-store"})).json(); TILES.clear(); }
+    if(STATIC===true){ const r=await fetch("state.json?t="+Date.now(),{cache:"no-store"}); if(!r.ok) throw 0; d=await r.json(); TILES.clear();
+      // how old the file is, by the server's clock (a visitor's own clock may be wrong): a file that stops being
+      // written keeps its own times, so "now" and "heartbeat" alone cannot tell that it has gone stale
+      const srv=Date.parse(r.headers.get("Date")||"")/1000; d._age=(isFinite(srv)?srv:Date.now()/1000)-d.now; }
+    NETFAIL=0;
     if(d.page&&BUILD[0]!="_"&&d.page!==BUILD&&!location.search.includes(d.page)){ location.replace(location.pathname+"?v="+d.page); return; }
     for(const t of d.tiles) TILES.set(t[0]+","+t[1],t);
     if(d.tiles.length||!S) d.tiles=[...TILES.values()]; else d.tiles=S.tiles;
@@ -192,9 +196,12 @@ async function poll(){
     for(const l of [d.events,d.news,d.milestones]) for(const e of l||[]) if(typeof e[6]=="string") e[6]=e[6].replace(/\b(two|between|of two) (nations|peoples)\b/g,"$1 kinds").replace(/more than one (nation|people)\b/g,"more than one kind");
     S=d; if(first&&location.hash.length>1) route();
     render(); if(auto)fit(); window.MUSIC&&MUSIC.tab();
-  }catch(e){}
-  setTimeout(poll,2500);
+  }catch(e){ NETFAIL++; if(S&&NETFAIL>=3) try{renderNow();}catch(_){} }
+  // a file that changes once a turn needs no fetch every 2.5 s; nothing at all while the tab is hidden
+  clearTimeout(PT); PT=setTimeout(poll,STATIC===true?(document.hidden?60000:15000):2500);
 }
+var NETFAIL=0, PT=0;
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&STATIC===true){ clearTimeout(PT); PT=setTimeout(poll,50); } });
 function cur(p,now){const u=Math.min(1,(now-p.t)/1200),s=u*u*(3-2*u);return{x:p.fx+(p.x-p.fx)*s,y:p.fy+(p.y-p.fy)*s}}
 function fit(){ if(!S||!S.tiles.length)return; let a=1e9,b=-1e9,c=1e9,d=-1e9; for(const t of S.tiles){a=Math.min(a,t[0]);b=Math.max(b,t[0]);c=Math.min(c,t[1]);d=Math.max(d,t[1]);}
   const tk=$("ticker"),lg=$("legend"),top=tk.offsetTop+tk.offsetHeight+6,bot=lg.offsetHeight+16,W=cv.clientWidth-12,H=Math.max(80,cv.clientHeight-top-bot);
@@ -312,7 +319,11 @@ function renderNow(){
   $("tick").textContent=S.tick; $("pop").textContent=alive.length; $("land").textContent=S.tiles.length;
   $("gen").textContent=last.maxgen||0; $("year").textContent="Year "+yr(S.tick); $("season").textContent=last.winter?"❄ winter":"☀ growing season"; $("ylen").textContent=S.year_length;
   const stale=S.now-S.heartbeat>Math.max(180,S.tick_seconds*5), st=$("status");
-  st.style.display=(S.status||stale)?"block":"none"; st.textContent=S.status||"The world is standing still: the engine has not ticked recently.";
+  const at=new Date(S.now*1000).toISOString().slice(11,16)+" UTC", old=(S._age||0)>Math.max(900,S.tick_seconds*2.5);
+  const msg=NETFAIL>=3?`The page cannot reach the world right now. Shown: the world as it was at ${at}.`
+    :old?`No news from the world since ${at}. What is shown may be out of date.`
+    :S.status||(stale?"The world is standing still: the engine has not ticked recently.":"");
+  st.style.display=msg?"block":"none"; st.textContent=msg;
   $("ver").textContent=`Engine ${S.version} · mode: ${S.mode} · prompt ${S.prompt_hash}`;
   for(const k of Object.keys(S.models)) S.models[k].color=kindColor(k);
   $("legend").innerHTML=Object.entries(S.models).map(([k,m])=>`<span style="cursor:pointer" onclick="people('${k}')"><i class="dot" style="background:${(last.pop||{})[k]?m.color:"#555"}"></i><span style="${(last.pop||{})[k]?"":"color:#777;text-decoration:line-through"}">${esc(m.people)}</span> <span class="muted">${(last.pop||{})[k]||"gone"}</span></span>`).join("");

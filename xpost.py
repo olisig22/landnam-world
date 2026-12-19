@@ -322,7 +322,7 @@ def gloss(text, words):
 
 def compose(S, e, phase="test", link=""):
     Y = int(S.get("year_length") or 120)
-    year = e[1] // Y + 1
+    year = max(0, e[1] - 1) // Y + 1  # turns 1-120 are year 1, as in the engine
     body = re.sub(r"^(FIRST|INTERVENTION): ", "", str(e[6])).strip()
     body = re.sub(r"\b(two|between|of two) (nations|peoples)\b", r"\1 kinds", body)
     body = re.sub(r"more than one (nation|people)\b", "more than one kind", body)
