@@ -739,6 +739,20 @@ class Engine:
         self.new_events.append((self.tick, kind, actor, a.x if x is None and a else x or 0,
                                 a.y if y is None and a else y or 0, clip(text, 400), imp))
 
+    def on_ice(self, a, t):
+        """A step onto frozen water (19 Dec): the first is a first of the world; the run is counted until land."""
+        if self.tile(a.x, a.y).biome != "water":
+            self.first("ice", a.id, f"a being walks out onto the ice: {a.name} of the {a.kind}.")
+        runs = self.ws.setdefault("on_ice", {})
+        runs[str(a.id)] = runs.get(str(a.id), 0) + 1
+
+    def off_ice(self, a):
+        """Back on land: a walk of two or more tiles of ice is recorded as a crossing."""
+        n = self.ws.get("on_ice", {}).pop(str(a.id), 0)
+        if n >= 2:
+            self.log("ice", a.id, f"{a.name} of the {a.kind} crossed {n} tiles of ice to land.")
+            self.first("ice_cross", a.id, f"a being crosses water on the ice: {a.name} of the {a.kind}, {n} tiles.")
+
     def first(self, key, actor, text):
         """Record the first time something happens in this world."""
         f = self.ws.setdefault("firsts", {})
@@ -1525,6 +1539,7 @@ Actions:
                         a.energy = max(1, a.energy - 10 * shore[0])
                         self.tell(a, "The ice broke up under you. You struggled ashore, worn out.")
                         self.log("ice", a.id, f"The ice broke up under {a.name}, who struggled ashore.")
+                        self.ws.get("on_ice", {}).pop(str(a.id), None)
 
     def do_move(self, a, d):
         dx, dy = DIRS.get(clip(d.get("dir"), 5).lower()[:1], (0, 0))
@@ -1537,9 +1552,13 @@ Actions:
             for _ in range(min(want, can)):
                 t = self.tile(a.x + dx, a.y + dy)
                 if t.biome == "water" and not self.bonus(a, "cross_water"):
-                    if went:
-                        break
-                    return self.no("Water blocks the way. You have no means of crossing it.")
+                    if not self.frozen(t):  # 19 Dec: ice can be walked on here too (it never could in 4.0 until now)
+                        if went:
+                            break
+                        return self.no("Water blocks the way. You have no means of crossing it.")
+                    self.on_ice(a, t)
+                elif t.biome != "water":
+                    self.off_ice(a)
                 paved = int(self.land(t.x, t.y).get("paved", 0) // 10)
                 a.energy -= max(0, EXTRA_MOVE_COST[t.biome] - self.bonus(a, "travel") - paved)
                 a.x, a.y = t.x, t.y
@@ -1550,10 +1569,11 @@ Actions:
         t = self.tile(a.x + dx, a.y + dy)
         if t.biome == "water" and not self.bonus(a, "cross_water"):
             if self.frozen(t):
-                if self.tile(a.x, a.y).biome != "water":
-                    self.first("ice", a.id, f"a being walks out onto the ice: {a.name} of the {a.kind}.")
+                self.on_ice(a, t)
             else:
                 return self.no("Water blocks the way. You have no means of crossing it.")
+        if t.biome != "water":
+            self.off_ice(a)
         a.energy -= max(0, EXTRA_MOVE_COST[t.biome] - self.bonus(a, "travel"))
         a.x, a.y = t.x, t.y
         return ""
