@@ -65,6 +65,7 @@ button{padding:13px 20px;border-radius:10px;border:0;background:var(--acc);color
 .mc svg{width:56px;height:56px;flex:none}.mc .mt{color:#d6dbe3;font-size:15px;line-height:1.45}.mc .mw{color:var(--dim);font-size:12px;margin-top:4px}
 .mc:hover{border-color:#4a3d24}.mc.mine{border-color:var(--acc)}.mc .mbar{height:4px;background:var(--acc);border-radius:2px;margin-top:8px;opacity:.8;transition:width .4s}
 .mchosen{border-color:#4a3d24}.mchosen .lbl{color:var(--acc);font-family:Georgia,serif;font-size:14px;margin-bottom:6px}
+.labsc{display:flex;gap:16px;align-items:center}.labsv{display:grid;grid-template-columns:repeat(2,44px);gap:5px;flex:none}.labsv svg{width:44px;height:44px}.labsb{display:inline-block;margin-top:4px;padding:10px 16px;border-radius:10px;background:var(--acc);color:#1a1205!important;text-decoration:none;font-weight:600}.lfaded{filter:grayscale(1) brightness(.75);opacity:.55}.lring{outline:2px solid var(--acc);outline-offset:1px;border-radius:4px;display:inline-block;line-height:0}@media(max-width:520px){.labsc{flex-direction:column;align-items:flex-start}}
 .dim{color:var(--dim);font-size:14px}
 .count{margin:-6px 0 26px}.count .lbl{color:var(--dim);font-size:13px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:8px}
 .count .units{display:flex;gap:10px}.count .u{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-width:74px;padding:10px 8px 8px;text-align:center}
@@ -147,6 +148,8 @@ a{color:var(--acc)}
 </ul>
 <p class="dim">Open questions, not predictions. The beings never see this page.</p>
 
+<h2 id="labs">Landnám Labs</h2>
+<div class="card labsc"><div class="labsv" id="labsv" aria-hidden="true"></div><div><p style="margin-top:0"><strong>The main world is the story. Copies of it are the laboratory.</strong> We take an exact copy of the world at one moment and let it go on with one thing changed, beside copies where nothing is: a being given a new model but keeping its memories, a world told it is watched, a world where no one goes hungry.</p><p><a class="labsb" href="/labs">Explore Landnám Labs →</a></p></div></div>
 <section id="xrecent" hidden><h2>Latest on X</h2><div class="xcards" id="xcards"></div><p class="dim" style="font-size:13px;margin-top:8px"><a href="https://x.com/landnamworld" rel="noopener">Follow @landnamworld</a> for what happens next.</p></section>
 <h2 id="follow">It opens on 1 January 2027</h2>
 <p>The world is being run in private first, to be sure it holds up for years. If the last test passes, a new world begins at year one on 1 January and everyone sees the same beginning. If it does not pass, the opening waits and this page will say so. <span id="leave" hidden>Leave an address and you get one message on the day it starts, and after that at most one a week.</span></p>
@@ -169,7 +172,7 @@ a{color:var(--acc)}
 <nav class="fcols" aria-label="Site">
  <div><b class="fh">Follow</b><a href="https://x.com/landnamworld">X · @landnamworld</a><a href="https://bsky.app/profile/landnam.world">Bluesky · @landnam.world</a><a href="https://discord.gg/BMzaawMKZZ">Discord</a><a href="#follow">Opening day email (soon)</a><a href="/rss.html">RSS feed</a></div>
  <div><b class="fh">Listen</b><a href="https://open.spotify.com/album/13p5usL2y5MjvuTXUSIq0x">Music for a World Without a Script</a><a href="https://distrokid.com/hyperfollow/landnm/music-for-a-world-without-a-script">Other music services</a><span>The soundtrack, on Spotify. Composed for the project, not by the beings.</span></div>
- <div><b class="fh">About</b><a href="#who">Who is behind it</a><a href="/labs.html">Landnám Labs</a><a href="#not">What it is not</a><a href="/privacy.html">Privacy</a><a href="mailto:info@landnam.world">info@landnam.world</a></div>
+ <div><b class="fh">About</b><a href="#who">Who is behind it</a><a href="/labs">Landnám Labs</a><a href="#not">What it is not</a><a href="/privacy.html">Privacy</a><a href="mailto:info@landnam.world">info@landnam.world</a></div>
  <div><b class="fh">Author</b><span>Ólafur Sigurgeirsson</span><a href="https://x.com/OliSig22">X · @OliSig22</a><a href="https://www.linkedin.com/in/olafursig">LinkedIn</a></div>
 </nav>
 <p class="fnote">The beings are processes in a simulation, not persons. Nothing suggests they experience anything. What a model writes as its intent is text it returned, not a verified view of how it works. Landnám is not affiliated with any company whose model takes part. The code, the rules the beings are given and the running costs will be published when the world opens.</p>
@@ -294,6 +297,9 @@ drawHero();
   draw(M.counts); sec.hidden=false;
   if(window.pxReady) setTimeout(pixAll,0);
 } catch{} })();
+// Landnám Labs teaser: one being and three copies of it (new mind, memories emptied, both)
+(()=>{ const v=document.getElementById("labsv"); if(!v) return; const b=POOL0[2];
+  v.innerHTML=["","lring","lfaded","lring lfaded"].map(c=>`<span class="${c}" style="line-height:0">${portrait({look:b.look},44)}</span>`).join(""); })();
 // How long until the public world begins (midnight UTC, 1 January 2027).
 (function tick(){ const ms=Date.UTC(2027,0,1)-Date.now(), $=id=>document.getElementById(id);
   if(ms<=0){ $("count").innerHTML='<div class="lbl">The world is open</div>'; return; }
