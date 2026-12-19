@@ -1,8 +1,9 @@
 // landnam.world: serves ./site, and handles the mailing list.
 // Sign-up is double opt-in: an address is only added after its owner clicks the link sent to it.
 // Secrets (set in Cloudflare, never in git): RESEND_API_KEY, SIGN_SECRET, NOTIFY_SECRET.  Vars: MAIL_FROM, RESEND_SEGMENT (optional).
-// KV: FOLLOWS (follow a being, see follow.js).
+// KV: FOLLOWS (follow a being, see follow.js; moment-of-the-day votes, see moments.js).
 import { follow, confirmFollow, stopFollow, notify, cors } from "./follow.js";
+import { moments, vote } from "./moments.js";
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json" } });
 const ok = /^[^\s@<>"]{1,64}@[^\s@<>"]{1,180}\.[a-z]{2,24}$/i;
 
@@ -92,6 +93,8 @@ export default {
     if (url.pathname === "/api/follow/confirm") return confirmFollow(url, env);
     if (url.pathname === "/api/follow/stop") return stopFollow(url, env);
     if (url.pathname === "/api/notify") return notify(req, env);
+    if (url.pathname === "/api/moments/vote" && req.method === "POST") return vote(req, env);
+    if (url.pathname === "/api/moments") return moments(req, env);
     if (url.pathname === "/api/featured") {         // one being a day, from the world's own record
       try {
         const r = await fetch(env.FEATURED_URL, { cf: { cacheTtl: 600, cacheEverything: true } });

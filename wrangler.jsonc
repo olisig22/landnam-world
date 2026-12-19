@@ -11,7 +11,7 @@
     { "pattern": "www.landnam.world", "custom_domain": true }
   ],
   "vars": { "MAIL_FROM": "Landnám <hello@landnam.world>", "FEATURED_URL": "https://dataservice.is/landnam/featured.json", "HISTORY_URL": "https://dataservice.is/landnam/history.json" },
-  // Follow a being (19 Dec 2026): who follows which being. Namespace created in the dashboard; the id is not a secret.
+  // Follow a being and the moment-of-the-day votes (19 Dec 2026). Namespace created in the dashboard; the id is not a secret.
   "kv_namespaces": [{ "binding": "FOLLOWS", "id": "83dfe1235582406f8a5254fcfa97378b" }],
   "assets": {
     "binding": "ASSETS",

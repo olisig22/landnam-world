@@ -129,4 +129,5 @@ Branches: `main` is the engine the public world runs; `v4` is the next engine, t
 ## Rights
 
 Code: MIT (see [LICENSE](LICENSE)). Music and artwork: all rights reserved (see [NOTICE.md](NOTICE.md)).
-Made by Ólafur Sigurgeirsson. The full git history is public on purpose.
+Made by Ólafur Sigurgeirsson. The full history of the code is public on purpose; it is published from the working
+repository with only the folder of marketing drafts left out (`deploy/publish-public.sh`).
