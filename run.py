@@ -35,6 +35,18 @@ with open(args.config, "rb") as f:
     cfg = tomllib.load(f)
 sim = cfg.get("sim", {})
 eng = Engine(cfg, args.db, force_mock=args.mock)
+if os.environ.get("LANDNAM_TEST_BREAK") and args.mock:   # tests only: break one turn half way (turn:action)
+    _bt, _ba = (int(x) for x in os.environ["LANDNAM_TEST_BREAK"].split(":"))
+    _apply, _n = Engine.apply, {"k": 0, "done": False}
+
+    def _broken(self, being, dec):
+        if self.tick == _bt and not _n["done"]:
+            _n["k"] += 1
+            if _n["k"] == _ba:
+                _n["done"] = True
+                raise RuntimeError(f"broken on purpose at turn {_bt}, action {_ba}")
+        return _apply(self, being, dec)
+    Engine.apply = _broken
 pause = 0 if args.mock else float(sim.get("tick_seconds", 30))
 max_calls = int(sim.get("max_calls", 0))
 day_calls_cap = 0 if args.mock else int(sim.get("max_calls_per_day", 0))

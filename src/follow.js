@@ -76,7 +76,7 @@ export async function follow(req, env) {
   const t = await sign(env.SIGN_SECRET, `follow|${email}|${world}|${id}|${day}`);
   const q = new URLSearchParams({ e: email, w: world, i: String(id), n: name, d: String(day), t });
   const link = `${origin}/api/follow/confirm?${q}`;
-  await send(env, [{
+  const sent = await send(env, [{
     from: env.MAIL_FROM || "Landnám <hello@landnam.world>", to: [email], subject: `Follow ${name}?`,
     html: letter(origin, `Follow ${name}?`, `Someone, hopefully you, wants to follow ${name} in Landnám.`,
       [{ head: "One click", lines: [`You'll get at most one letter a day about ${name}: what it does, makes and finds, its children, and its end.`],
@@ -84,6 +84,7 @@ export async function follow(req, env) {
       "If this wasn't you, ignore this and nothing happens."),
     text: `Follow ${name} in Landnám? Open this link to confirm:\n${link}\n\nAt most one letter a day. If this wasn't you, ignore this.`,
   }]);
+  if (!sent.has(email)) return json({ ok: false, reason: "mail" }, 502, h);   // said plainly: nothing was sent
   return json({ ok: true }, 200, h);
 }
 
@@ -162,11 +163,28 @@ export async function notify(req, env) {
       "You get this because you chose to follow these beings. Each has its own stop link above."),
     text: blocks.map((b) => `${b.head}\n${b.lines.map((l) => "- " + l).join("\n")}\nStop: ${b.link}`).join("\n\n"),
   }));
+  // Letters that failed last time go again first (kept here for 3 days, "q:<world>:<email>"), each exactly once.
+  const retry = [];
+  let qc;
+  do {
+    const r = await env.FOLLOWS.list({ prefix: `q:${world}:`, cursor: qc });
+    for (const k of r.keys) { const v = await env.FOLLOWS.get(k.name, "json"); if (v && v.mail) retry.push([k.name, v]); }
+    qc = r.list_complete ? null : r.cursor;
+  } while (qc);
+  const again = await send(env, retry.map(([, v]) => v.mail));
+  for (const [key, v] of retry) if (again.has(v.mail.to[0])) {
+    await env.FOLLOWS.delete(key);
+    for (const g of v.gone || []) await env.FOLLOWS.delete(g);
+  }
   const sent = await send(env, mails);
-  for (const [email, ...keys] of gone) if (sent.has(email)) for (const key of keys) await env.FOLLOWS.delete(key);
-  // nothing went out: 502, and the world's server sends the same news again next time. Some went out: said, not retried,
-  // so nobody gets a letter twice.
-  if (mails.length && !sent.size) return json({ ok: false, letters: 0, failed: mails.length }, 502);
-  if (sent.size < mails.length) return json({ ok: false, letters: sent.size, failed: mails.length - sent.size });
-  return json({ ok: true, letters: mails.length });
+  const endsOf = (email) => gone.filter((g) => g[0] === email).flatMap((g) => g.slice(1));
+  for (const m of mails) {
+    const email = m.to[0];
+    if (sent.has(email)) for (const key of endsOf(email)) await env.FOLLOWS.delete(key);
+    // a letter that did not go out is kept and sent once more next time; the news itself is not asked for again,
+    // so nobody who did get it gets it twice
+    else await env.FOLLOWS.put(`q:${world}:${email}`, JSON.stringify({ mail: m, gone: endsOf(email) }), { expirationTtl: 86400 * 3 });
+  }
+  return json({ ok: sent.size === mails.length, letters: sent.size, failed: mails.length - sent.size,
+                retried: again.size, waiting: retry.length - again.size + mails.length - sent.size });
 }

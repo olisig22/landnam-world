@@ -288,7 +288,7 @@ async function followSend(ev,id){ev.preventDefault(); const f=ev.target, a=S.age
   try{ if(WORLD_LABEL===null){ try{WORLD_LABEL=(await (await fetch("history.json?"+Date.now())).json()).world||"world";}catch{WORLD_LABEL="world";} }
     const api=(location.hostname==="landnam.world"?"":"https://landnam.world")+"/api/follow";
     const r=await fetch(api,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email,world:WORLD_LABEL,id,name:a.name,website:f.website.value})});
-    f.innerHTML=r.ok?`<div style="margin-top:8px;color:#e8b45a">Check your inbox: one click and you follow ${esc(a.name)}.</div>`:`<div class="muted" style="margin-top:8px">That didn't work. Try again later.</div>`; setTimeout(followClose,8000);
+    f.innerHTML=r.ok?`<div style="margin-top:8px;color:#e8b45a">Check your inbox: one click and you follow ${esc(a.name)}.</div>`:`<div class="muted" style="margin-top:8px">${r.status==400?"That address does not look right.":"The letter could not be sent just now. Please try again in a little while."}</div>`; setTimeout(followClose,8000);
   }catch{ f.innerHTML=`<div class="muted" style="margin-top:8px">That didn't work. Try again later.</div>`; }
   return false;}
 // A picture to share: the being as drawn here, its name, its kind and the last thing it said.

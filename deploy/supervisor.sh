@@ -102,7 +102,10 @@ fi
       # Every arm that names the same <source>@<turn> starts from one frozen snapshot, taken once, so arms made a
       # minute apart cannot start from different turns (review 19 Dec, C2).
       if [ "$fat" -gt 0 ]; then
-        snap="$P/snap/$fn@$fat.db"
+        # named for the world too (a hash of its first events), so a new world reaching the same turn gets its own
+        wid=$("$PY" -c "import sqlite3,sys,hashlib;c=sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True);print(hashlib.md5(repr(c.execute('SELECT tick,kind,text FROM events ORDER BY rowid LIMIT 5').fetchall()).encode()).hexdigest()[:8])" "$fdb" 2>/dev/null)
+        [ -n "$wid" ] || continue
+        snap="$P/snap/$fn-$wid@$fat.db"
         if [ ! -f "$snap" ]; then
           mkdir -p "$P/snap"
           "$PY" -c "import sqlite3,sys;s=sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True);d=sqlite3.connect(sys.argv[2]);s.backup(d);d.close()" "$fdb" "$snap.part" \

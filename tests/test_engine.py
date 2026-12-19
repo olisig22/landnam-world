@@ -1,10 +1,11 @@
 """Engine tests that need no model calls (every mind is the free rule-based stand-in). Run: python3 tests/test_engine.py
 
-1. A turn that breaks half way, followed by a reload from the database, gives exactly the same record as a world that
-   never broke (what run.py does after an engine error).
+1. A turn that breaks half way, then a reload from the database, gives the same world as one that never broke:
+   every event (firsts included), every decision with its full text, every being, every tile and the random state.
+   Checked twice: calling the engine directly, and through run.py itself (its own error path, then a restart).
 2. Turns 1-120 are year 1 in every place that names a year.
 """
-import json, os, sys, tempfile, hashlib, sqlite3, re
+import json, os, sys, tempfile, hashlib, sqlite3, re, subprocess
 try:
     import tomllib
 except ModuleNotFoundError:
@@ -13,26 +14,44 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from landnam.engine import Engine
 
-TURNS, BREAK_AT = int(os.environ.get("TEST_TURNS", 120)), int(os.environ.get("TEST_BREAK", 61))
+TURNS, BREAK_AT = int(os.environ.get("TEST_TURNS", 240)), int(os.environ.get("TEST_BREAK", 121))
+SKIP_META = {"status", "heartbeat", "day", "day_calls", "day_tokens", "day_cost", "usage", "ws", "models"}
 
 
-def record(db):
+def world(db):
+    """Everything that makes up the world, minus wall-clock times and running totals of calls."""
     c = sqlite3.connect(db)
-    ev = c.execute("SELECT tick,kind,actor,text FROM events WHERE kind != 'milestone' ORDER BY rowid").fetchall()
-    dec = c.execute("SELECT COUNT(*), COUNT(DISTINCT tick || '-' || agent) FROM decisions").fetchone()
-    tick = c.execute("SELECT v FROM meta WHERE k='tick'").fetchone()[0]
+    h = lambda rows: hashlib.md5(json.dumps(rows, default=str).encode()).hexdigest()
+    ws = json.loads(dict(c.execute("SELECT k,v FROM meta")).get("ws", "{}"))
+    for k in ("usage", "usage_minds"):
+        ws.pop(k, None)
+    out = {
+        "tick": c.execute("SELECT v FROM meta WHERE k='tick'").fetchone()[0],
+        "events": h(c.execute("SELECT tick,kind,actor,x,y,text FROM events ORDER BY rowid").fetchall()),
+        "decisions": h(c.execute("SELECT tick,agent,model,planned,raw,obs FROM decisions ORDER BY tick,agent").fetchall()),
+        "one_decision_each": c.execute("SELECT COUNT(*) = COUNT(DISTINCT tick || '-' || agent) FROM decisions").fetchone()[0],
+        "beings": h(c.execute("SELECT id,alive,data,died FROM agents ORDER BY id").fetchall()),
+        "tiles": h(c.execute("SELECT x,y,biome,food,wood,stone,ore,relic,structure,owner,text,stock FROM tiles ORDER BY x,y").fetchall()),
+        "meta": h(sorted((k, v) for k, v in c.execute("SELECT k,v FROM meta") if k not in SKIP_META)),
+        "ws": h(ws),
+    }
     c.close()
-    return {"tick": tick, "events": len(ev), "hash": hashlib.md5(json.dumps(ev).encode()).hexdigest(), "decisions": dec}
+    return out
 
 
-def crash_test(config):
+def compare(name, a, b):
+    bad = [k for k in a if a[k] != b[k]]
+    assert not bad and b["one_decision_each"], f"{name}: differs in {bad}\n{a}\n{b}"
+
+
+def direct(config):
     cfg = tomllib.load(open(os.path.join(ROOT, config), "rb"))
     d = tempfile.mkdtemp()
     a, b = os.path.join(d, "a.db"), os.path.join(d, "b.db")
     e = Engine(cfg, a, force_mock=True)
     while e.tick < TURNS:
         e.step()
-    clean = record(a)
+    e.db.close()
     e = Engine(cfg, b, force_mock=True)
     while e.tick < BREAK_AT - 1:
         e.step()
@@ -56,10 +75,27 @@ def crash_test(config):
     assert e.tick == BREAK_AT - 1, f"reloaded at {e.tick}, expected {BREAK_AT - 1}"
     while e.tick < TURNS:
         e.step()
-    broke = record(b)
-    assert broke["decisions"][0] == broke["decisions"][1], f"doubled decisions: {broke['decisions']}"
-    assert clean == broke, f"{config}: a broken turn changed the record\nclean {clean}\nbroke {broke}"
-    print(f"ok  {config}: broken turn {BREAK_AT} + reload = never broken ({clean['events']} events, {TURNS} turns)")
+    e.db.close()
+    compare(config, world(a), world(b))
+    print(f"ok  {config}: turn {BREAK_AT} broken after 5 actions + reload = never broken, {TURNS} turns "
+          "(events, decisions, beings, tiles, random state)")
+
+
+def through_run_py(config):
+    d = tempfile.mkdtemp()
+    run = lambda db, env: subprocess.run([sys.executable, os.path.join(ROOT, "run.py"), "--config", os.path.join(ROOT, config),
+                                          "--db", db, "--mock", "--ticks", str(TURNS)], cwd=d, env={**os.environ, **env},
+                                         capture_output=True, text=True, timeout=900)
+    a, b = os.path.join(d, "a.db"), os.path.join(d, "b.db")
+    r1 = run(a, {})
+    r2 = run(b, {"LANDNAM_TEST_BREAK": f"{BREAK_AT}:5"})
+    assert r1.returncode == 0 and r2.returncode == 0, (r1.stderr[-800:], r2.stderr[-800:])
+    assert "broken on purpose" in r2.stdout + r2.stderr and "reloaded from the last whole turn" in r2.stdout, r2.stdout[-800:]
+    # run.py counts turns done, so the broken run ends one turn later; compare at the same turn
+    wa, wb = world(a), world(b)
+    assert int(wb["tick"]) == int(wa["tick"]), (wa["tick"], wb["tick"])
+    compare(config + " via run.py", wa, wb)
+    print(f"ok  {config}: the same through run.py's own error path")
 
 
 def year_test():
@@ -71,7 +107,7 @@ def year_test():
         assert py(t) == y and js(t) == y, (t, py(t), js(t), y)
     for f in ("moments.py", "featured.py", "xpost.py", "discord.py"):   # no file may use the old turn // Y + 1
         src = open(os.path.join(ROOT, f), encoding="utf-8").read()
-        bad = re.findall(r"(?<!- 1\) )(?<!-1\) )\b(?:tick|turn|e\[1\]|c\[\"turn\"\]) // Y \+ 1", src)
+        bad = re.findall(r"(?<!- 1\) )\b(?:tick|turn|e\[1\]|c\[\"turn\"\]) // Y \+ 1", src)
         assert not bad, f"{f}: {bad}"
     print("ok  years: turns 1-120 are year 1 everywhere")
 
@@ -79,4 +115,5 @@ def year_test():
 if __name__ == "__main__":
     year_test()
     for c in sys.argv[1:] or ["config.toml"]:
-        crash_test(c)
+        direct(c)
+        through_run_py(c)
