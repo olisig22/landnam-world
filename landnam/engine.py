@@ -238,6 +238,8 @@ class Engine:
         layout = w.get("home_layout", "ring" if cfg.get("world", {}).get("mode") == "lab" else "scattered")
         scatter = random.Random(self.seed * 104729 + 17)
         self.seas = float(w.get("seas", 0))  # share of the world that is open sea; 0 = one land with lakes
+        from . import world as _world
+        _world.RICH[0] = float(w.get("richer_every", 20.0))  # 19 Dec: lower = poorer at home, richer further out
         self.homes = {k: tuple(v) for k, v in old.get("homes", {}).items()}
         self.people, self.looks = dict(old.get("people", {})), dict(old.get("looks", {}))
         self.new_peoples = []

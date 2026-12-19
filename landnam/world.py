@@ -43,6 +43,7 @@ class Tile:
 
 
 SEA = [20, 9]
+RICH = [20.0]   # 19 Dec: the land is 1 + dist/RICH[0] times as rich (max 4); set per world by [world] richer_every
 
 
 def sea(seed, x, y, seas):
@@ -62,7 +63,7 @@ def gen_tile(seed, x, y, homes=(), salt=None, seas=0.0):
     t.relic = False
     t.stock = {}
     dist = min([math.hypot(x - hx, y - hy) for hx, hy in homes], default=math.hypot(x, y))
-    rich = min(4.0, 1.0 + dist / 20.0)
+    rich = min(4.0, 1.0 + dist / RICH[0])
     elev = 0.6 * _noise(seed, x, y, 9) + 0.4 * _noise(seed + 7, x, y, 3)
     moist = _noise(seed + 13, x, y, 6)
     r = _h(seed + 99, x, y)
