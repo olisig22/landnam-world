@@ -17,7 +17,13 @@ old=$(git rev-parse HEAD 2>/dev/null)
 if [ -f "$DATA/FROZEN" ]; then
   # Frozen: the engine, its rules and its settings stay exactly as they were. Only the page (web/) is refreshed,
   # so the site can be worked on without touching the world (and xpost.py, which only tells of the world on X). Delete data/FROZEN to follow the repository again.
-  git fetch -q origin main >>"$LOG" 2>&1 && git checkout -q origin/main -- web xpost.py featured.py history.py moments.py discord.py sideexport.py notify.py marketing deploy/supervisor.sh deploy/WORLD_LABEL deploy/X_MEDIATEST >>"$LOG" 2>&1
+  # One path at a time: a path missing from the repository (marketing/ is left out of the public copy) must not stop
+  # the others from being refreshed, as one shared checkout would.
+  if git fetch -q origin main >>"$LOG" 2>&1; then
+    for f in web xpost.py featured.py history.py moments.py discord.py sideexport.py notify.py marketing deploy/supervisor.sh deploy/WORLD_LABEL deploy/X_MEDIATEST; do
+      git cat-file -e "origin/main:$f" 2>/dev/null && { git checkout -q origin/main -- "$f" >>"$LOG" 2>&1 || echo "$(date -u +%FT%TZ) refresh failed: $f" >>"$LOG"; }
+    done
+  fi
   want=$(git show origin/main:deploy/UNFREEZE 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._-')
   if [ -n "$want" ] && [ "$want" != "$(cat "$DATA/unfreeze_seen" 2>/dev/null)" ]; then
     echo "$want" > "$DATA/unfreeze_seen"; rm -f "$DATA/FROZEN" "$DATA/HALTED"

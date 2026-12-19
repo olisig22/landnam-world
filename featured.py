@@ -88,7 +88,7 @@ def card(S, b):
         "name": b["name"], "kind": b.get("kind") or m.get("people"), "model": b.get("mind") or m.get("model"),
         "look": b.get("look") or {}, "age_years": round((b.get("age") or 0) / Y, 1), "group": b.get("tribe") or "",
         "life": [re.sub(r"^\[[^\]]*\]\s*", "", l) for l in (b.get("life") or [])[-4:]],
-        "intent": intent, "intent_when": f"year {turn // Y + 1}, turn {turn}",
+        "intent": intent, "intent_when": f"year {max(0, turn - 1) // Y + 1}, turn {turn}",
         "words": {w: plain for w, plain in words.items() if re.search(rf"\b{re.escape(w)}\b", intent + " ".join(b.get("life") or []))},
     }
 

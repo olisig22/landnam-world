@@ -131,6 +131,13 @@ try:
             time.sleep(15)
             continue
         t0, (c0, k0), d0 = time.time(), usage_now(), cost_now()
+
+        def account():
+            """Count what this attempt cost against today's limits, whether the turn finished or not."""
+            global day_calls, day_tokens, day_cost
+            c1, k1 = usage_now()
+            day_calls, day_tokens, day_cost = day_calls + c1 - c0, day_tokens + k1 - k0, day_cost + cost_now() - d0
+            set_meta(day=day, day_calls=day_calls, day_tokens=day_tokens, day_cost=round(day_cost, 4))
         try:
             eng.step()
             seen = {r[0] for r in eng.db.execute("SELECT DISTINCT actor FROM events WHERE tick=?", (eng.tick,)) if r[0]}
@@ -144,6 +151,7 @@ try:
                 eng.set_status(f"The world rests: the graphics card it shares is busy with other work. Resting since {since} ({mins} min).")
             else:
                 eng.set_status(f"The world is waiting: a model is not answering ({e}). Waiting since {since} ({mins} min); trying again shortly.")
+            account()
             publish()
             time.sleep(wait)
             wait = min(300, wait * 2)  # 17 Dec: at most 5 min between tries, so a topped-up account is picked up soon
@@ -151,6 +159,16 @@ try:
         except Exception:
             crashes += 1
             traceback.print_exc()
+            # A turn that broke half way must not stay half done in memory: drop everything not yet saved and
+            # load the world again from its last whole turn, then try that turn afresh.
+            try:
+                eng.db.rollback()
+                account()
+            except Exception:
+                traceback.print_exc()
+            eng.db.close()
+            eng = Engine(cfg, args.db, force_mock=args.mock)
+            print(f"reloaded from the last whole turn ({eng.tick})", flush=True)
             if crashes >= 20:
                 eng.set_status("The engine stopped after a repeated error.")
                 sys.exit(1)
@@ -159,9 +177,8 @@ try:
             time.sleep(0 if args.mock else 30)
             continue
         publish()
-        c1, k1 = usage_now()
-        day_calls, day_tokens, day_cost = day_calls + c1 - c0, day_tokens + k1 - k0, day_cost + cost_now() - d0
-        set_meta(day=day, day_calls=day_calls, day_tokens=day_tokens, day_cost=round(day_cost, 4))
+        account()
+        c1 = usage_now()[0]
         done += 1
         alive = eng.alive()
         if done % (100 if args.mock else 1) == 0:

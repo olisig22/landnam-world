@@ -78,7 +78,7 @@ def run():
                        (int(st.get("last_event", 0)),)).fetchall()
     for eid, tick, text in rows:
         t = re.sub(r"^FIRST:\s*", "", str(text or "")).strip()
-        send(url, f"**A first in {world}** · year {tick // Y + 1}, turn {tick}\n{t[:1].upper() + t[1:]}", a.dry)
+        send(url, f"**A first in {world}** · year {max(0, tick - 1) // Y + 1}, turn {tick}\n{t[:1].upper() + t[1:]}", a.dry)
         st["last_event"] = eid
     if not rows:
         st["last_event"] = max(int(st.get("last_event", 0)),

@@ -307,7 +307,7 @@ From the concept paper of 18 December 2026:
 
 | Study | Question |
 |---|---|
-| Ship of Theseus | Is a being set more by its model or by its lived life? Same beings, a new model with memories kept; memories emptied; both. |
+| Ship of Theseus | Is a being set more by its model or by its lived life? Same beings, a new model with memories kept; personal history reset (life story, ties, goals and plans; know-how stays); both. |
 | The Observer Effect | Does behaviour change when beings know they are watched, by people or by another AI? With a placebo line of the same length. |
 | Artificial Meaning | What do beings do when material needs are met? |
 | Artificial Legacy | Does knowing their life is short change what they leave behind? |

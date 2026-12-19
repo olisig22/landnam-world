@@ -121,7 +121,7 @@ a{color:var(--acc)}
  <div class="arms">
   <div class="arm"><div class="nine" id="a1"></div><b>Unchanged</b><span>the control: what chance alone does</span></div>
   <div class="arm"><div class="nine" id="a2"></div><b>A new mind</b><span>one kind gets another model, memories kept</span></div>
-  <div class="arm"><div class="nine" id="a3"></div><b>Memories emptied</b><span>same model, a life forgotten</span></div>
+  <div class="arm"><div class="nine" id="a3"></div><b>Life history reset</b><span>same model, its own story, ties and plans forgotten</span></div>
   <div class="arm"><div class="nine" id="a4"></div><b><span class="eye" aria-hidden="true">👁</span> Told they are watched</b><span>one line more in what they hear</span></div>
  </div>
  <div class="down">↓ each continued, side by side, several times ↓</div>
@@ -241,7 +241,7 @@ const mm=SHORT(me.model), other=mm=="GPT"?"Claude":"GPT";
 document.getElementById("theseus").innerHTML=[
  ["A · Unchanged", "", `Same mind (${mm}), same memories.`, "the control"],
  ["B · New mind", "ring", `${other} instead of ${mm}, every memory kept.`, "model swapped"],
- ["C · Memories emptied", "faded", `Same mind (${mm}), its life story, ties and plans gone.`, "memory reset"],
+ ["C · Life history reset", "faded", `Same mind (${mm}); its life story, ties, goals and plans are gone. It still knows how to make what it knew, and what others said or promised stays on record.`, "history reset"],
  ["D · Both", "ring faded", `${other}, and nothing remembered.`, "both"],
 ].map(([t,c,s,g])=>`<div class="th">${draw(me,64,c)}<div><b>${t}</b><span>${s}</span><span class="tag">${g}</span></div></div>`).join("");
 // Headings in Landnám's own pixel letters (5x7, drawn here). The plain text stays for screen readers and search.

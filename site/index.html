@@ -285,19 +285,26 @@ drawHero();
   let mine=null; try{ mine=localStorage.getItem(KEY); }catch{}
   const who=c=>`${esc(c.being.name)}, ${esc(c.being.kind)} (${esc(SHORT(c.being.model))})`;
   const when=c=>`Year ${c.year}, turn ${c.turn}`;
-  if(M.prev&&M.prev.chosen){ const c=M.prev.chosen, n=M.prev.counts[c.cid]||0;
-    document.getElementById("mchosen").innerHTML=`<div class="card mchosen" style="margin-bottom:14px"><div class="lbl">Chosen by readers, ${esc(M.prev.date)}</div><div class="mc" style="border:0;padding:0;cursor:default">${portrait({look:c.being.look},56)}<div><div class="mt">${esc(c.text)}</div><div class="mw">${who(c)} · ${when(c)} · ${n} vote${n==1?"":"s"}</div></div></div></div>`; }
+  const won=M.prev?(M.prev.chosen?[M.prev.chosen]:(M.prev.tie||[])):[];
+  if(won.length){ const one=c=>{ const n=M.prev.counts[c.cid]||0; return `<div class="mc" style="border:0;padding:0;cursor:default">${portrait({look:c.being.look},56)}<div><div class="mt">${esc(c.text)}</div><div class="mw">${who(c)} · ${when(c)} · ${n} vote${n==1?"":"s"}</div></div></div>`; };
+    document.getElementById("mchosen").innerHTML=`<div class="card mchosen" style="margin-bottom:14px"><div class="lbl">${won.length>1?"Readers were split, ":"Chosen by readers, "}${esc(M.prev.date)}</div>${won.map(one).join('<div style="height:10px"></div>')}</div>`; }
   function draw(counts){ const tot=Object.values(counts||{}).reduce((a,b)=>a+b,0);
     list.innerHTML=M.candidates.map(c=>{ const n=(counts||{})[c.cid]||0, pct=tot?Math.round(100*n/tot):0;
       return `<button type="button" class="mc${mine==c.cid?" mine":""}" data-c="${esc(c.cid)}" aria-pressed="${mine==c.cid}">${portrait({look:c.being.look},56)}<div style="flex:1"><div class="mt">${esc(c.text)}</div><div class="mw">${who(c)} · ${when(c)}${mine?` · ${n} vote${n==1?"":"s"}`:""}</div>${mine?`<div class="mbar" style="width:${pct}%"></div>`:""}</div></button>`; }).join("");
     list.querySelectorAll(".mc").forEach(b=>b.onclick=()=>cast(b.dataset.c));
-    document.getElementById("mfoot").textContent=mine?`Thank you. You can change your vote until midnight UTC; tomorrow the chosen one stands above. From ${M.world}.`:`One vote a day. From ${M.world}, ${M.date}.`; }
-  async function cast(cid){ if(!M.open) return; mine=cid; try{ localStorage.setItem(KEY,cid); }catch{}
-    try{ const v=await (await fetch("/api/moments/vote",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({day:M.day,cid})})).json(); draw(v.counts||M.counts); }catch{ draw(M.counts); } }
+    document.getElementById("mfoot").textContent=mine?`Thank you. You can change your vote until midnight UTC; tomorrow the chosen one stands above. From ${M.world}.`:`One vote a day for each connection (people on the same network share one). From ${M.world}, ${M.date}.`; }
+  // a vote counts as cast only when the server has said so; until then the earlier choice stands
+  async function cast(cid){ if(!M.open||busy) return; busy=true;
+    try{ const r=await fetch("/api/moments/vote",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({day:M.day,cid})});
+      const v=await r.json(); if(!r.ok||!v.ok) throw v;
+      mine=cid; try{ localStorage.setItem(KEY,cid); }catch{} M.counts=v.counts||M.counts; draw(M.counts); }
+    catch(e){ draw(M.counts); document.getElementById("mfoot").textContent=(e&&e.reason=="closed")?"Voting for this day has closed. Reload to see the new moments.":"Your vote did not reach us. Please try again."; }
+    finally{ busy=false; } }
+  let busy=false;
   draw(M.counts); sec.hidden=false;
   if(window.pxReady) setTimeout(pixAll,0);
 } catch{} })();
-// Landnám Labs teaser: one being and three copies of it (new mind, memories emptied, both)
+// Landnám Labs teaser: one being and three copies of it (new mind, personal history reset, both)
 (()=>{ const v=document.getElementById("labsv"); if(!v) return; const b=POOL0[2];
   v.innerHTML=["","lring","lfaded","lring lfaded"].map(c=>`<span class="${c}" style="line-height:0">${portrait({look:b.look},44)}</span>`).join(""); })();
 // How long until the public world begins (midnight UTC, 1 January 2027).
@@ -323,13 +330,13 @@ function buildFindme(){ const f=document.getElementById("findme"), t=[AUTHOR.x&&
 // Mailing list: the form shows only once the sign-up service is connected (double opt-in, see src/worker.js).
 (async()=>{ const f=document.getElementById("f"), m=document.getElementById("msg"), q=new URLSearchParams(location.search);
   if(q.has("followed")){ const n=q.get("followed"); m.textContent=n&&n!=="0"?`Done. You follow ${n}; at most one letter a day.`:"That follow link did not work or is more than a week old."; document.getElementById("follow")?.scrollIntoView(); }
-  if(q.has("subscribed")) m.textContent=q.get("subscribed")=="1"?"Confirmed. You will hear from us when the world opens.":"That link did not work or is more than a week old. Please sign up again.";
+  if(q.has("subscribed")){ const v=q.get("subscribed"); m.textContent=v=="1"?"Confirmed. You will hear from us when the world opens.":v=="2"?"Your link is good, but the list could not be saved just now. Please open the same link again in a little while.":"That link did not work or is more than a week old. Please sign up again."; }
   try{ const r=await (await fetch("/api/subscribe")).json(); if(!r.ready) throw 0;
     f.hidden=false; document.getElementById("leave").hidden=false; }
   catch{ if(!q.has("subscribed")&&!q.has("followed")) m.textContent="The mailing list opens in a few days. Until then, news is posted on X."; }
   f.addEventListener("submit",async ev=>{ ev.preventDefault(); const e=document.getElementById("e").value.trim();
     try{ const r=await fetch("/api/subscribe",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:e,website:document.getElementById("w").value})});
-      m.textContent=r.ok?"Almost done: we sent a link to "+e+". Open it to confirm.":"That address does not look right."; if(r.ok) f.reset(); }
+      m.textContent=r.ok?"Almost done: we sent a link to "+e+". Open it to confirm.":r.status==400?"That address does not look right.":"The mail could not be sent just now. Please try again in a little while."; if(r.ok) f.reset(); }
     catch{ m.textContent="Something went wrong. Please try again later."; } });
 })();
 
@@ -379,7 +386,7 @@ window.pxReady=true; pixAll(); buildFindme(); document.querySelectorAll(".count 
     const [a,b]=snapAt(t); if(a){ const f=b?Math.min(1,(t-a[0])/(b[0]-a[0])):0, nb=b?new Map(b[1].map(e=>[e[0],e])):null;
       for(const e of a[1]){ let x=e[1],y=e[2]; const n=nb&&nb.get(e[0]); if(n){ x+=(n[1]-x)*f; y+=(n[2]-y)*f; }
         ctx.fillStyle=kcol[e[3]]||"#fff"; ctx.fillRect(px(x)-1,py(y)-1,S+2,S+2); } }
-    when.textContent=`Year ${Math.floor(t/Y)+1} · turn ${Math.round(t)}`; }
+    { const tr=Math.round(t); when.textContent=`Year ${Math.floor((Math.max(1,tr)-1)/Y)+1} · turn ${tr}`; } }
   function frame(now){ if(!vis) return; const e=(now-t0)%(RUN+HOLD), t=Math.min(END,e/RUN*END);
     if(e<200&&shown>0){ shown=-1; pop.innerHTML=""; }
     H.firsts.forEach((f,i)=>{ if(i>shown&&f[0]<=t){ shown=i; popUp(f); } });

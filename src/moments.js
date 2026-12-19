@@ -3,7 +3,8 @@
 // Voting changes nothing in the world. One vote per reader per day (keyed on a hash of the address it came from and
 // the day, never the address itself); voting again moves the vote.
 // Storage: the FOLLOWS KV namespace, keys "v:<day>:<hash>" -> candidate id (also in metadata), kept 14 days, and
-// "n:<day>" -> {counts}, recounted from the votes after each vote.
+// "n:<day>" -> {counts, at}, recounted from the votes at most every 5 minutes (KV allows one write a second to a key,
+// and a list on every vote would be costly), and once more, finally, when the day is past.
 const json = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", ...h } });
 
 // moments.json travels inside featured.json, the file this Worker may read from the world's server without signing in
@@ -27,17 +28,22 @@ async function recount(env, day) {
 
 async function counts(env, day, final) {
   const n = await env.FOLLOWS.get(`n:${day}`, "json");
-  if (n && (!final || n.final)) return n.counts || {};
-  if (!final) return (n && n.counts) || {};
+  if (n && n.final) return n.counts || {};
+  if (!final) {
+    if (n && Date.now() - (n.at || 0) < 300000) return n.counts || {};
+    const c = await recount(env, day);
+    try { await env.FOLLOWS.put(`n:${day}`, JSON.stringify({ counts: c, at: Date.now() }), { expirationTtl: 86400 * 30 }); } catch {}
+    return c;
+  }
   const c = await recount(env, day);                    // a past day is counted once more from the votes, then fixed
   await env.FOLLOWS.put(`n:${day}`, JSON.stringify({ counts: c, final: true }), { expirationTtl: 86400 * 30 });
   return c;
 }
 
-const winner = (cands, c) => {
-  let best = null;
-  for (const x of cands || []) if ((c[x.cid] || 0) > 0 && (!best || c[x.cid] > c[best.cid])) best = x;
-  return best;
+// the most votes; a tie at the top is shown as a tie, never settled by the order of the list
+const top = (cands, c) => {
+  const most = Math.max(0, ...(cands || []).map((x) => c[x.cid] || 0));
+  return most ? (cands || []).filter((x) => (c[x.cid] || 0) === most) : [];
 };
 
 // GET /api/moments: today's three with their votes, and which of yesterday's readers chose.
@@ -48,7 +54,8 @@ export async function moments(req, env) {
   let prev = null;
   if (m.prev && m.prev.candidates) {
     const c = env.FOLLOWS ? await counts(env, m.prev.day, true) : {};
-    prev = { ...m.prev, counts: c, chosen: winner(m.prev.candidates, c) };
+    const t = top(m.prev.candidates, c);
+    prev = { ...m.prev, counts: c, chosen: t.length === 1 ? t[0] : null, tie: t.length > 1 ? t : null };
   }
   return json({ day: m.day, date: m.date, world: m.world, candidates: m.candidates, counts: today, prev, open: !!env.FOLLOWS },
               200, { "cache-control": "no-store" });
@@ -64,9 +71,13 @@ export async function vote(req, env) {
   const ip = req.headers.get("cf-connecting-ip") || "";
   const raw = new TextEncoder().encode(`${env.SIGN_SECRET}|vote|${m.day}|${ip}`);
   const who = [...new Uint8Array(await crypto.subtle.digest("SHA-256", raw))].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
-  await env.FOLLOWS.put(`v:${m.day}:${who}`, d.cid, { metadata: { c: d.cid }, expirationTtl: 86400 * 14 });
-  const c = await recount(env, m.day);
-  c[d.cid] = Math.max(c[d.cid] || 0, 1);                // the list may not show this vote yet
-  await env.FOLLOWS.put(`n:${m.day}`, JSON.stringify({ counts: c }), { expirationTtl: 86400 * 30 });
+  const key = `v:${m.day}:${who}`, before = await env.FOLLOWS.get(key);
+  await env.FOLLOWS.put(key, d.cid, { metadata: { c: d.cid }, expirationTtl: 86400 * 14 });
+  // the vote itself is stored; the totals shown are the last count with this vote moved in, until the next recount
+  const c = { ...(await counts(env, m.day, false).catch(() => ({})) ) };
+  if (before !== d.cid) {
+    if (before && c[before] > 0) c[before]--;
+    c[d.cid] = (c[d.cid] || 0) + 1;
+  }
   return json({ ok: true, counts: c });
 }
