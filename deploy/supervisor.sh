@@ -20,7 +20,7 @@ if [ -f "$DATA/FROZEN" ]; then
   # One path at a time: a path missing from the repository (marketing/ is left out of the public copy) must not stop
   # the others from being refreshed, as one shared checkout would.
   if git fetch -q origin main >>"$LOG" 2>&1; then
-    for f in web xpost.py featured.py history.py moments.py discord.py sideexport.py notify.py marketing deploy/supervisor.sh deploy/WORLD_LABEL deploy/X_MEDIATEST; do
+    for f in web xpost.py featured.py history.py moments.py discord.py sideexport.py notify.py offsite.py marketing deploy/supervisor.sh deploy/WORLD_LABEL deploy/X_MEDIATEST; do
       git cat-file -e "origin/main:$f" 2>/dev/null && { git checkout -q origin/main -- "$f" >>"$LOG" 2>&1 || echo "$(date -u +%FT%TZ) refresh failed: $f" >>"$LOG"; }
     done
   fi
@@ -186,6 +186,14 @@ LANDNAM_WORLD_LABEL=$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo "the te
 # One being a day for the front page of landnam.world (featured.json beside state.json).
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$LANDNAM_EXPORT_DIR" ] && "$PY" "$REPO/featured.py" --state "$LANDNAM_EXPORT_DIR/state.json" >>"$LOG" 2>&1 ) || true
+# A copy away from this server (19 Dec 2026): once a day after 01:30 UTC the newest yearly backups and any new archive
+# files go to Cloudflare R2 (offsite.py). Needs R2_* in .env; the status line (data/offsite-last.txt) names no key.
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+  [ -n "$R2_BUCKET" ] && [ -f "$REPO/offsite.py" ] || exit 0
+  [ "$(date -u +%H%M)" -ge 0130 ] && [ "$(cat "$DATA/offsite-day" 2>/dev/null)" != "$(date -u +%F)" ] || exit 0
+  [ "$(date -u +%M)" = 35 ] || [ ! -f "$DATA/offsite-last.txt" ] || exit 0       # a failed day is tried again hourly
+  LANDNAM_DATA="$DATA" "$PY" "$REPO/offsite.py" push >>"$LOG" 2>&1
+  grep -q "offsite: ok" "$DATA/offsite-last.txt" 2>/dev/null && date -u +%F > "$DATA/offsite-day" ) || true
 # Discord (19 Dec 2026): new firsts and the moment of the day go to #moments through a webhook, word for word from the
 # record. Needs DISCORD_WEBHOOK in .env; without it nothing is sent.
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
