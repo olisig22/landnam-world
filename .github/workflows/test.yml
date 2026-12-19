@@ -14,5 +14,5 @@ jobs:
       - run: python3 tests/test_engine.py config.toml $( [ -f deploy/config.side.toml ] && echo deploy/config.side.toml )
       - run: node tests/worker.test.mjs
       - run: for f in site/*.js src/*.js; do node --check "$f" 2>/dev/null || node -e "import('./$f')"; done
-      - run: python3 -m py_compile run.py fork.py featured.py moments.py history.py notify.py discord.py xpost.py
+      - run: python3 -m py_compile run.py fork.py featured.py moments.py history.py notify.py discord.py xpost.py offsite.py
       - run: sh -n deploy/supervisor.sh
