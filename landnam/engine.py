@@ -688,6 +688,9 @@ class Engine:
 
     def first(self, key, actor, text):
         """Record the first time something happens in this world."""
+        if getattr(self, "_thinking", False):  # seen while minds are asked in parallel: settled after, in a fixed order
+            self._pending_firsts.append((actor, key, text))
+            return
         f = self.ws.setdefault("firsts", {})
         if key not in f:
             f[key] = self.tick
@@ -2172,7 +2175,13 @@ Actions:
                 need.append(a)
             else:
                 decisions[a.id] = d
-        fresh = self.think(need)
+        self._thinking, self._pending_firsts = True, []
+        try:
+            fresh = self.think(need)
+        finally:
+            self._thinking = False
+        for actor, key, text in sorted(self._pending_firsts, key=lambda x: (x[0], x[1])):
+            self.first(key, actor, text)
         bad = {}
         for a in need:
             n, e = bad.get(a.model, (0, 0))

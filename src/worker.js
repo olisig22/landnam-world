@@ -96,7 +96,8 @@ async function status(req, env) {
   } catch {}
   const now = Date.now() / 1000;
   const fresh = !!pulse && now - (pulse.heartbeat || 0) < Math.max(3600, 3 * (pulse.tick_seconds || 0));
-  const live = opening.state === "open" && !!opening.url && !!pulse && pulse.world === opening.world && fresh;
+  // and the world has finished at least its first whole turn
+  const live = opening.state === "open" && !!opening.url && !!pulse && pulse.world === opening.world && fresh && (pulse.tick || 0) >= 1;
   return json({ state: opening.state || "pending", note: opening.note || "", url: live ? opening.url : "",
                 live, world: pulse && pulse.world, tick: pulse && pulse.tick, heartbeat: pulse && pulse.heartbeat },
               200, { "cache-control": "public, max-age=60" });

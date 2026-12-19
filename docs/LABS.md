@@ -25,7 +25,7 @@ On the server a copy is one line in `deploy/SIDE`:
 
 - `source` is `main` (the running world) or the name of a side world. With `@<turn>` the copy is made when the source
   reaches that turn; a world cannot be rewound, so a turn already past means "now". All arms that name the same
-  `<source>@<turn>` start from one snapshot, taken once (`snap/<source>@<turn>.db` on the server), so they begin at
+  `<source>@<turn>` start from one snapshot, taken once (`snap/<source>-<world>@<turn>.db` on the server, named for the world as well, so a new world at the same turn gets its own), so they begin at
   the same turn with the same random state. Arms of one study always use `@<turn>`.
 - Arms of one study run at the same pace and with the same daily budget; only the setting under study differs.
 - The copy runs the same engine code as its source, with `<config>` from `deploy/` on main, for `<turns>` turns, in

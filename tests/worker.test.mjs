@@ -13,11 +13,14 @@ function kv() {
 }
 const moments = { day: 5, date: "x", world: "w", candidates: [{ cid: "e1" }, { cid: "e2" }],
                   prev: { day: 4, date: "y", candidates: [{ cid: "p1" }, { cid: "p2" }] } };
-let mailOk = true;
+let mailOk = true, failTo = null, pulseTick = 9;
 globalThis.fetch = async (u, o) => {
   u = String(u);
-  if (u.includes("resend")) return new Response("{}", { status: mailOk ? 200 : 503 });
-  return new Response(JSON.stringify({ moments, pulse: { world: "the world", tick: 9, heartbeat: now - 60, tick_seconds: 720 } }),
+  if (u.includes("resend")) {
+    const body = JSON.parse(o.body || "{}"), to = (Array.isArray(body) ? body : [body]).flatMap((m) => m.to || []);
+    return new Response("{}", { status: mailOk && !(failTo && to.includes(failTo)) ? 200 : 503 });
+  }
+  return new Response(JSON.stringify({ moments, pulse: { world: "the world", tick: pulseTick, heartbeat: now - 60, tick_seconds: 720 } }),
                       { headers: { "content-type": "application/json" } });
 };
 const env = (opening = { state: "pending" }) => ({ FEATURED_URL: "https://s/f.json", SIGN_SECRET: "s", RESEND_API_KEY: "k", FOLLOWS: kv(),
@@ -32,6 +35,11 @@ const call = async (e, path, body, ip = "1.1.1.1") => {
 assert.equal((await call(env(), "/api/status"))[1].live, false);
 assert.equal((await call(env({ state: "open", world: "the world", url: "/live/" }), "/api/status"))[1].live, true);
 assert.equal((await call(env({ state: "open", world: "another", url: "/live/" }), "/api/status"))[1].live, false);
+
+// a world that has not finished its first turn does not open
+pulseTick = 0;
+assert.equal((await call(env({ state: "open", world: "the world", url: "/live/" }), "/api/status"))[1].live, false);
+pulseTick = 9;
 
 // votes: a closed day is refused; a vote moved counts once
 let e = env();
@@ -50,4 +58,25 @@ mailOk = false;
 assert.equal((await call(env(), "/api/subscribe", { email: "a@b.is" }))[0], 502);
 mailOk = true;
 assert.equal((await call(env(), "/api/subscribe", { email: "a@b.is" }))[0], 200);
-console.log("ok  worker: opening status, votes, ties, sign-up");
+// following one being: a confirmation letter that did not go out is not reported as sent
+mailOk = false;
+assert.equal((await call(env(), "/api/follow", { email: "a@b.is", world: "w", id: 3, name: "Rasvi" }))[0], 502);
+mailOk = true;
+assert.equal((await call(env(), "/api/follow", { email: "a@b.is", world: "w", id: 3, name: "Rasvi" }))[0], 200);
+
+// letters about a being that died: 101 followers, one letter fails; next time only that one goes again, once,
+// and every follow of the dead being ends once its letter is out
+e = env(); e.NOTIFY_SECRET = "n";
+for (let i = 0; i < 101; i++) await e.FOLLOWS.put(`f:w:7:p${i}@x.is`, "{}");
+const note = async () => (await W.fetch(new Request("https://landnam.world/api/notify", { method: "POST", headers: { "x-notify": "n" },
+  body: JSON.stringify({ world: "w", items: [{ id: 7, name: "Orul", died: true, lines: ["Orul died of old age."] }] }) }), e)).json();
+failTo = "p100@x.is";
+let n1 = await note();
+assert.equal(n1.letters, 100); assert.equal(n1.failed, 1);
+assert.ok(e.FOLLOWS.m.has("f:w:7:p100@x.is") && !e.FOLLOWS.m.has("f:w:7:p0@x.is"));
+failTo = null;
+const n2 = await W.fetch(new Request("https://landnam.world/api/notify", { method: "POST", headers: { "x-notify": "n" },
+  body: JSON.stringify({ world: "w", items: [] }) }), e).then((r) => r.json());
+assert.equal(n2.retried, 1); assert.equal(n2.letters, 0);
+assert.ok(![...e.FOLLOWS.m.keys()].some((k) => k.startsWith("f:w:7:") || k.startsWith("q:w:")), "every follow of the dead being ends");
+console.log("ok  worker: opening status (first turn), votes, ties, sign-up, follow confirmation, retried last letters");

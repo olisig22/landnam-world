@@ -100,7 +100,7 @@ def main():
         print(json.dumps({"world": world, "since": since, "tick": tick, "items": items}, ensure_ascii=False, indent=1)[:4000])
         return
     msg = f"{time.strftime('%FT%TZ', time.gmtime())} notify: {len(ids)} followed, {len(items)} with news"
-    if items:
+    if ids or items:   # also with no news: letters that failed last time are sent again by landnam.world
         r = call(a.url, secret, {"world": world, "items": items})
         msg += f", {r}"
     print(msg)
