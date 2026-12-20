@@ -72,7 +72,7 @@ def labs():
         return f"error: {getattr(e, 'code', '') or type(e).__name__}"
     item_path = os.environ.get("LABS_DISCORD_ITEM", "")
     if not item_path or not os.path.exists(item_path):
-        return ok
+        return ok + ", no item file"
     try:
         item = json.load(open(item_path, encoding="utf-8"))
         st_path = os.environ.get("LABS_DISCORD_STATE", "")
@@ -83,6 +83,7 @@ def labs():
             if st_path:
                 json.dump(st, open(st_path, "w"))
             return ok + f", posted {item['id']}"
+        return ok + f", item {item.get('id')} already sent"
     except Exception as e:
         return ok + f", post error: {getattr(e, 'code', '') or type(e).__name__}"
     return ok
