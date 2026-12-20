@@ -34,9 +34,60 @@ def call(url, secret, body=None):
         return json.loads(r.read().decode())
 
 
+PLAIN = {"food": "food", "wood": "wood", "stone": "stone", "ore": "ore", "salt": "salt", "water": "water"}
+
+
+def natures(meta):
+    """Each made-up raw material by what it is like to the senses ("light, burns"), so a reader of the letter knows
+    roughly what "thuna" is. Rebuilt from the world's seed, read-only; empty if that fails."""
+    try:
+        from landnam.craft import Craft, words as feel
+        seed = int((json.loads(meta.get("config") or "{}").get("world") or {}).get("seed", 1))
+        c = Craft(seed)
+        out = {m["name"]: feel(m["nat"]) for k, m in c.base.items() if k not in PLAIN}
+        ws = json.loads(meta.get("ws") or "{}") or {}
+        out.update({m["name"]: feel(m["nat"]) for m in (ws.get("made") or {}).values() if m.get("name")})
+        return out
+    except Exception:
+        return {}
+
+
+def wordy(text, words, feel=None):
+    """The letter reads like the site: the world's own word first, ours in brackets ("qoly (food)"), and no map
+    coordinates. The record sometimes names a thing by our word and sometimes by the world's (20 Dec 2026)."""
+    text = re.sub(r" at \(-?\d+, ?-?\d+\)", "", text)
+    for plain, alias in (words or {}).items():
+        if plain not in PLAIN or not alias:
+            continue
+        text = re.sub(rf"\b{re.escape(alias)}\b(?! \()", f"{alias} ({PLAIN[plain]})", text)
+        text = re.sub(rf"(?<![\w(]){re.escape(plain)}\b(?! \()", f"{alias} ({PLAIN[plain]})", text)
+    for name, like in sorted((feel or {}).items(), key=lambda kv: -len(kv[0])):
+        if like and like != "plain":
+            text = re.sub(rf"(?<![\w(-]){re.escape(name)}\b(?![ -]\(|-)", f"{name} ({like})", text, count=1)
+    return text
+
+
+def merge_stores(lines, name):
+    """"X left 1 wood." five times over becomes one line: "X put 1 …, 2 … into a shared store."""
+    got, rest = [], []
+    for ln in lines:
+        m = re.match(rf"^{re.escape(name)} left (\d+ .+?)\.$", ln)
+        (got if m else rest).append(m.group(1) if m else ln)
+    if got:
+        what = ", ".join(got[:-1]) + (" and " if len(got) > 1 else "") + got[-1]
+        rest.append(f"{name} put {what} into a store.")
+    return rest
+
+
 def gather(db, ids, since):
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-    tick = int(dict(con.execute("SELECT k,v FROM meta")).get("tick", 0))
+    meta = dict(con.execute("SELECT k,v FROM meta"))
+    tick = int(meta.get("tick", 0))
+    try:
+        words = (json.loads(meta.get("ws") or "{}") or {}).get("words") or {}
+    except ValueError:
+        words = {}
+    feel = natures(meta)
     items = []
     for i in ids:
         row = con.execute("SELECT data FROM agents WHERE id=?", (i,)).fetchone()
@@ -47,7 +98,7 @@ def gather(db, ids, since):
         for t, k, text in con.execute("SELECT tick,kind,text FROM events WHERE actor=? AND tick>? ORDER BY id", (i, since)):
             if k in SKIP or (k not in KINDS and "FIRST" not in (text or "")):
                 continue
-            text = re.sub(r"\s+", " ", str(text or "")).strip()
+            text = wordy(re.sub(r"\s+", " ", str(text or "")).strip(), words, feel)
             if text and text not in lines:
                 lines.append(text)
         died = (not a.get("alive")) and (a.get("died") or 0) > since
@@ -58,6 +109,10 @@ def gather(db, ids, since):
             r = con.execute("SELECT data FROM agents WHERE id=?", (c,)).fetchone()
             if r:
                 kids.append({"id": c, "name": json.loads(r[0]).get("name")})
+        lines = merge_stores(lines, a.get("name") or "")
+        goal = re.sub(r"\s+", " ", str(a.get("goal") or "")).strip()
+        if lines and goal and not died:
+            lines.append("Its own words for what it is after: \u201c" + wordy(goal[:220], words, feel) + "\u201d")
         if lines:
             items.append({"id": i, "name": a.get("name"), "lines": lines[-10:], "died": died, "children": kids})
     con.close()
