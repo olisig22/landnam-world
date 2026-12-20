@@ -43,7 +43,7 @@ function confirmHtml(link, origin) {
 <tr><td style="padding:18px 28px 0;font-family:${sans};font-size:14px;line-height:1.6;color:#8f99a8;">One message when the world opens on <span style="color:#e8b45a;">1 January 2027</span>, then at most one a week: what happened in the world, and Landnám Labs results when there are new ones. If this wasn't you, ignore this and you won't hear from us again.</td></tr>
 <tr><td style="padding:34px 28px 0;"><div style="border-top:1px solid #27303c;font-size:0;line-height:0;">&nbsp;</div></td></tr>
 <tr><td style="padding:16px 28px 30px;font-family:${sans};font-size:12px;line-height:1.6;color:#5f6876;">
-<a href="${origin}" style="color:#e8b45a;text-decoration:none;">landnam.world</a> &nbsp;·&nbsp; <a href="https://x.com/landnamworld" style="color:#8f99a8;text-decoration:none;">@landnamworld</a> &nbsp;·&nbsp; <a href="${origin}/privacy.html" style="color:#8f99a8;text-decoration:none;">Privacy</a><br>A world without a script.</td></tr>
+<a href="${origin}" style="color:#e8b45a;text-decoration:none;">landnam.world</a> &nbsp;·&nbsp; <a href="https://x.com/landnamworld" style="color:#8f99a8;text-decoration:none;">@landnamworld</a> &nbsp;·&nbsp; <a href="https://bsky.app/profile/landnam.world" style="color:#8f99a8;text-decoration:none;">Bluesky</a> &nbsp;·&nbsp; <a href="${origin}/privacy.html" style="color:#8f99a8;text-decoration:none;">Privacy</a><br>A world without a script.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
