@@ -4,6 +4,7 @@
 Two things, both taken word for word from the world's record, nothing written by a model:
 - each new first in the world ("FIRST: ...") as it happens, at most 6 per run;
 - once a day, the moment of the day: the three candidates from moments.json, with a link to vote on landnam.world.
+  It goes out at 13:00 UTC or later (morning in America, afternoon in Europe), not when moments.json is made at 00:05.
 It reads the database read-only and keeps its place in data/discord-state.json. Needs DISCORD_WEBHOOK in .env;
 without it, it does nothing.
 
@@ -18,7 +19,7 @@ import time
 import urllib.request
 
 KIND = {"claude": "Claude", "gpt": "GPT", "gemini": "Gemini", "deepseek": "DeepSeek", "grok": "Grok",
-        "llama": "Llama", "qwen": "Qwen", "gemma": "Gemma", "mistral": "Mistral"}
+        "llama": "Llama", "qwen": "Qwen", "gemma": "Gemma", "mistral": "Mistral", "ministral": "Mistral"}
 
 
 def send(url, text, dry):
@@ -89,7 +90,8 @@ def run():
             m = json.load(open(a.moments, encoding="utf-8"))
         except ValueError:
             m = {}
-        if m.get("candidates") and m.get("day") != st.get("moments_day"):
+        post_at = int(os.environ.get("DISCORD_MOMENT_HOUR", "13"))
+        if m.get("candidates") and m.get("day") != st.get("moments_day") and time.gmtime().tm_hour >= post_at:
             lines = [f"**Moment of the day** · {m.get('date')} · {m.get('world')}", "Three things from the world's last day, "
                      "word for word from its record. Vote for one on <https://landnam.world/#moment>"]
             for i, c in enumerate(m["candidates"], 1):
