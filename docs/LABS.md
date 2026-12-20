@@ -64,6 +64,51 @@ births), something in the copying is wrong and no Labs result can be trusted unt
 
 First live copy: `fork-a`, from the third test world, 19 December 2026 (`deploy/config.fork-a.toml`).
 
+### Result, technical note 1 (20 December 2026)
+
+`fork-a` was copied from the third test world at turn 130 (19 Dec 14:13 UTC) and ran 120 turns (131–250) at 60 s a
+turn and a $6 day cap; the parent played the same turns at 720 s a turn. Both records were exported in full
+(`side-fork-a-full.jsonl.gz`, `main-full.jsonl.gz`) and compared over turns 131–250. Neither hit its day cap: every
+answer was the model's own (copy 4,809 fresh and 577 plan/habit, parent 4,883 and 481; no stand-ins, no errors).
+
+**A copy is not a replay.** The two worlds split on the first turn: of 47 beings asked at turn 131, 5 gave the same
+answer word for word in both. The world's own dice are copied exactly, but the models sample, so the same question
+gets a different answer. This is expected and is why a copy must be compared with chance, not with zero.
+
+| Turns 131–250 | Copy | Parent |
+|---|---:|---:|
+| Births | 4 | 4 |
+| Deaths (all starved) | 7 | 6 |
+| Gifts (between kinds) | 33 (0) | 34 (0) |
+| Thefts / raids / strikes | 6 / 1 / 0 | 3 / 2 / 0 |
+| Teaching | 0 | 0 |
+| Places built | 14 | 8 |
+| Customs and new finds | 6 | 3 |
+| Discoveries | 6 | 1 |
+| Attempts to work things (new in world) | 78 (2) | 62 (1) |
+| Store deposits | 62 | 85 |
+| Speech | 2,636 | 2,746 |
+| Reflex actions | 29 | 18 |
+| Alive at the end | 44 | 45 |
+
+**Much of the story repeated.** The same four beings starved in both, at nearly the same time: Unulwi (turn 160 / 161),
+Aeos (200 / 198), Ulqoro (213 / 205) and the child Zylqi (238 / 215). Ossuri invented a counting custom in both within
+two turns: "The Named Count" at 138 in the copy, "Named Ledger" at 140 in the parent. Five beings ended alive in one
+world and dead in the other. Of the 42 alive in both, the median distance between a being's two positions was 7 tiles
+(2 on the same tile, the farthest 108 apart). A child named Thone was born in both, to different parents; names come
+from the world's dice, so that is the copied random state, not the beings.
+
+**Direction.** Over four 30-turn windows (copy minus parent), births (0, 0, +1, −1), deaths (+1, 0, −2, +2), gifts
+(−3, 0, +4, −2) and thefts (−1, +2, +2, 0) change sign or sit near zero. Builds (−2, +3, +2, +3), discoveries
+(0, +1, +1, +3) and customs (0, +1, 0, +2) lean the copy's way, and store deposits (0, −9, +1, −15) the parent's.
+
+**Verdict.** Life and death, births and giving look like two runs of the same world: no sign of a broken copy. The copy
+made and found more, and stored less; one copy cannot say whether that is chance or something in the copy (its faster
+pace is the obvious suspect: more reflex actions, 29 against 18, may mean more answers ran out of time). So Phase 1
+passes for the measures Labs leans on (survival, births, cooperation) and leaves building and invention unsettled.
+Phase 2 needs several unchanged copies from one snapshot, at the parent's pace, so that the spread between copies
+gives the size of chance; every later arm is then compared against that spread, not against one parent.
+
 ## Pre-registration template
 
 Filled in and committed to `docs/labs/<name>.md` before the first turn of the experiment is run. Nothing in it is
