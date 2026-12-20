@@ -3,6 +3,8 @@
 
 Two things, both taken word for word from the world's record, nothing written by a model:
 - each new first in the world ("FIRST: ...") as it happens, at most 6 per run;
+- Labs results (20 Dec 2026), to #labs through DISCORD_LABS_WEBHOOK: only the item in deploy/LABS_DISCORD.json
+  ({"id": ..., "text": ...}), which the keeper puts there after approving it; each id goes out once.
 - once a day, the moment of the day: the three candidates from moments.json, with a link to vote on landnam.world.
   It goes out at 13:00 UTC or later (morning in America, afternoon in Europe), not when moments.json is made at 00:05.
 It reads the database read-only and keeps its place in data/discord-state.json. Needs DISCORD_WEBHOOK in .env;
@@ -45,12 +47,45 @@ def main():
     url = os.environ.get("DISCORD_WEBHOOK", "")
     if url and not re.match(r"^https://(?:\w+\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]+$", url):
         status = "error: DISCORD_WEBHOOK in .env is not a whole webhook address (https://discord.com/api/webhooks/<id>/<token>)"
+    status += " · labs: " + labs()
     out = os.environ.get("DISCORD_STATUS", "")
     if out:
         open(out, "w").write(time.strftime("%Y-%m-%dT%H:%M:%SZ ", time.gmtime()) + status + "\n")
 
 
 SENT = [0]
+HOOK = r"^https://(?:\w+\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]+$"
+
+
+def labs():
+    """Checks the #labs webhook (a GET reads its name and channel and posts nothing) and sends an approved Labs item."""
+    url = os.environ.get("DISCORD_LABS_WEBHOOK", "").strip()
+    if not url:
+        return "no DISCORD_LABS_WEBHOOK in .env"
+    if not re.match(HOOK, url):
+        return "error: DISCORD_LABS_WEBHOOK is not a whole webhook address"
+    try:
+        req = urllib.request.Request(url, headers={"user-agent": "landnam-discord"})
+        info = json.load(urllib.request.urlopen(req, timeout=30))
+        ok = f"ok (webhook \"{info.get('name', '')}\", channel {info.get('channel_id', '?')})"
+    except Exception as e:  # the address and its token never appear here
+        return f"error: {getattr(e, 'code', '') or type(e).__name__}"
+    item_path = os.environ.get("LABS_DISCORD_ITEM", "")
+    if not item_path or not os.path.exists(item_path):
+        return ok
+    try:
+        item = json.load(open(item_path, encoding="utf-8"))
+        st_path = os.environ.get("LABS_DISCORD_STATE", "")
+        st = json.load(open(st_path)) if st_path and os.path.exists(st_path) else {"sent": []}
+        if item.get("id") and item.get("text") and item["id"] not in st["sent"]:
+            send(url, item["text"], False)
+            st["sent"].append(item["id"])
+            if st_path:
+                json.dump(st, open(st_path, "w"))
+            return ok + f", posted {item['id']}"
+    except Exception as e:
+        return ok + f", post error: {getattr(e, 'code', '') or type(e).__name__}"
+    return ok
 
 
 def run():
