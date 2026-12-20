@@ -190,6 +190,8 @@ LANDNAM_WORLD_LABEL=$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo "the te
 # files go to Cloudflare R2 (offsite.py). Needs R2_* in .env; the status line (data/offsite-last.txt) names no key.
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$R2_BUCKET" ] && [ -f "$REPO/offsite.py" ] || exit 0
+  # the status line (no key, no address in it) also beside state.json, readable from the web behind Access
+  [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/offsite-last.txt" ] && cp "$DATA/offsite-last.txt" "$LANDNAM_EXPORT_DIR/offsite-last.txt" 2>/dev/null
   [ "$(date -u +%H%M)" -ge 0130 ] && [ "$(cat "$DATA/offsite-day" 2>/dev/null)" != "$(date -u +%F)" ] || exit 0
   [ "$(date -u +%M)" = 35 ] || [ ! -f "$DATA/offsite-last.txt" ] || exit 0       # a failed day is tried again hourly
   LANDNAM_DATA="$DATA" "$PY" "$REPO/offsite.py" push >>"$LOG" 2>&1
