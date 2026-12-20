@@ -124,6 +124,27 @@ def push():
         if key not in have:
             size += put_file(key, path)
             sent.append(key)
+    # a restore drill on every push: the last backup sent comes back from the bucket, unzips, and opens as a
+    # database that passes SQLite's own integrity check
+    verified = None
+    backups = [k for k in sent if k.startswith("backups/")]
+    if backups:
+        import sqlite3
+        st, body = request("GET", backups[-1])
+        if st != 200:
+            raise RuntimeError(f"restore check: could not fetch {backups[-1]} ({st})")
+        with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as t:
+            t.write(gzip.decompress(body))
+        try:
+            c = sqlite3.connect(t.name)
+            ok = c.execute("PRAGMA integrity_check").fetchone()[0]
+            tick = c.execute("SELECT v FROM meta WHERE k='tick'").fetchone()
+            c.close()
+        finally:
+            os.remove(t.name)
+        if ok != "ok":
+            raise RuntimeError(f"restore check: {backups[-1]} failed the integrity check")
+        verified = f"{os.path.basename(backups[-1])} restored and checked, turn {tick[0] if tick else '?'}"
     # yearly backups older than KEEP_DAYS leave the bucket; the archive is kept for good
     cut = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
     gone = 0
@@ -131,7 +152,7 @@ def push():
         if key.split("/")[1] < cut:
             if request("DELETE", key)[0] in (200, 204):
                 gone += 1
-    return sent, size, gone
+    return sent, size, gone, verified
 
 
 def main():
@@ -147,8 +168,10 @@ def main():
         return
     if cmd == "push":
         try:
-            sent, size, gone = push()
+            sent, size, gone, verified = push()
             msg = f"{stamp} offsite: ok, {len(sent)} files ({size / 1e6:.1f} MB) sent, {gone} old backups removed"
+            if verified:
+                msg += f"; restore check passed ({verified})"
         except Exception as e:   # the message names no key and no address
             msg = f"{stamp} offsite: FAILED ({type(e).__name__}: {str(e)[:120]})"
         print(msg)
