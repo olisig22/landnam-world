@@ -20,7 +20,7 @@ if [ -f "$DATA/FROZEN" ]; then
   # One path at a time: a path missing from the repository (marketing/ is left out of the public copy) must not stop
   # the others from being refreshed, as one shared checkout would.
   if git fetch -q origin main >>"$LOG" 2>&1; then
-    for f in web xpost.py featured.py history.py moments.py discord.py sideexport.py notify.py offsite.py marketing deploy/supervisor.sh deploy/WORLD_LABEL deploy/X_MEDIATEST; do
+    for f in web xpost.py featured.py history.py moments.py discord.py sideexport.py notify.py offsite.py marketing deploy/supervisor.sh deploy/LABS_DISCORD.json deploy/WORLD_LABEL deploy/X_MEDIATEST; do
       git cat-file -e "origin/main:$f" 2>/dev/null && { git checkout -q origin/main -- "$f" >>"$LOG" 2>&1 || echo "$(date -u +%FT%TZ) refresh failed: $f" >>"$LOG"; }
     done
   fi
@@ -213,7 +213,8 @@ LANDNAM_WORLD_LABEL=$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo "the te
 # record. Needs DISCORD_WEBHOOK in .env; without it nothing is sent.
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$DISCORD_WEBHOOK" ] && [ -f "$DATA/landnam.db" ] && [ -f "$REPO/discord.py" ] || exit 0
-  DISCORD_STATUS="${LANDNAM_EXPORT_DIR:-$DATA}/discord-last.txt" \
+  DISCORD_STATUS="${LANDNAM_EXPORT_DIR:-$DATA}/discord-last.txt" LABS_DISCORD_ITEM="$REPO/deploy/LABS_DISCORD.json" \
+    LABS_DISCORD_STATE="$DATA/discord-labs-state.json" \
     "$PY" "$REPO/discord.py" --db "$DATA/landnam.db" --moments "${LANDNAM_EXPORT_DIR:-$DATA}/moments.json" >>"$LOG" 2>&1 ) || true
 # How the known world grew, for the map on landnam.world (history.json beside state.json; at most every 30 minutes).
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
