@@ -156,6 +156,19 @@ fi
       fi
     done
   fi ) || true
+# The main world's whole record on request (20 Dec 2026, Labs phase 1: comparing a copy with its parent).
+# deploy/EXPORT_MAIN in the repository: line 1 a word the server has not seen before, line 2 (optional) the turn the
+# world must have reached first. Writes main-full.jsonl.gz beside state.json (behind Cloudflare Access). Reads only.
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+  [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/landnam.db" ] && [ -f "$REPO/sideexport.py" ] || exit 0
+  req=$(git show origin/main:deploy/EXPORT_MAIN 2>/dev/null); want=$(echo "$req" | sed -n 1p | tr -cd 'A-Za-z0-9._-')
+  [ -n "$want" ] && [ "$want" != "$(cat "$DATA/export_main_seen" 2>/dev/null)" ] || exit 0
+  need=$(echo "$req" | sed -n 2p | tr -cd '0-9'); now=$("$PY" -c "import sqlite3,sys; print(sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True).execute(\"select v from meta where k='tick'\").fetchone()[0])" "$DATA/landnam.db" 2>/dev/null)
+  [ -z "$need" ] || [ "${now:-0}" -ge "$need" ] || exit 0
+  x="$LANDNAM_EXPORT_DIR/main-full.jsonl.gz"
+  if nice "$PY" "$REPO/sideexport.py" --db "$DATA/landnam.db" --out "$x.tmp" >"$DATA/export-main.log" 2>&1; then
+    mv "$x.tmp" "$x"; echo "$want" >"$DATA/export_main_seen"; echo "$(date -u +%FT%TZ) main world exported at turn $now ($want)" >>"$LOG"
+  else { date -u +%FT%TZ; tail -15 "$DATA/export-main.log"; } >"$LANDNAM_EXPORT_DIR/main-export.txt"; echo "$want" >"$DATA/export_main_seen"; fi ) || true
 # Follow a being (19 Dec 2026): once a day after 18:00 UTC, the day's news about followed beings goes to landnam.world,
 # which mails each follower one letter. Needs NOTIFY_SECRET in .env (the same value as the Worker secret).
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
