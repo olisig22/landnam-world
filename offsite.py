@@ -106,19 +106,70 @@ def put_file(key, path, gz=False):
             os.remove(path_to_send)
 
 
+def world_sig(db):
+    """The first few events tell one world from another, as the Labs snapshots do."""
+    import sqlite3
+    try:
+        c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        rows = c.execute("SELECT tick, kind, text FROM events ORDER BY id LIMIT 5").fetchall()
+        c.close()
+        return repr(rows)
+    except Exception:
+        return None
+
+
+def tidy_local():
+    """Year backups left by an earlier world that used the same file name (landnam_ar_0003..0007) sort after the
+    running world's own (landnam_ar_0001..), so run.py's pruning by name deleted the new world's backups as soon as
+    they were made (found 21 Dec 2026). Move the earlier world's files aside, unharmed, so they stop doing that."""
+    moved = 0
+    for live in glob.glob(os.path.join(DATA, "*.db")):
+        base = os.path.splitext(os.path.basename(live))[0]
+        sig = world_sig(live)
+        if not sig:
+            continue
+        for path in glob.glob(os.path.join(DATA, "backups", f"{base}_ar_*.db")):
+            other = world_sig(path)
+            if other and other != sig:
+                dest = os.path.join(DATA, "backups", "older-worlds")
+                os.makedirs(dest, exist_ok=True)
+                os.replace(path, os.path.join(dest, os.path.basename(path)))
+                moved += 1
+    return moved
+
+
+def snapshot(live):
+    """A consistent copy of a running world's database, made with SQLite's own online backup (reads only)."""
+    import sqlite3
+    fd, dst = tempfile.mkstemp(suffix=".db")
+    os.close(fd)
+    src = sqlite3.connect(f"file:{live}?mode=ro", uri=True)
+    out = sqlite3.connect(dst)
+    src.backup(out)
+    tick = out.execute("SELECT v FROM meta WHERE k='tick'").fetchone()
+    out.close()
+    src.close()
+    return dst, (tick[0] if tick else "0")
+
+
 def push():
     sent, size = [], 0
     have = {k for k, _, _ in listing("archive/")}
-    newest = {}
-    for path in glob.glob(os.path.join(DATA, "backups", "*_ar_*.db")):
-        base = os.path.basename(path).rsplit("_ar_", 1)[0]
-        if base not in newest or os.path.getmtime(path) > os.path.getmtime(newest[base]):
-            newest[base] = path
     day = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
-    for base, path in sorted(newest.items()):
-        key = f"backups/{day}/{os.path.basename(path)}.gz"
-        size += put_file(key, path, gz=True)
-        sent.append(key)
+    moved = tidy_local()
+    # Every day a fresh copy of each running world (21 Dec 2026). Until then this sent the newest year backup,
+    # which had been an earlier world's file for days (see tidy_local).
+    for live in sorted(glob.glob(os.path.join(DATA, "*.db"))):
+        if not world_sig(live):
+            continue
+        tmp, tick = snapshot(live)
+        try:
+            base = os.path.splitext(os.path.basename(live))[0]
+            key = f"backups/{day}/{base}-turn{int(tick):05d}.db.gz"
+            size += put_file(key, tmp, gz=True)
+            sent.append(key)
+        finally:
+            os.remove(tmp)
     for path in sorted(glob.glob(os.path.join(DATA, "archive", "decisions-*.jsonl.gz"))):
         key = "archive/" + os.path.basename(path)
         if key not in have:
@@ -152,7 +203,7 @@ def push():
         if key.split("/")[1] < cut:
             if request("DELETE", key)[0] in (200, 204):
                 gone += 1
-    return sent, size, gone, verified
+    return sent, size, gone, verified, moved
 
 
 def main():
@@ -168,8 +219,10 @@ def main():
         return
     if cmd == "push":
         try:
-            sent, size, gone, verified = push()
+            sent, size, gone, verified, moved = push()
             msg = f"{stamp} offsite: ok, {len(sent)} files ({size / 1e6:.1f} MB) sent, {gone} old backups removed"
+            if moved:
+                msg += f"; {moved} year backups of an earlier world moved to backups/older-worlds"
             if verified:
                 msg += f"; restore check passed ({verified})"
         except Exception as e:   # the message names no key and no address

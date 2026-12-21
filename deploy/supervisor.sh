@@ -205,6 +205,9 @@ LANDNAM_WORLD_LABEL=$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo "the te
   [ -n "$R2_BUCKET" ] && [ -f "$REPO/offsite.py" ] || exit 0
   # the status line (no key, no address in it) also beside state.json, readable from the web behind Access
   [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/offsite-last.txt" ] && cp "$DATA/offsite-last.txt" "$LANDNAM_EXPORT_DIR/offsite-last.txt" 2>/dev/null
+  now=$(git show origin/main:deploy/OFFSITE_NOW 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._-')   # one extra run on request
+  if [ -n "$now" ] && [ "$now" != "$(cat "$DATA/offsite-now-seen" 2>/dev/null)" ]; then
+    echo "$now" >"$DATA/offsite-now-seen"; LANDNAM_DATA="$DATA" "$PY" "$REPO/offsite.py" push >>"$LOG" 2>&1; exit 0; fi
   [ "$(date -u +%H%M)" -ge 0130 ] && [ "$(cat "$DATA/offsite-day" 2>/dev/null)" != "$(date -u +%F)" ] || exit 0
   [ "$(date -u +%M)" = 35 ] || [ ! -f "$DATA/offsite-last.txt" ] || exit 0       # a failed day is tried again hourly
   LANDNAM_DATA="$DATA" "$PY" "$REPO/offsite.py" push >>"$LOG" 2>&1
