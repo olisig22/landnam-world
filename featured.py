@@ -62,7 +62,7 @@ def main():
                 if moments and (f.get("moments") or {}).get("day") != moments.get("day"):
                     f["moments"] = moments
                 f["pulse"] = pulse
-                f["more"] = [m for m in f.get("more") or [] if not m.get("gone")] + gone(S, f)
+                f["more"] = fill(S, f)
                 tmp = out + ".tmp"
                 json.dump(f, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
                 os.replace(tmp, out)
@@ -88,6 +88,20 @@ def more(S):
     out = [card(S, max((x for x in alive if x.get("model") == k), key=score))
            for k in (S.get("models") or {}) if any(x.get("model") == k for x in alive)]
     return out + gone(S, {"more": out})
+
+
+def fill(S, f):
+    """Keep today's picks, but follow a kind's state through the day: one that has died out shows its last being
+    (gone), and one that has come back (newcomers after a die-out) gets its most eventful living being at once."""
+    alive = [x for x in S.get("agents") or [] if x.get("alive")]
+    live_kinds = {x.get("kind") for x in alive}
+    keep = [m for m in f.get("more") or [] if not m.get("gone") and m.get("kind") in live_kinds]
+    have = {m.get("kind") for m in keep}
+    for k in (S.get("models") or {}):
+        mine = [x for x in alive if x.get("model") == k]
+        if mine and mine[0].get("kind") not in have:
+            keep.append(card(S, max(mine, key=score)))
+    return keep + gone(S, {"more": keep, "kind": f.get("kind")})
 
 
 def gone(S, f):
