@@ -80,3 +80,18 @@ const n2 = await W.fetch(new Request("https://landnam.world/api/notify", { metho
 assert.equal(n2.retried, 1); assert.equal(n2.letters, 0);
 assert.ok(![...e.FOLLOWS.m.keys()].some((k) => k.startsWith("f:w:7:") || k.startsWith("q:w:")), "every follow of the dead being ends");
 console.log("ok  worker: opening status (first turn), votes, ties, sign-up, follow confirmation, retried last letters");
+
+// video: byte ranges answered with 206, so Safari and iPhones can play it
+{
+  const bytes = new Uint8Array(100).map((_, i) => i);
+  const e = { ASSETS: { fetch: async () => new Response(bytes, { headers: { "content-type": "video/mp4" } }) } };
+  const get = (range) => W.fetch(new Request("https://landnam.world/media/a.mp4", range ? { headers: { range } } : {}), e);
+  let r = await get("bytes=0-1");
+  assert.equal(r.status, 206); assert.equal(r.headers.get("content-range"), "bytes 0-1/100");
+  assert.deepEqual([...new Uint8Array(await r.arrayBuffer())], [0, 1]);
+  r = await get("bytes=90-"); assert.equal(r.headers.get("content-range"), "bytes 90-99/100");
+  r = await get("bytes=-5"); assert.equal(r.headers.get("content-range"), "bytes 95-99/100");
+  r = await get("bytes=200-"); assert.equal(r.status, 416);
+  r = await get(); assert.equal(r.status, 200); assert.equal(r.headers.get("accept-ranges"), "bytes");
+}
+console.log("media ok");

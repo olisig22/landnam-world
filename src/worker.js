@@ -103,6 +103,24 @@ async function status(req, env) {
               200, { "cache-control": "public, max-age=60" });
 }
 
+// GET /media/* (22 Dec 2026): video needs byte ranges. Safari and iPhones refuse to play an mp4 sent whole with 200,
+// and the static assets do not answer Range, so the Worker cuts the part asked for and answers 206.
+async function media(req, env) {
+  const res = await env.ASSETS.fetch(new Request(req.url));
+  if (!res.ok) return res;
+  const buf = await res.arrayBuffer(), size = buf.byteLength, head = req.method === "HEAD";
+  const base = { "content-type": res.headers.get("content-type") || "video/mp4", "accept-ranges": "bytes",
+                 "cache-control": "public, max-age=86400" };
+  const m = /^bytes=(\d*)-(\d*)$/.exec((req.headers.get("range") || "").trim());
+  if (!m || (m[1] === "" && m[2] === "")) return new Response(head ? null : buf, { headers: { ...base, "content-length": String(size) } });
+  let start, end;
+  if (m[1] === "") { start = Math.max(0, size - Number(m[2])); end = size - 1; }       // the last n bytes
+  else { start = Number(m[1]); end = m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1); }
+  if (start >= size || end < start) return new Response(null, { status: 416, headers: { ...base, "content-range": `bytes */${size}` } });
+  return new Response(head ? null : buf.slice(start, end + 1), { status: 206,
+    headers: { ...base, "content-range": `bytes ${start}-${end}/${size}`, "content-length": String(end - start + 1) } });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -133,6 +151,7 @@ export default {
         return new Response(r.body, { headers: { "content-type": "application/json", "cache-control": "public, max-age=1800" } });
       } catch { return json({ none: true }, 404); }
     }
+    if (url.pathname.startsWith("/media/")) return media(req, env);
     return env.ASSETS.fetch(req);
   },
 };
