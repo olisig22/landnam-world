@@ -15,7 +15,7 @@
   "kv_namespaces": [{ "binding": "FOLLOWS", "id": "83dfe1235582406f8a5254fcfa97378b" }],
   "assets": {
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": ["/api/*", "/media/*"],   // /media: the Worker answers byte ranges so video plays on iPhones
     "directory": "./site",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"
