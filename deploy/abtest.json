@@ -1,1 +1,1 @@
-{"variants": ["C", "D", "E"], "kinds": ["fertile"], "reps": 5}
+{"variants": ["E", "F", "G"], "kinds": ["needy", "aim"], "variants_for": {"needy": ["E"]}, "reps_for": {"needy": 2, "aim": 3}}
