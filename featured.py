@@ -62,6 +62,7 @@ def main():
                 if moments and (f.get("moments") or {}).get("day") != moments.get("day"):
                     f["moments"] = moments
                 f["pulse"] = pulse
+                f["more"] = [m for m in f.get("more") or [] if not m.get("gone")] + gone(S, f)
                 tmp = out + ".tmp"
                 json.dump(f, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
                 os.replace(tmp, out)
@@ -74,13 +75,37 @@ def main():
     f = dict(card(S, b), day=day, date=time.strftime("%Y-%m-%d", time.gmtime()), world=a.world, pulse=pulse)
     if moments:
         f["moments"] = moments
-    # "Another one" on the front page: the most eventful living being of each kind, today
-    alive = [x for x in S.get("agents") or [] if x.get("alive")]
-    f["more"] = [card(S, max((x for x in alive if x.get("model") == k), key=score))
-                 for k in (S.get("models") or {}) if any(x.get("model") == k for x in alive)]
+    f["more"] = more(S)
     tmp = out + ".tmp"
     json.dump(f, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
     os.replace(tmp, out)
+
+
+def more(S):
+    """"Another one" on the front page: the most eventful living being of each kind, today, and for a kind that
+    has died out its last being, marked gone, so the front page still shows all nine."""
+    alive = [x for x in S.get("agents") or [] if x.get("alive")]
+    out = [card(S, max((x for x in alive if x.get("model") == k), key=score))
+           for k in (S.get("models") or {}) if any(x.get("model") == k for x in alive)]
+    return out + gone(S, {"more": out})
+
+
+def gone(S, f):
+    """The last being of each kind with no one left alive (newest death), unless the front page already has that kind."""
+    agents = S.get("agents") or []
+    have = {m.get("kind") for m in f.get("more") or [] if not m.get("gone")} | {f.get("kind")}
+    out = []
+    for k in (S.get("models") or {}):
+        mine = [x for x in agents if x.get("model") == k]
+        if not mine or any(x.get("alive") for x in mine):
+            continue
+        last = max(mine, key=lambda x: (x.get("died") or 0, x.get("id") or 0))
+        c = card(S, last)
+        if c.get("kind") in have:
+            continue
+        c.update(gone=True, died_turn=last.get("died"))
+        out.append(c)
+    return out
 
 
 def card(S, b):
