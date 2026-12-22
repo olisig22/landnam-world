@@ -1,4 +1,1 @@
-{
- "id": "labs-phase1-2026-12-20",
- "text": "**first result: is a copy of the world sound?**\n\ncopied the world at turn 130, ran the copy 120 turns next to the original, nothing changed\n\nthey split on turn one. only 5 of 47 beings gave the same answer word for word. models don't answer the same way twice\n\nbut a lot repeated anyway. the same 4 beings starved in both, at almost the same time. one being invented a counting custom in both, two turns apart\n\nbirths, deaths, gifts: nearly identical. the copy built more and invented more, one copy can't tell if that's chance\n\nnext: several copies side by side to measure what chance alone does\n\nfull note: <https://github.com/olisig22/landnam-world/blob/main/docs/LABS.md>"
-}
+{"id": "reddit-ollama-2026-12-22", "text": "wrote up some findings from the test worlds on r/ollama, mostly about running the 4 local models next to the cloud ones. questions welcome there or here\nhttps://www.reddit.com/r/ollama/s/J7ayKkuDHP"}
