@@ -1141,7 +1141,10 @@ Actions:
                 if kin:
                     L.append(f"You and {' or '.join(kin[:3])} could have a child together: choose 'mate' with them; "
                              "they must choose you back within 3 turns. Nobody lives forever, and without children a kind ends.")
-        if a.goal:
+        aim_style = self.s("aim_style", "top")  # test of 22 Dec 2026: does the aim at the top keep beings on one track?
+        if a.goal and aim_style == "dated" and getattr(a, "goal_t", None) is not None:
+            L.append(f"Your stated aim, set at turn {a.goal_t} ({self.tick - a.goal_t} turns ago): {a.goal}")
+        elif a.goal and aim_style != "memory":
             L.append(f"Your stated aim: {a.goal}")
         L.append("Carrying: " + (", ".join(f"{k} {n}" + (f" ({self.like(k)})" if self.discovery and self.like(k) else "")
                                          for k, n in a.inv.items() if n) or "nothing")
@@ -1238,8 +1241,11 @@ Actions:
             L.append("Since your last turns:\n" + "\n".join(" - " + x for x in a.recent[-max(2, 10 >> trim):]))
         if a.life:
             L.append("Your life so far:\n" + "\n".join(" - " + x for x in a.life[-max(2, 8 >> trim):]))
-        if a.notes:
-            L.append("Your notes:\n" + "\n".join(" - " + n for n in (a.notes if not trim else a.notes[-max(2, 16 >> trim):])))
+        notes = list(a.notes)
+        if a.goal and aim_style == "memory":  # the aim among the notes, as one more thing remembered, not on top
+            notes.append(f"[t{getattr(a, 'goal_t', None) or '?'}] my aim then: {a.goal}")
+        if notes:
+            L.append("Your notes:\n" + "\n".join(" - " + n for n in (notes if not trim else notes[-max(2, 16 >> trim):])))
         sh = [(abs(dx) + abs(dy), dx, dy) for dx in range(-v, v + 1) for dy in range(-v, v + 1)
               if (dx or dy) and sfn(self.tile(a.x + dx, a.y + dy)) == "shelter"]
         shelter_dir = ""
@@ -1427,7 +1433,7 @@ Actions:
             a.notes.append(clip(d["remember"], 160))
             del a.notes[:-16]
         if d.get("goal") and clip(d["goal"], 160) != a.goal:
-            a.goal = clip(d["goal"], 160)
+            a.goal, a.goal_t = clip(d["goal"], 160), self.tick
             self.log("goal", a.id, f"{a.name} sets an aim: {a.goal}")
         if d.get("opinion_of") and d.get("opinion"):
             o = self.by_name(d["opinion_of"])
