@@ -343,6 +343,15 @@ def compose(S, e, phase="test", link=""):
     return text + (" " + link if link else "")
 
 
+def due(now, hour):
+    """True once today's posting time has passed: the given UTC hour plus 0-119 minutes, a different offset each
+    day (fixed per date, so every supervisor run agrees). Posting at 17:00 sharp every day looks like a bot (28 Dec 2026)."""
+    day = time.strftime("%Y-%m-%d", time.gmtime(now))
+    offset = int(hashlib.sha256(day.encode()).hexdigest(), 16) % 120
+    t = time.gmtime(now)
+    return t.tm_hour * 60 + t.tm_min >= hour * 60 + offset
+
+
 def queued(log, path):
     """The planned post for today (UTC), if there is one and it has not gone out."""
     try:
@@ -415,7 +424,7 @@ def main():
         os.replace(tmp, a.log)
         for e in done:
             print(time.strftime("%FT%TZ", time.gmtime()), "reply", "posted" if e.get("posted") else "dry" if e.get("dry") else "rejected" if e.get("rejected") else "skipped", e.get("reply_to"))
-    if time.gmtime().tm_hour < a.hour:
+    if not due(time.time(), a.hour):
         return
     last = max((p["at"] for p in log if p.get("posted") or p.get("dry")), default=0)
     item = queued(log, a.queue) if time.time() - last >= a.min_hours * 3600 else None
