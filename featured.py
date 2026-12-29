@@ -53,6 +53,7 @@ def main():
     # The pulse: which world runs, at which turn, and when it last took one. landnam.world reads it to say whether
     # the world is really running (the opening on 1 January waits for it), refreshed on every run of this script.
     pulse = {"world": a.world, "world_id": S.get("world_id", ""), "engine": S.get("version", ""),
+             "config": S.get("config_hash", ""), "code": S.get("code", ""),
              "prompt": S.get("prompt_hash", ""), "tick": S.get("tick", 0),
              "heartbeat": S.get("heartbeat", 0), "tick_seconds": S.get("tick_seconds", 0),
              "status": (S.get("status") or "")[:200], "at": int(time.time())}

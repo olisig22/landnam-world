@@ -20,7 +20,7 @@ globalThis.fetch = async (u, o) => {
     const body = JSON.parse(o.body || "{}"), to = (Array.isArray(body) ? body : [body]).flatMap((m) => m.to || []);
     return new Response("{}", { status: mailOk && !(failTo && to.includes(failTo)) ? 200 : 503 });
   }
-  return new Response(JSON.stringify({ moments, pulse: { world: "the world", world_id: "w1", engine: "4.0", prompt: "abc", tick: pulseTick, heartbeat: now - 60, tick_seconds: 720 } }),
+  return new Response(JSON.stringify({ moments, pulse: { world: "the world", world_id: "w1", engine: "4.0", prompt: "abc", config: "c1", tick: pulseTick, heartbeat: now - 60, tick_seconds: 720 } }),
                       { headers: { "content-type": "application/json" } });
 };
 const env = (opening = { state: "pending" }) => ({ FEATURED_URL: "https://s/f.json", SIGN_SECRET: "s", RESEND_API_KEY: "k", FOLLOWS: kv(),
@@ -33,7 +33,11 @@ const call = async (e, path, body, ip = "1.1.1.1") => {
 
 // opening: only the keeper's "open" plus a running world of that name shows the entrance
 assert.equal((await call(env(), "/api/status"))[1].live, false);
-assert.equal((await call(env({ state: "open", world_id: "w1", engine: "4.0", prompt: "abc", url: "/live/" }), "/api/status"))[1].live, true);
+const OK = { state: "open", world_id: "w1", engine: "4.0", prompt: "abc", config: "c1", url: "/live/" };
+assert.equal((await call(env(OK), "/api/status"))[1].live, true);
+assert.equal((await call(env({ ...OK, config: "" }), "/api/status"))[1].live, false);   // every id required
+assert.equal((await call(env({ ...OK, engine: undefined }), "/api/status"))[1].live, false);
+assert.equal((await call(env({ ...OK, config: "other" }), "/api/status"))[1].live, false);
 // 30 Dec (review B5): a label alone opens nothing; the id, engine and rules must match the running world
 assert.equal((await call(env({ state: "open", world: "the world", url: "/live/" }), "/api/status"))[1].live, false);
 assert.equal((await call(env({ state: "open", world_id: "other", url: "/live/" }), "/api/status"))[1].live, false);
@@ -42,7 +46,7 @@ assert.equal((await call(env({ state: "open", world_id: "w1", prompt: "zzz", url
 
 // a world that has not finished its first turn does not open
 pulseTick = 0;
-assert.equal((await call(env({ state: "open", world_id: "w1", url: "/live/" }), "/api/status"))[1].live, false);
+assert.equal((await call(env(OK), "/api/status"))[1].live, false);
 pulseTick = 9;
 
 // votes: a closed day is refused; a vote moved counts once
