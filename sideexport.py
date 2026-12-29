@@ -57,7 +57,10 @@ with gzip.open(args.out, "wt", encoding="utf-8") as f:
 
     def scrub(o):  # no secret can ride along: values under any key naming a key, token or secret are dropped
         if isinstance(o, dict):
-            return {k: ("(removed)" if any(x in k.lower() for x in ("key", "token", "secret", "password")) and not k.endswith("_env")
+            # 30 Dec (review B2): only real secrets go; settings such as max_tokens, api_key_env stay
+            return {k: ("(removed)" if (any(x in k.lower() for x in ("api_key", "secret", "password", "webhook"))
+                                        or k.lower() in ("key", "token", "auth", "authorization"))
+                        and not k.endswith("_env")
                         else scrub(v)) for k, v in o.items()}
         return [scrub(v) for v in o] if isinstance(o, list) else o
     meta = scrub(meta)
@@ -72,10 +75,22 @@ with gzip.open(args.out, "wt", encoding="utf-8") as f:
         if t in tables:
             for r in rows(f"SELECT id, data FROM {t} ORDER BY id"):
                 w({"type": kind, "id": r["id"], **maybe_json(r["data"])})
+    for t, kind in (("manifest", "manifest"),):
+        if t in tables:
+            w({"type": kind, **{r[0]: r[1] for r in rows("SELECT k, v FROM manifest")}})
+    if "settings_log" in tables:
+        for r in rows("SELECT * FROM settings_log ORDER BY rowid"):
+            w({"type": "settings", **{k: maybe_json(r[k]) if k == "config" else r[k] for k in r.keys()}})
+    if "learned" in tables:
+        for r in rows("SELECT * FROM learned ORDER BY rowid"):
+            w({"type": "learned", **{k: r[k] for k in r.keys()}})
     if "decisions" in tables:
-        for r in rows("SELECT tick, agent, model, planned, raw, obs FROM decisions ORDER BY rowid"):
+        extra = [c for c in ("origin", "ok", "result", "rules", "tin", "tcached", "tout", "cost", "err")
+                 if c in [x[1] for x in db.execute("PRAGMA table_info(decisions)")]]
+        for r in rows("SELECT tick, agent, model, planned, raw, obs" + "".join(", " + c for c in extra)
+                      + " FROM decisions ORDER BY rowid"):
             w({"type": "decision", "tick": r["tick"], "agent": r["agent"], "mind": r["model"], "planned": r["planned"],
-               "obs": unpack(r["obs"]), "raw": unpack(r["raw"])})
+               **{c: r[c] for c in extra}, "obs": unpack(r["obs"]), "raw": unpack(r["raw"])})
     if "saga" in tables:
         for r in rows("SELECT tick, text FROM saga ORDER BY tick"):
             w({"type": "saga", "tick": r["tick"], "text": r["text"]})
