@@ -6,6 +6,8 @@ own id, engine and rules, and that world has finished a turn.
 
 ## Go / no-go (before 23:00 UTC, 31 Dec)
 
+- Dress rehearsal `dress` (the exact opening config at public pace, all nine kinds) checked against its manifest.
+- Restore drill of a 4.0 candidate through the offsite store passed (DRILL `drill-rc2-a rc2`).
 - rc2 (release candidate, deploy/SIDE) reviewed in full: all nine kinds act; no unexplained stand-ins; decisions carry
   origin, outcome, rules hash, tokens and cost; births with one dead parent happen; no inherited or adopted recipes.
 - Restore drill passed on the newest offsite backup (deploy/DRILL; drill-<word>.txt beside state.json).
@@ -14,22 +16,31 @@ own id, engine and rules, and that world has finished a turn.
   launches personally on Hacker News and LinkedIn on 1 January.
 - No go: site/opening.json `state = "delayed"` with a one-line note. The test world keeps running; nothing else changes.
 
-## Steps (from about 23:50 UTC, 31 Dec)
+## Steps (31 Dec, from 22:30 UTC; revised after the second outside check)
 
-1. Merge v4 into main (engine 4.0 on main). Tests pass: `python3 tests/test_engine.py config.toml deploy/config.side.toml`
-   and `node tests/worker.test.mjs`.
-2. In deploy/supervisor.sh the default config becomes `deploy/config.open.toml` (it is `config.prufa.toml` today).
-3. deploy/WORLD_LABEL = `the world`. deploy/WORLD_EPOCH: next number (today 14). A new epoch moves the old database to
-   data/old/ and clears the public folder (state, beings, moments, featured story, history, full export go to
-   old/epoch-N), so nothing of the test world can be shown as the new one.
-4. deploy/UNFREEZE: a new word. deploy/FREEZE stays, so the server freezes again at this commit: the engine of the public
-   world is then fixed until the keeper unfreezes it.
-5. Push at about 23:58 UTC. The world starts on the next supervisor minute; its first turn comes 12 minutes later.
-6. After the first turn: read `world_id`, `version` and `prompt_hash` from dataservice.is/landnam/state.json. Put them
-   in site/opening.json as `world_id`, `engine`, `prompt`, with `state = "open"` and `url = "/live/"`. Push.
-7. Check landnam.world/api/status says `live: true` and the entrance shows. Check the first turn's decisions have
-   origins and rules hash (side report tools work on the main database too: `sidereport.py --db data/landnam.db`).
-8. Run a restore drill on the new world after its first offsite copy (deploy/DRILL, a new word), on 2 January.
+The opening config has `start_at = "2027-01-01T00:00:00Z"`: a world started early is created (its id, rules and
+settings are fixed then) and waits, saying "The world starts at 00:00 UTC on 01 January 2027." Its first turn is taken at
+midnight. So the switch is done calmly before midnight and checked before anything opens.
+
+1. Merge v4 into main. Tests pass: `python3 tests/test_engine.py config.toml deploy/config.side.toml` and
+   `node tests/worker.test.mjs`.
+2. In deploy/supervisor.sh the default config becomes `deploy/config.open.toml`. Check the server log line
+   "world started" afterwards and the config hash (step 6): a `LANDNAM_CONFIG` in the server's .env would override
+   the default, and the hash shows it.
+3. deploy/WORLD_LABEL = `the world`. deploy/WORLD_EPOCH: next number (14 today). The new epoch moves the old database to
+   data/old/ and clears the public folder to old/epoch-N.
+4. deploy/UNFREEZE: a new word. deploy/FREEZE stays: the server refreezes at this commit.
+5. Push by 23:00 UTC. Within a minute the new world exists and waits for midnight.
+6. From dataservice.is/landnam/state.json take `world_id`, `version`, `prompt_hash`, `config_hash`. Check
+   `config_hash` equals `python3 tools/confighash.py deploy/config.open.toml` and `version` is 4.0. Check `tick` is 0
+   and the status says it starts at 00:00 UTC.
+7. Put the four values in site/opening.json as `world_id`, `engine`, `prompt`, `config`, with `state = "open"` and
+   `url = "/live/"`. Push before 23:45. Until the world has finished its first turn the page says it is being
+   confirmed; it opens by itself right after the first turn. A test world, a copy (forks get a new id), a restore of
+   another world or a world with other settings cannot match all four.
+8. After 00:00: landnam.world/api/status says `live: true`. The first turn's decisions have origins, parse status and
+   the rules hash (`sidereport.py --db data/landnam.db` on the server, or the next side report).
+9. Restore drill of the new world on 2 January after its first offsite copy (deploy/DRILL, a new word).
 
 ## If something goes wrong
 
