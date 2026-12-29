@@ -19,6 +19,7 @@ richer_every = 12       # 19 Dec: poorer at home, richer further out (default 20
 ice_chance = 0.5         # 19 Dec: hard winters (and frozen straits) more often
 gestation = 20           # Óli 17 Dec: a child comes 20 turns after its parents choose to have it
 tick_seconds = 720      # the public pace: one year a day
+start_at = "2027-01-01T00:00:00Z"   # the first turn waits for this moment, however early the world is started
 max_calls_per_day = 20000
 calls_per_kind = 4      # $80 a month (Óli 17 Dec): how many of each kind are asked afresh per turn
 outage_ratio = 0.5
@@ -48,7 +49,7 @@ year_length = 120
 winter_length = 40       # 19 Dec: lean seasons (opening-world review)
 regrow = 0.05
 max_plan = 6
-keep_decisions_ticks = 6000
+keep_decisions_ticks = 0      # 30 Dec (verification): nothing leaves the live database until the archive round trip has run for a while
 
 [rules]
 physics = 4             # 4.0: powers, assembly, a land that remembers, no population cap

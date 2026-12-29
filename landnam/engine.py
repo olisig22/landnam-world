@@ -89,7 +89,7 @@ IMPORTANCE = {"milestone": 3, "extinct": 3, "intervention": 3, "era": 3, "drough
               "promise": 2, "adopt": 2}
 
 DECISION_COLS = (("origin", "TEXT"), ("ok", "INT"), ("result", "TEXT"), ("rules", "TEXT"), ("tin", "INT"),
-                 ("tcached", "INT"), ("tout", "INT"), ("cost", "REAL"), ("err", "TEXT"))
+                 ("tcached", "INT"), ("tout", "INT"), ("cost", "REAL"), ("err", "TEXT"), ("parse", "TEXT"))
 DECISION_INSERT = ("INSERT INTO decisions(tick,agent,model,planned,raw,obs," + ",".join(c for c, _ in DECISION_COLS)
                    + ") VALUES(" + ",".join("?" * (6 + len(DECISION_COLS))) + ")")
 
@@ -495,7 +495,7 @@ class Engine:
                              ("name", self.cfg.get("world", {}).get("name", "Landnám"))])
         self.world_id = self.db.execute("SELECT v FROM manifest WHERE k='world_id'").fetchone()[0]
         conf = json.dumps(self.cfg, sort_keys=True, default=str)
-        ch = hashlib.sha1(conf.encode()).hexdigest()[:12]
+        ch = self.config_hash = hashlib.sha1(conf.encode()).hexdigest()[:12]
         last = self.db.execute("SELECT engine,code,config_hash FROM settings_log ORDER BY rowid DESC LIMIT 1").fetchone()
         if last != (self.version, self.code_hash, ch):
             self.db.execute("INSERT INTO settings_log VALUES(?,?,?,?,?,?)",
@@ -563,6 +563,7 @@ class Engine:
                      ("mode", self.mode), ("version", self.version), ("tell_traits", int(not self.s("neutral_text", False) or bool(self.s("tell_traits", False)))), ("heartbeat", int(__import__("time").time())),
                      ("status", ""), ("tick_seconds", self.s("tick_seconds", 30)),
                      ("prompt_hash", self.rules_hash), ("world_id", self.world_id), ("code", self.code_hash),
+                     ("config_hash", self.config_hash),
                      ("config", json.dumps({k: v for k, v in self.cfg.items()}, default=str))):
             db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", (k, str(v)))
         db.commit()
@@ -1334,14 +1335,15 @@ Actions:
                 r = self.ws.setdefault("refusals", [])
                 r.append([self.tick, a.id, a.model, clip(e, 200)])
                 del r[:-50]
-                d = dict(self.stand_in(a), _refused=1, thought=f"(provider refused: {clip(e, 200)})")
+                d = dict(self.stand_in(a), _refused=1, _errtext=f"(provider refused: {clip(e, 200)})")
                 d["_obs"] = pack(self.out(self.identity(a) + "\n\n" + user))  # kept, so a refusal can be traced
                 return d
             return {"action": "rest", "thought": f"(model error: {clip(e, 260)})", "_err": 1,
                     "_obs": pack(self.out(self.identity(a) + "\n\n" + user))}  # the prompt that was tried is kept
         d = parse_json(raw)
         if d is None:  # fallback is a single rest, recorded as a data-quality event; never re-asked
-            d = {"action": "rest", "_bad": 1}
+            # 30 Dec (verification): marked unreadable or empty, never recorded as the being's own fresh choice
+            d = {"action": "rest", "_bad": 1, "_parse": "empty" if not str(raw or "").strip() else "unreadable"}
         self.back(d)
         d["_usage"] = getattr(cl, "last_usage", lambda: None)()
         full = self.s("log_full", False)  # 3.5: everything the being was told and everything it said, for review
@@ -1480,22 +1482,32 @@ Actions:
         elif act == "drop":
             d["action"] = "put"
 
+    def record(self, a, d):
+        """30 Dec (outside review B2 and its verification): one row per being asked or carried this turn, with how
+        the action came about, whether the answer could be read, the rules, usage and any error, kept apart from
+        the being's thoughts. Outcome (ok, result) is filled in once the action has run, or says why it did not."""
+        origin = ("refused" if d.get("_refused") else "fallback" if d.get("_fallback") else "standin" if d.get("_standin")
+                  else "habit" if d.get("_habit") else "plan" if d.get("_plan") else
+                  "unreadable" if d.get("_bad") else "fresh")
+        u = d.get("_usage") or {}
+        rec = [self.tick, a.id, a.mind or a.model,
+               2 if d.get("_standin") else 3 if d.get("_habit") else int(bool(d.get("_plan"))),
+               d.get("_raw") or json.dumps({k: v for k, v in d.items() if not k.startswith("_")}), d.get("_obs", ""),
+               origin, None, None,
+               self.rules_hash if origin in ("fresh", "unreadable", "refused", "fallback") else None,
+               u.get("in"), u.get("cached"), u.get("out"), u.get("cost"), clip(d.get("_errtext", ""), 300) or None,
+               d.get("_parse") or ("ok" if origin in ("fresh", "unreadable") else None)]
+        self.new_decisions.append(rec)
+        self.__dict__.setdefault("_origin_of", {})[a.id] = origin
+        return rec
+
     def apply(self, a, d):
         self.touched.add(a.id)
         if d.get("_bad"):
             self.bump(a.model, "unparsed")
         if d.get("_cut"):
             self.bump(a.model, "cut")  # answer hit the token limit; the action was recovered from what was whole
-        origin = ("refused" if d.get("_refused") else "fallback" if d.get("_fallback") else "standin" if d.get("_standin")
-                  else "habit" if d.get("_habit") else "plan" if d.get("_plan") else "fresh")
-        u = d.get("_usage") or {}
-        err = d.get("thought", "") if origin in ("refused", "fallback", "standin") else ""
-        rec = [self.tick, a.id, a.mind or a.model,
-               2 if d.get("_standin") else 3 if d.get("_habit") else int(bool(d.get("_plan"))),
-               d.get("_raw") or json.dumps({k: v for k, v in d.items() if not k.startswith("_")}), d.get("_obs", ""),
-               origin, None, None, self.rules_hash if origin in ("fresh", "refused", "fallback") else None,
-               u.get("in"), u.get("cached"), u.get("out"), u.get("cost"), clip(err, 300) or None]
-        self.new_decisions.append(rec)
+        rec = self.record(a, d)
         if not d.get("_plan"):
             self.bump(a.model, "with_thought" if d.get("thought") else "no_thought")
         if d.get("thought"):
@@ -2499,6 +2511,7 @@ Actions:
         child = self.spawn(model, at.x, at.y, parents=(a, o), name=name, creed=creed,
                            traits=traits, gen=max(a.gen, o.gen) + 1, techs=techs)
         child.energy = 50
+        self.ws.get("last_of", {}).pop(model, None)  # the kind lives on
         self.remember_life(child, f"Born to {a.name} and {o.name}.")
         if a.kind != o.kind:
             self.first("mixed_child", child.id, f"a child of two kinds: {child.name}, born to {a.name} of the "
@@ -2548,6 +2561,13 @@ Actions:
                 self._born(a, o, e["model"], e["name"], e["creed"], e["traits"], e["techs"], delayed=True)
             elif a and o:
                 self.log("lost", a.id, f"The child that {a.name} and {o.name} were expecting was never born.")
+                k = e["model"]
+                if (not any(x.model == k for x in self.alive()) and k in self.ws.get("last_of", {})
+                        and not any(q.get("model") == k for q in keep) and
+                        not any(q.get("model") == k and q["due"] > self.tick for q in self.ws.get("expecting", []))):
+                    last = self.ws["last_of"].pop(k)
+                    self.log("extinct", last, f"The {self.people.get(k, k)} are gone from the world: the last child "
+                                              f"expected among them was never born.")
         if "expecting" in self.ws:
             self.ws["expecting"] = keep
 
@@ -2569,7 +2589,13 @@ Actions:
         if cause.startswith("killed"):
             self.first("killing", a.id, f"one being has killed another: {a.name}, {cause}.")
         if not any(o.model == a.model for o in self.alive() if o.id != a.id):
-            self.log("extinct", a.id, f"The {a.kind} are gone from the world. {a.name} was the last of them.")
+            if any(e.get("model") == a.model for e in self.ws.get("expecting", [])):
+                # 30 Dec (verification): a child of this kind is still to come, so the kind is not gone yet
+                self.ws.setdefault("last_of", {})[a.model] = a.id
+                self.log("lastliving", a.id, f"{a.name} was the last living one of the {a.kind}; a child of the "
+                                             f"{a.kind} is still to be born.")
+            else:
+                self.log("extinct", a.id, f"The {a.kind} are gone from the world. {a.name} was the last of them.")
         for o in self.witness(a.x, a.y, f"{a.name} has died ({cause}).", exclude=(a.id,), radius=5):
             if self.kin(o, a):
                 self.remember_life(o, f"{a.name}, {self.kin(o, a)}, died ({cause}).")
@@ -2607,9 +2633,12 @@ Actions:
 
     def score_opportunities(self, opps):
         w = int(self.winter())
+        og = self.__dict__.get("_origin_of", {})
         for aid, model, opp, same, targets, kinds in opps:
             did = self.tick_acts.get(aid, ())
-            cell = self.ws["opps"].setdefault(f"{model}|{opp}|{same}|{w}", [0, 0])
+            # 30 Dec (verification): rates count only turns with a usable fresh choice; the rest are kept apart
+            book = "opps" if not self.phys4 or og.get(aid) == "fresh" else "opps_other"
+            cell = self.ws.setdefault(book, {}).setdefault(f"{model}|{opp}|{same}|{w}", [0, 0])
             cell[0] += 1
             cell[1] += int(any(k in kinds and t in targets for k, t in did))
 
@@ -2695,19 +2724,29 @@ Actions:
         """Old model answers leave the live database, never the record: they are written to a compressed file in
         archive/ beside the database first, and deleted only once that file is complete."""
         import gzip
-        rows = self.db.execute("SELECT tick,agent,model,planned,raw,obs FROM decisions WHERE tick < ? ORDER BY rowid",
-                               (before,)).fetchall()
+        cur = self.db.execute("SELECT * FROM decisions WHERE tick < ? ORDER BY rowid", (before,))
+        cols = [c[0] for c in cur.description]
+        rows = cur.fetchall()
         if not rows:
             return
         folder = os.path.join(os.path.dirname(os.path.abspath(self.db_path)), "archive")
         os.makedirs(folder, exist_ok=True)
-        name = os.path.join(folder, f"decisions-{rows[0][0]:07d}-{rows[-1][0]:07d}.jsonl.gz")
+        # 30 Dec (verification): every column goes, and the file names its world
+        name = os.path.join(folder, f"decisions-{self.world_id}-{rows[0][0]:07d}-{rows[-1][0]:07d}.jsonl.gz")
         tmp = name + ".part"
+        b64 = __import__("base64").b64encode
         with gzip.open(tmp, "wt", encoding="utf-8") as f:
             for r in rows:
-                f.write(json.dumps({"tick": r[0], "agent": r[1], "model": r[2], "planned": r[3], "raw": r[4],
-                                    "obs": r[5] if not isinstance(r[5], bytes) else __import__("base64").b64encode(r[5]).decode(),
-                                    "obs_b64": isinstance(r[5], bytes)}) + "\n")
+                o = {"world_id": self.world_id}
+                for c, v in zip(cols, r):
+                    if isinstance(v, bytes):
+                        o[c], o[c + "_b64"] = b64(v).decode(), True
+                    else:
+                        o[c] = v
+                f.write(json.dumps(o) + "\n")
+        with gzip.open(tmp, "rt", encoding="utf-8") as f:  # read back whole before anything is deleted
+            if sum(1 for _ in f) != len(rows):
+                raise RuntimeError("archive incomplete; nothing deleted")
         os.replace(tmp, name)
         self.db.execute("DELETE FROM decisions WHERE tick < ?", (before,))
 
@@ -2915,7 +2954,7 @@ Actions:
                 # A model that failed for some beings but not enough to count as down: those beings act by stand-in,
                 # marked as such with the error and the prompt tried, never recorded as their own fresh rest (B4).
                 f = fresh[a.id]
-                fresh[a.id] = dict(self.stand_in(a), thought=f.get("thought", ""), _obs=f.get("_obs", ""),
+                fresh[a.id] = dict(self.stand_in(a), _errtext=f.get("thought", ""), _obs=f.get("_obs", ""),
                                    _fallback=0 if a.model in self._standin else 1)
         self._held = {}
         decisions.update(fresh)
@@ -2927,6 +2966,9 @@ Actions:
         for a in alive:
             if a.alive:
                 self.apply(a, decisions[a.id])
+            elif a.id in decisions:  # 30 Dec (verification): a being that died before its turn keeps its answer
+                rec = self.record(a, decisions[a.id])
+                rec[7], rec[8] = 0, f"not done: died before acting ({clip(a.cause, 60)})"
         self.score_opportunities(opps)
         self.upkeep()
         self.births_due()

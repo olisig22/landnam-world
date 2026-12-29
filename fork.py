@@ -93,7 +93,16 @@ def main():
            "fork_reset": json.dumps(reset)}
     dst.executemany("INSERT OR REPLACE INTO meta VALUES(?,?)", [(k, str(v)) for k, v in rec.items()])
     # A copy has a budget of its own: what the parent spent today does not count against it.
-    dst.execute("DELETE FROM meta WHERE k IN ('day','day_calls','day_tokens','day_cost')")
+    dst.execute("DELETE FROM meta WHERE k IN ('day','day_calls','day_tokens','day_cost','recent_costs')")
+    # 30 Dec (verification): a copy is a new world. It gets its own id, linked to its parent's, so it can never pass
+    # for the world it came from.
+    if dst.execute("SELECT name FROM sqlite_master WHERE name='manifest'").fetchone():
+        import uuid
+        old = dst.execute("SELECT v FROM manifest WHERE k='world_id'").fetchone()
+        dst.execute("INSERT OR REPLACE INTO manifest VALUES('parent_world_id', ?)", (old[0] if old else "",))
+        dst.execute("INSERT OR REPLACE INTO manifest VALUES('parent_tick', ?)", (str(tick),))
+        dst.execute("INSERT OR REPLACE INTO manifest VALUES('world_id', ?)", (uuid.uuid4().hex[:16],))
+        dst.execute("DELETE FROM meta WHERE k='world_id'")
     what = "; ".join(f"{k}: {v[0]!r} -> {v[1]!r}" for k, v in change.items()) or "nothing"
     text = (f"INTERVENTION: this world is a copy of {rec['fork_parent']} at turn {tick}, made {when}"
             + (f" ({a.note})" if a.note else "") + f". Settings changed: {what}.")

@@ -34,7 +34,7 @@ def scrub(obj, _keys_kept=("name", "model", "mind", "kind", "look", "id")):
     """Every string inside a JSON-like object, except plain identifiers."""
     if isinstance(obj, str):
         return clean(obj)
-    if isinstance(obj, list):
+    if isinstance(obj, (list, tuple)):  # 30 Dec (verification): rows from SQLite are tuples (news, milestones, saga)
         return [scrub(v) for v in obj]
     if isinstance(obj, dict):
         return {k: (v if k in _keys_kept and isinstance(v, str) and not _SEVERE.search(v) else scrub(v))

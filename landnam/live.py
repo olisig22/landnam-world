@@ -34,7 +34,7 @@ def state(dbpath):
         "name": meta.get("name", "Landnám"), "tick": tick, "version": meta.get("version", ""), "tell_traits": meta.get("tell_traits", "1") != "0",
         "mode": meta.get("mode", "world"), "year_length": int(meta.get("year_length", 120)),
         "winter_length": int(meta.get("winter_length", 30)), "prompt_hash": meta.get("prompt_hash", ""),
-        "world_id": meta.get("world_id", ""), "code": meta.get("code", ""),
+        "world_id": meta.get("world_id", ""), "code": meta.get("code", ""), "config_hash": meta.get("config_hash", ""),
         "heartbeat": int(meta.get("heartbeat", 0)), "status": meta.get("status", ""), "now": int(time.time()),
         "tick_seconds": float(meta.get("tick_seconds", 30)),
         "models": json.loads(meta.get("models", "{}")), "usage": json.loads(meta.get("usage", "{}")),

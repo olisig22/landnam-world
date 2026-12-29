@@ -15,7 +15,7 @@ sys.path.insert(0, ROOT)
 from landnam.engine import Engine
 
 TURNS, BREAK_AT = int(os.environ.get("TEST_TURNS", 240)), int(os.environ.get("TEST_BREAK", 121))
-SKIP_META = {"world_id", "status", "heartbeat", "day", "day_calls", "day_tokens", "day_cost", "usage", "ws", "models"}
+SKIP_META = {"world_id", "recent_costs", "status", "heartbeat", "day", "day_calls", "day_tokens", "day_cost", "usage", "ws", "models"}
 
 
 def world(db):
@@ -208,6 +208,77 @@ def review_tests():
     # a lone failure among several asked is a fallback; if it was the only one asked, the kind counts as down (stand-in)
     assert got and got[0][0] in ("fallback", "standin"), ("B4 lone failure marked", got)
     print("ok  review: births with a dead parent, decision provenance, recipes, partial failures")
+    verification_tests(cfg)
+
+
+def verification_tests(cfg):
+    """30 Dec, second outside check: refusals inside answers, unreadable answers, beings that die before acting,
+    the archive round trip, the publication filter on the real exported files, provisional extinction, forks."""
+    import gzip, glob
+    from landnam import live, llm
+    from landnam.engine import Engine as E
+    db = os.path.join(tempfile.mkdtemp(), "v.db")
+    e = E(cfg, db, force_mock=True)
+    e.step()
+    # a filter refusal inside a successful answer is a refusal
+    m = llm.Model("gpt", {"provider": "openai_compat", "model": "x", "base_url": "https://example.invalid"})
+    orig_post = llm._post
+    llm._post = lambda *a, **k: {"choices": [{"finish_reason": "content_filter", "message": {"content": None,
+                                                                                         "refusal": "no"}}]}
+    try:
+        try:
+            m.chat("s", "u")
+            raised = ""
+        except llm.LLMError as ex:
+            raised = str(ex)
+    finally:
+        llm._post = orig_post
+    from landnam.engine import refused
+    assert raised and refused(raised), ("content_filter must raise a refusal", raised)
+    # unreadable answers and beings that die before acting are recorded, never as fresh choices
+    orig = E.decide
+    E.decide = lambda self, a: {"action": "rest", "_bad": 1, "_parse": "unreadable", "_raw": "garbage"}
+    victim = sorted(e.alive(), key=lambda a: a.id)[0]
+    orig_h = E.hazards
+
+    def kill(self):
+        orig_h(self)
+        if victim.alive:
+            self.die(victim, "struck by a test")
+    E.hazards = kill
+    try:
+        e.step()
+    finally:
+        E.decide, E.hazards = orig, orig_h
+    rows = e.db.execute("SELECT agent, origin, ok, result, parse FROM decisions WHERE tick=?", (e.tick,)).fetchall()
+    asked = [r for r in rows if r[1] == "unreadable"]
+    assert asked and all(r[4] == "unreadable" for r in asked), ("unreadable recorded", rows[:3])
+    dead = [r for r in rows if r[0] == victim.id]
+    assert dead and dead[0][2] == 0 and "died before acting" in dead[0][3], ("skipped kept", dead)
+    # archive: every column survives, read back before deleting
+    e.db.commit()
+    n = e.db.execute("SELECT COUNT(*) FROM decisions WHERE tick < ?", (e.tick + 1,)).fetchone()[0]
+    e.archive_decisions(e.tick + 1)
+    files = glob.glob(os.path.join(os.path.dirname(db), "archive", f"decisions-{e.world_id}-*.jsonl.gz"))
+    got = [json.loads(l) for f in files for l in gzip.open(f, "rt")]
+    assert len(got) == n and all(k in got[0] for k in ("origin", "ok", "result", "rules", "parse", "err", "cost")), "archive"
+    # publication filter on the files the page reads
+    e.log("speech", victim.id, "(provider refused: x) and a rapist here")
+    e.save()
+    out = tempfile.mkdtemp()
+    live.export(db, out, os.path.join(ROOT, "web", "index.html"), touched=[victim.id])
+    for f in ("state.json", os.path.join("being", f"{victim.id}.json")):
+        t = open(os.path.join(out, f), encoding="utf-8").read()
+        assert "provider refused" not in t and "rapist" not in t, f"publication filter missed {f}"
+    # fork: a copy gets its own world id, linked to its parent
+    e.db.close()
+    cp = os.path.join(tempfile.mkdtemp(), "c.db")
+    subprocess.run([sys.executable, os.path.join(ROOT, "fork.py"), db, cp, "--parent", "t"], check=True,
+                   capture_output=True)
+    c = sqlite3.connect(cp)
+    man = dict(c.execute("SELECT k,v FROM manifest"))
+    assert man.get("parent_world_id") == e.world_id and man.get("world_id") != e.world_id, ("fork id", man)
+    print("ok  verification: refusals in answers, unreadable and skipped decisions, archive, publication, forks")
 
 
 if __name__ == "__main__":

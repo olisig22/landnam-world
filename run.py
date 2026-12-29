@@ -11,6 +11,7 @@ midnight UTC when the daily budget is used up, and keeps rolling yearly backups 
 import argparse
 import datetime
 import glob
+import json
 import os
 import sqlite3
 import sys
@@ -116,13 +117,23 @@ day_cost = float(meta("day_cost", 0) or 0)
 if day != today():
     day, day_calls, day_tokens, day_cost = today(), 0, 0, 0.0
 done, wait, crashes, outage_since = 0, 60, 0, 0
-turn_cost, recent_costs = 0.0, []
+recent_costs = json.loads(meta("recent_costs", "[]") or "[]")  # 30 Dec: kept across restarts
+turn_cost = max(recent_costs, default=0.0)
 print(f"Landnám {eng.cfg.get('world', {}).get('name', '')}: turn {eng.tick}, year {eng.year()}, "
       f"{len(eng.alive())} alive. Mode {eng.mode}.", flush=True)
 try:
     while not args.ticks or done < args.ticks:
         if day != today():
             day, day_calls, day_tokens, day_cost = today(), 0, 0, 0.0
+        start_at = str(sim.get("start_at", "") or "")
+        if start_at and eng.tick == 0 and not args.mock:  # stand-in test runs do not wait
+            # 30 Dec (verification): a new world takes its first turn at its set time, not when the server starts it
+            t0 = datetime.datetime.fromisoformat(start_at.replace("Z", "+00:00")).timestamp()
+            if time.time() < t0:
+                eng.set_status("The world starts at " + time.strftime("%H:%M UTC on %d %B %Y", time.gmtime(t0)) + ".")
+                publish()
+                time.sleep(max(1, min(30, t0 - time.time())))
+                continue
         if os.path.exists(halt_file):
             eng.set_status("The world has stopped itself and waits for its keeper: " + open(halt_file).read().strip()[:200])
             publish()
@@ -153,9 +164,10 @@ try:
             c1, k1 = usage_now()
             spent = cost_now() - d0
             day_calls, day_tokens, day_cost = day_calls + c1 - c0, day_tokens + k1 - k0, day_cost + spent
-            recent_costs.append(spent)
+            recent_costs.append(round(spent, 6))
             del recent_costs[:-20]
             turn_cost = max(recent_costs)
+            set_meta(recent_costs=json.dumps(recent_costs))
             set_meta(day=day, day_calls=day_calls, day_tokens=day_tokens, day_cost=round(day_cost, 4))
         try:
             eng.step()

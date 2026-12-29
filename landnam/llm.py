@@ -118,6 +118,8 @@ class Model:
         self.tokens_out += u.get("output_tokens", 0) or 0
         if u:
             self._note((u.get("input_tokens", 0) or 0) + read + wrote, read, wrote, u.get("output_tokens", 0) or 0)
+        if d.get("stop_reason") == "refusal":
+            raise LLMError(f"{self.key}: content_filter: refusal")
         return "".join(b.get("text", "") for b in d.get("content", []) if b.get("type") == "text")
 
     def _openai(self, system, user):
@@ -146,6 +148,9 @@ class Model:
             self._note(u.get("prompt_tokens", 0) or 0, hit, 0, u.get("completion_tokens", 0) or 0)
         c = d["choices"][0]
         m = c.get("message") or {}
+        # 30 Dec (verification): a filter's refusal inside a successful answer is a refusal, not an empty choice
+        if c.get("finish_reason") == "content_filter" or (m.get("refusal") and not (m.get("content") or "").strip()):
+            raise LLMError(f"{self.key}: content_filter: {str(m.get('refusal') or c.get('finish_reason'))[:200]}")
         if c.get("finish_reason") == "length":
             self.cut_short = getattr(self, "cut_short", 0) + 1
         text = m.get("content") or ""

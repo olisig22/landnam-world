@@ -80,7 +80,7 @@ with gzip.open(args.out, "wt", encoding="utf-8") as f:
             w({"type": kind, **{r[0]: r[1] for r in rows("SELECT k, v FROM manifest")}})
     if "settings_log" in tables:
         for r in rows("SELECT * FROM settings_log ORDER BY rowid"):
-            w({"type": "settings", **{k: maybe_json(r[k]) if k == "config" else r[k] for k in r.keys()}})
+            w({"type": "settings", **{k: scrub(maybe_json(r[k])) if k == "config" else r[k] for k in r.keys()}})
     if "learned" in tables:
         for r in rows("SELECT * FROM learned ORDER BY rowid"):
             w({"type": "learned", **{k: r[k] for k in r.keys()}})
