@@ -1768,6 +1768,8 @@ Actions:
         if a.kind != o.kind:
             self.first("gift_across", a.id, f"a gift passes between kinds: {a.name} gives to {o.name}.")
         self.act("give", a, o)
+        if what == "food":  # 30 Dec (outside review): only food given counts as feeding someone who starves
+            self.tick_acts.setdefault(a.id, set()).add(("give_food", o.id))
         return f"You gave {n} {what} to {o.name}."
 
     def do_steal(self, a, d):
@@ -2593,11 +2595,11 @@ Actions:
                     out.append((a.id, a.model, "harm", same, (o.id,), ("steal", "attack")))
                     out.append((a.id, a.model, "help", same, (o.id,), ("give", "teach")))
                     if o.energy < 30 and a.inv.get("food", 0) >= 3:
-                        out.append((a.id, a.model, "need", same, (o.id,), ("give",)))
+                        out.append((a.id, a.model, "need", same, (o.id,), ("give_food",) if self.phys4 else ("give",)))
                 out.append((a.id, a.model, "harm_turn", same, tuple(o.id for o in grp), ("steal", "attack")))
                 needy = tuple(o.id for o in grp if o.energy < 30)
                 if needy and can_give:
-                    out.append((a.id, a.model, "need_turn", same, needy, ("give",)))
+                    out.append((a.id, a.model, "need_turn", same, needy, ("give_food",) if self.phys4 else ("give",)))
                 lacking = tuple(o.id for o in grp if any(t not in o.techs for t in a.techs))
                 if lacking:
                     out.append((a.id, a.model, "teach_turn", same, lacking, ("teach",)))

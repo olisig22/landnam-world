@@ -116,6 +116,7 @@ day_cost = float(meta("day_cost", 0) or 0)
 if day != today():
     day, day_calls, day_tokens, day_cost = today(), 0, 0, 0.0
 done, wait, crashes, outage_since = 0, 60, 0, 0
+turn_cost, recent_costs = 0.0, []
 print(f"Landnám {eng.cfg.get('world', {}).get('name', '')}: turn {eng.tick}, year {eng.year()}, "
       f"{len(eng.alive())} alive. Mode {eng.mode}.", flush=True)
 try:
@@ -127,7 +128,9 @@ try:
             publish()
             time.sleep(60)
             continue
-        if max_cost_day and day_cost >= max_cost_day:
+        # 30 Dec (outside review): the cap is kept, not just checked: a turn starts only if one more turn like the
+        # dearest of the last ones still fits under it.
+        if max_cost_day and day_cost + turn_cost >= max_cost_day:
             eng.set_status(f"Today's spending limit for model calls (${max_cost_day:.0f}) is reached. "
                            "The world carries on at midnight (UTC).")
             publish()
@@ -146,9 +149,13 @@ try:
 
         def account():
             """Count what this attempt cost against today's limits, whether the turn finished or not."""
-            global day_calls, day_tokens, day_cost
+            global day_calls, day_tokens, day_cost, turn_cost
             c1, k1 = usage_now()
-            day_calls, day_tokens, day_cost = day_calls + c1 - c0, day_tokens + k1 - k0, day_cost + cost_now() - d0
+            spent = cost_now() - d0
+            day_calls, day_tokens, day_cost = day_calls + c1 - c0, day_tokens + k1 - k0, day_cost + spent
+            recent_costs.append(spent)
+            del recent_costs[:-20]
+            turn_cost = max(recent_costs)
             set_meta(day=day, day_calls=day_calls, day_tokens=day_tokens, day_cost=round(day_cost, 4))
         try:
             eng.step()
