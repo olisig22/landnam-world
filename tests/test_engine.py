@@ -15,7 +15,7 @@ sys.path.insert(0, ROOT)
 from landnam.engine import Engine
 
 TURNS, BREAK_AT = int(os.environ.get("TEST_TURNS", 240)), int(os.environ.get("TEST_BREAK", 121))
-SKIP_META = {"status", "heartbeat", "day", "day_calls", "day_tokens", "day_cost", "usage", "ws", "models"}
+SKIP_META = {"world_id", "status", "heartbeat", "day", "day_calls", "day_tokens", "day_cost", "usage", "ws", "models"}
 
 
 def world(db):
@@ -123,9 +123,97 @@ def refusal_test():
     print("ok  refusals: a filtered prompt is told apart from an outage")
 
 
+def review_tests():
+    """30 Dec outside review: B1 births with a dead parent, B2 per-decision provenance, B3 recipes, B4 partial failures."""
+    from landnam.engine import Outage
+    cfg = tomllib.load(open(os.path.join(ROOT, "deploy/config.side.toml"), "rb"))
+    db = os.path.join(tempfile.mkdtemp(), "r.db")
+    e = Engine(cfg, db, force_mock=True)
+    for _ in range(3):
+        e.step()
+    al = sorted(e.alive(), key=lambda a: a.id)
+    p = al[:6]
+    due = e.tick + 3
+    e.ws.setdefault("expecting", [])
+    for x, y in ((p[0], p[1]), (p[2], p[3]), (p[4], p[5])):
+        e.ws["expecting"].append({"due": due, "a": x.id, "o": y.id, "model": x.model, "name": "", "creed": "",
+                                  "traits": dict(x.traits), "techs": []})
+    names = [(x.name, y.name) for x, y in ((p[0], p[1]), (p[2], p[3]), (p[4], p[5]))]
+    for v in (p[3], p[4], p[5]):
+        e.die(v, "test")
+    e.save()
+    e.db.close()
+    e = Engine(cfg, db, force_mock=True)  # across a restart, as in the world
+    while e.tick < due:
+        e.step()
+    ev = [t for (t,) in e.db.execute("SELECT text FROM events WHERE kind IN ('birth','lost')")]
+    born = lambda n: any(f"born to {n[0]} and {n[1]}" in t for t in ev)
+    assert born(names[0]) and born(names[1]), ("B1: a child with one living parent must be born", names, ev[-5:])
+    assert not born(names[2]) and any(f"{names[2][0]} and {names[2][1]} were expecting was never born" in t for t in ev), "B1 lost"
+    # B2: every decision says how it came about, under which rules, and whether it worked
+    rows = e.db.execute("SELECT origin, ok, rules FROM decisions").fetchall()
+    ph = e.db.execute("SELECT v FROM meta WHERE k='prompt_hash'").fetchone()[0]
+    assert rows and all(r[0] in ("fresh", "plan", "habit", "standin", "fallback", "refused") for r in rows), "B2 origin"
+    assert all(r[1] in (0, 1) for r in rows), "B2 ok"
+    assert all(r[2] == ph for r in rows if r[0] == "fresh"), "B2 rules hash"
+    assert e.db.execute(f"SELECT COUNT(*) FROM meta WHERE k='rules_{ph}'").fetchone()[0] == 1, "B2 rules text stored"
+    assert e.db.execute("SELECT v FROM manifest WHERE k='world_id'").fetchone(), "B2 manifest"
+    # B3: a way of making cannot be adopted by watching, nor had again by naming it
+    a, b = sorted(e.alive(), key=lambda x: x.id)[:2]
+    b.x, b.y = a.x, a.y
+    tid = max(e.techs, default=0) + 1000
+    e.techs[tid] = {"id": tid, "name": "testpaste", "idea": "x", "effect": "none", "level": 0, "inventor": a.id,
+                    "tick": e.tick, "recipe": "r1", "how": "mix a with b"}
+    a.techs.append(tid)
+    e._ok = True
+    e.do_adopt(b, {"what": "testpaste"})
+    assert not e._ok and tid not in b.techs, "B3 adopt"
+    a.techs.remove(tid)
+    e._ok = True
+    e.do_invent(b, {"name": "testpaste", "idea": "singing"})
+    assert not e._ok and tid not in b.techs, "B3 invent"
+    # B4: one busy answer from the graphics card rests the whole turn; a lone failure is a marked stand-in
+    local = next((k for k in e.models if any(x.model == k for x in e.alive())), None)
+    orig = Engine.decide
+    first = {"done": False}
+
+    def busy(self, being):
+        if being.model == local and not first["done"]:
+            first["done"] = True
+            return {"action": "rest", "thought": "(model error: gpu busy)", "_err": 1}
+        return orig(self, being)
+    Engine.decide = busy
+    t0 = e.tick
+    try:
+        e.step()
+        raised = False
+    except Outage:
+        raised = True
+    finally:
+        Engine.decide = orig
+    assert raised and e.tick == t0, "B4: gpu busy must rest the turn"
+    e.step()
+
+    def flaky(self, being):
+        if being.model == local and not first.get("flaky"):
+            first["flaky"] = True
+            return {"action": "rest", "thought": "(model error: timeout)", "_err": 1, "_obs": "tried"}
+        return orig(self, being)
+    Engine.decide = flaky
+    try:
+        e.step()
+    finally:
+        Engine.decide = orig
+    got = e.db.execute("SELECT origin, err FROM decisions WHERE tick=? AND err LIKE '%timeout%'", (e.tick,)).fetchall()
+    # a lone failure among several asked is a fallback; if it was the only one asked, the kind counts as down (stand-in)
+    assert got and got[0][0] in ("fallback", "standin"), ("B4 lone failure marked", got)
+    print("ok  review: births with a dead parent, decision provenance, recipes, partial failures")
+
+
 if __name__ == "__main__":
     year_test()
     refusal_test()
+    review_tests()
     for c in sys.argv[1:] or ["config.toml"]:
         direct(c)
         through_run_py(c)

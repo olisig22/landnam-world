@@ -88,6 +88,11 @@ IMPORTANCE = {"milestone": 3, "extinct": 3, "intervention": 3, "era": 3, "drough
               "birth": 2, "death": 2, "invent": 2, "tribe": 2, "discover": 2, "arrive": 2, "season": 2,
               "promise": 2, "adopt": 2}
 
+DECISION_COLS = (("origin", "TEXT"), ("ok", "INT"), ("result", "TEXT"), ("rules", "TEXT"), ("tin", "INT"),
+                 ("tcached", "INT"), ("tout", "INT"), ("cost", "REAL"), ("err", "TEXT"))
+DECISION_INSERT = ("INSERT INTO decisions(tick,agent,model,planned,raw,obs," + ",".join(c for c, _ in DECISION_COLS)
+                   + ") VALUES(" + ",".join("?" * (6 + len(DECISION_COLS))) + ")")
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS tiles(x INT, y INT, biome TEXT, food INT, wood INT, stone INT, ore INT,
@@ -105,7 +110,10 @@ CREATE TABLE IF NOT EXISTS attempts(id INTEGER PRIMARY KEY AUTOINCREMENT, tick I
 CREATE INDEX IF NOT EXISTS attempts_agent ON attempts(agent, a, b, how);
 CREATE TABLE IF NOT EXISTS learned(tick INT, agent INT, model TEXT, recipe TEXT, source TEXT, teacher INT);
 CREATE TABLE IF NOT EXISTS snapshots(tick INTEGER PRIMARY KEY, data TEXT);
-CREATE TABLE IF NOT EXISTS decisions(tick INT, agent INT, model TEXT, planned INT, raw TEXT, obs TEXT);
+CREATE TABLE IF NOT EXISTS decisions(tick INT, agent INT, model TEXT, planned INT, raw TEXT, obs TEXT,
+  origin TEXT, ok INT, result TEXT, rules TEXT, tin INT, tcached INT, tout INT, cost REAL, err TEXT);
+CREATE TABLE IF NOT EXISTS manifest(k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS settings_log(tick INT, at TEXT, engine TEXT, code TEXT, config_hash TEXT, config TEXT);
 CREATE INDEX IF NOT EXISTS dec_tick ON decisions(tick);
 CREATE TABLE IF NOT EXISTS stats(tick INTEGER PRIMARY KEY, data TEXT);
 CREATE INDEX IF NOT EXISTS ev_actor ON events(actor);
@@ -229,6 +237,10 @@ class Engine:
         for table, col in (("tiles", "upd"), ("agents", "died"), ("tiles", "seen"), ("events", "imp")):
             if col not in [r[1] for r in self.db.execute(f"PRAGMA table_info({table})")]:
                 self.db.execute(f"ALTER TABLE {table} ADD COLUMN {col} INT DEFAULT 0")
+        have = [r[1] for r in self.db.execute("PRAGMA table_info(decisions)")]
+        for col, typ in DECISION_COLS:  # 30 Dec (outside review B2): each decision carries its own provenance
+            if col not in have:
+                self.db.execute(f"ALTER TABLE decisions ADD COLUMN {col} {typ}")
         self.db.executescript("CREATE INDEX IF NOT EXISTS tiles_upd ON tiles(upd);"
                               "CREATE INDEX IF NOT EXISTS agents_died ON agents(alive, died);")
         self.tiles, self.dirty = {}, set()
@@ -342,8 +354,10 @@ class Engine:
         self._rules = self.out(self.system_prompt() + self._legend())
         self._load()
         # which engine and which exact rule text this world ran with, so every decision can be traced to its prompt
+        self.rules_hash = hashlib.sha1(self._rules.encode()).hexdigest()[:12]
         self.db.execute("INSERT OR REPLACE INTO meta VALUES('rules_' || ?, ?)",
-                        (hashlib.sha1(self._rules.encode()).hexdigest()[:12], json.dumps({"engine": self.version, "rules": self._rules})))
+                        (self.rules_hash, json.dumps({"engine": self.version, "rules": self._rules})))
+        self.manifest()
         self.db.commit()
         self.mats = {m["name"]: m for m in self.craft.base.values()}  # every material by the name it goes by
         self.mats.update({m["name"]: m for m in self.ws.setdefault("made", {}).values()})
@@ -464,6 +478,29 @@ class Engine:
             if p["status"] == "open":
                 self.promises[p["id"]] = p
 
+    def manifest(self):
+        """30 Dec (outside review B2, B5): an identity the world keeps for life, written once, and a log of every
+        settings change (never overwritten), so each turn can be traced to the engine, code and settings it ran with."""
+        import uuid, datetime
+        code = hashlib.sha1()
+        here = os.path.dirname(os.path.abspath(__file__))
+        for f in sorted(os.listdir(here)):
+            if f.endswith(".py"):
+                code.update(f.encode() + open(os.path.join(here, f), "rb").read())
+        self.code_hash = code.hexdigest()[:12]
+        now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.db.executemany("INSERT OR IGNORE INTO manifest VALUES(?,?)",
+                            [("world_id", uuid.uuid4().hex[:16]), ("created", now), ("engine", self.version),
+                             ("code", self.code_hash), ("seed", str(self.seed)),
+                             ("name", self.cfg.get("world", {}).get("name", "Landnám"))])
+        self.world_id = self.db.execute("SELECT v FROM manifest WHERE k='world_id'").fetchone()[0]
+        conf = json.dumps(self.cfg, sort_keys=True, default=str)
+        ch = hashlib.sha1(conf.encode()).hexdigest()[:12]
+        last = self.db.execute("SELECT engine,code,config_hash FROM settings_log ORDER BY rowid DESC LIMIT 1").fetchone()
+        if last != (self.version, self.code_hash, ch):
+            self.db.execute("INSERT INTO settings_log VALUES(?,?,?,?,?,?)",
+                            (self.tick, now, self.version, self.code_hash, ch, conf))
+
     def save(self):
         db = self.db
         db.executemany("INSERT INTO tiles(x,y,biome,food,wood,stone,ore,relic,structure,owner,text,cap,stock,upd,seen)"
@@ -498,7 +535,7 @@ class Engine:
                 separators=(",", ":"))))
         db.executemany("INSERT INTO acts(tick,kind,actor,target,actor_model,target_model,same_kind,"
                        "same_tribe,kin) VALUES(?,?,?,?,?,?,?,?,?)", self.new_acts)
-        db.executemany("INSERT INTO decisions VALUES(?,?,?,?,?,?)", self.new_decisions)
+        db.executemany(DECISION_INSERT, [tuple(r) for r in self.new_decisions])
         self.new_decisions = []
         alive = self.alive()
         pop = {}
@@ -525,7 +562,7 @@ class Engine:
                      ("year_length", self.Y()), ("winter_length", int(self.s("winter_length", 30))),
                      ("mode", self.mode), ("version", self.version), ("tell_traits", int(not self.s("neutral_text", False) or bool(self.s("tell_traits", False)))), ("heartbeat", int(__import__("time").time())),
                      ("status", ""), ("tick_seconds", self.s("tick_seconds", 30)),
-                     ("prompt_hash", hashlib.sha1(self.system_prompt().encode()).hexdigest()[:12]),
+                     ("prompt_hash", self.rules_hash), ("world_id", self.world_id), ("code", self.code_hash),
                      ("config", json.dumps({k: v for k, v in self.cfg.items()}, default=str))):
             db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", (k, str(v)))
         db.commit()
@@ -1262,7 +1299,7 @@ Actions:
         if sh:
             _, dx, dy = min(sh)
             shelter_dir = ("e" if dx > 0 else "w") if abs(dx) >= abs(dy) else ("s" if dy > 0 else "n")
-        customs = [t["name"] for o in near for i in o.techs if (t := self.techs.get(i)) and t["effect"] == "none"
+        customs = [t["name"] for o in near for i in o.techs if (t := self.techs.get(i)) and self.is_custom(i)
                    and i not in a.techs]
         ctx = {"customs": customs, "a": a, "here": here, "near": near, "tick": self.tick, "proposals": proposals,
                "tech_names": tech_names, "mats": set(self.mats) if self.discovery else set(),
@@ -1287,7 +1324,7 @@ Actions:
         if trim:
             self.bump(a.model, "trimmed")
         try:
-            raw = self.client(a).chat(self._rules, self.out(self.identity(a) + "\n\n" + user), ctx)
+            raw = cl.chat(self._rules, self.out(self.identity(a) + "\n\n" + user), ctx)
         except Exception as e:
             if refused(e):
                 # 29 Dec (gate test): the provider's own filter turned down this one being's prompt ("I'm sorry, I
@@ -1300,11 +1337,13 @@ Actions:
                 d = dict(self.stand_in(a), _refused=1, thought=f"(provider refused: {clip(e, 200)})")
                 d["_obs"] = pack(self.out(self.identity(a) + "\n\n" + user))  # kept, so a refusal can be traced
                 return d
-            return {"action": "rest", "thought": f"(model error: {clip(e, 260)})", "_err": 1}
+            return {"action": "rest", "thought": f"(model error: {clip(e, 260)})", "_err": 1,
+                    "_obs": pack(self.out(self.identity(a) + "\n\n" + user))}  # the prompt that was tried is kept
         d = parse_json(raw)
         if d is None:  # fallback is a single rest, recorded as a data-quality event; never re-asked
             d = {"action": "rest", "_bad": 1}
         self.back(d)
+        d["_usage"] = getattr(cl, "last_usage", lambda: None)()
         full = self.s("log_full", False)  # 3.5: everything the being was told and everything it said, for review
         d["_raw"] = str(raw)[:20000 if full else 2000]
         if full:
@@ -1447,9 +1486,16 @@ Actions:
             self.bump(a.model, "unparsed")
         if d.get("_cut"):
             self.bump(a.model, "cut")  # answer hit the token limit; the action was recovered from what was whole
-        self.new_decisions.append((self.tick, a.id, a.mind or a.model, 2 if d.get("_standin") else int(bool(d.get("_plan"))),
-                                   d.get("_raw") or json.dumps({k: v for k, v in d.items() if not k.startswith("_")}),
-                                   d.get("_obs", "")))
+        origin = ("refused" if d.get("_refused") else "fallback" if d.get("_fallback") else "standin" if d.get("_standin")
+                  else "habit" if d.get("_habit") else "plan" if d.get("_plan") else "fresh")
+        u = d.get("_usage") or {}
+        err = d.get("thought", "") if origin in ("refused", "fallback", "standin") else ""
+        rec = [self.tick, a.id, a.mind or a.model,
+               2 if d.get("_standin") else 3 if d.get("_habit") else int(bool(d.get("_plan"))),
+               d.get("_raw") or json.dumps({k: v for k, v in d.items() if not k.startswith("_")}), d.get("_obs", ""),
+               origin, None, None, self.rules_hash if origin in ("fresh", "refused", "fallback") else None,
+               u.get("in"), u.get("cached"), u.get("out"), u.get("cost"), clip(err, 300) or None]
+        self.new_decisions.append(rec)
         if not d.get("_plan"):
             self.bump(a.model, "with_thought" if d.get("thought") else "no_thought")
         if d.get("thought"):
@@ -1494,6 +1540,7 @@ Actions:
         o = self.ws.setdefault("origin", {}).setdefault(a.model, {})
         o[origin] = o.get(origin, 0) + 1
         if fn is None:
+            rec[7], rec[8] = 0, "invalid action"
             self.bump(a.model, "invalid")
             self.tell(a, f"'{act}' is not something that can be done.", own=True)
             a.plan = None
@@ -1502,6 +1549,7 @@ Actions:
             msg = fn(a, d)
         except Exception as e:  # never let one odd reply stop the world
             msg = self.no(f"That did not work ({clip(e, 80)}).")
+        rec[7], rec[8] = int(self._ok), clip(msg or "", 200)
         if msg:
             self.tell(a, msg, own=True)
         if not self._ok:
@@ -2202,7 +2250,7 @@ Actions:
         if not tech:  # said aloud, perhaps, but never made: tell the being so, or it cannot put it right
             return self.no(f'Nothing called "{clip(d.get("what"), 40)}" has been created. A custom or idea exists only '
                            "once someone creates it with invent; speaking of it does not create it.")
-        if tech["effect"] != "none":
+        if tech["effect"] != "none" or tech.get("recipe"):
             return self.no("Only a custom or idea with no physical effect can be adopted by watching; the rest must be taught.")
         if tech["id"] in a.techs:
             return self.no("You already keep that.")
@@ -2280,6 +2328,9 @@ Actions:
         old = next((t for t in self.techs.values() if t["name"].lower() == name.lower()), None)
         if old and any(old["id"] in o.techs for o in self.alive()):
             return self.no(f"'{name}' already exists. Someone who knows it could teach you.")
+        if old and old.get("recipe"):  # 30 Dec (review B3): a way of making is found again only by working things
+            return self.no(f"'{name}' is a way of making something. It cannot be had by naming it; only by working "
+                           "things together, or by being taught.")
         level = self.bonus(a, eff) + 1 if eff != "none" else 0
         if old:  # lost knowledge, rediscovered
             eff, level = old["effect"], old["level"]
@@ -2426,6 +2477,8 @@ Actions:
                   for k in TRAITS}
         creed = " / ".join(c for c in (mine[3], theirs[3]) if c)
         techs = [t for t in set(a.techs) | set(o.techs) if self.rng.random() < 0.5]
+        if self.phys4:  # 30 Dec (outside review B3): know-how is never inherited; it is found or taught. Customs can be.
+            techs = [t for t in techs if self.is_custom(t)]
         wait = int(self.s("gestation", 0))
         if wait > 0:  # a child takes time to come (setting; 0 = born at once, as before 4.0)
             for p in (a, o):
@@ -2463,6 +2516,23 @@ Actions:
         self.witness(at.x, at.y, f"A child, {child.name}, is born to {a.name} and {o.name}.", exclude=(a.id, o.id))
         return f"You and {o.name} have a child: {child.name}."
 
+    def is_custom(self, tid):
+        """A custom or idea: no physical effect and not a way of making something."""
+        t = self.techs.get(tid)
+        return bool(t) and t["effect"] == "none" and not t.get("recipe")
+
+    def parent(self, i):
+        """A parent by id, alive or dead: the dead are kept in the database only, so load them for the moment."""
+        if i in self.agents:
+            return self.agents[i]
+        row = self.db.execute("SELECT data FROM agents WHERE id=?", (i,)).fetchone()
+        if not row:
+            return None
+        p = Agent(**json.loads(row[0]))
+        self.agents[p.id] = p  # saved and dropped again at the end of the turn (it is not alive)
+        self.touched.add(p.id)
+        return p
+
     def births_due(self):
         """Children whose time has come (setting gestation > 0). A child whose parents have both died is never born."""
         keep = []
@@ -2470,7 +2540,8 @@ Actions:
             if e["due"] > self.tick:
                 keep.append(e)
                 continue
-            a, o = self.agents.get(e["a"]), self.agents.get(e["o"])
+            # 30 Dec (review B1): a dead parent is no longer in memory; look it up, or the child silently vanished
+            a, o = self.parent(e["a"]), self.parent(e["o"])
             if a and o and (a.alive or o.alive):
                 self._born(a, o, e["model"], e["name"], e["creed"], e["traits"], e["techs"], delayed=True)
             elif a and o:
@@ -2816,6 +2887,12 @@ Actions:
         why_of = {k: next((fresh[a.id].get("thought", "") for a in need if a.model == k and fresh[a.id].get("_err")), "")
                   for k in down}
         hard = [k for k in down if "gpu busy" in why_of[k] or now - ds.setdefault(k, now) < grace]
+        # 30 Dec (outside review B4): one busy answer from the graphics card rests the whole turn, whatever the share,
+        # so no being of a local kind loses its turn while the others play on.
+        hard += [k for k in bad if k not in hard and any(fresh[a.id].get("_err") and "gpu busy" in
+                                                          fresh[a.id].get("thought", "") for a in need if a.model == k)]
+        why_of.update({k: next((fresh[a.id].get("thought", "") for a in need if a.model == k and fresh[a.id].get("_err")), "")
+                       for k in hard if k not in why_of})
         self._standin = [k for k in down if k not in hard]
         if hard:  # do not let beings lose a turn (and starve) because their mind was unreachable
             self._held = dict(decisions)
@@ -2823,8 +2900,12 @@ Actions:
             self.tick -= 1
             raise Outage(", ".join(hard) + " " + clip(why_of[hard[0]], 220))
         for a in need:
-            if a.model in self._standin and fresh[a.id].get("_err"):
-                fresh[a.id] = self.stand_in(a)
+            if fresh[a.id].get("_err"):
+                # A model that failed for some beings but not enough to count as down: those beings act by stand-in,
+                # marked as such with the error and the prompt tried, never recorded as their own fresh rest (B4).
+                f = fresh[a.id]
+                fresh[a.id] = dict(self.stand_in(a), thought=f.get("thought", ""), _obs=f.get("_obs", ""),
+                                   _fallback=0 if a.model in self._standin else 1)
         self._held = {}
         decisions.update(fresh)
         self.hazards()

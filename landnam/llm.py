@@ -9,6 +9,7 @@ import json
 import os
 import random
 import re
+import threading
 import urllib.error
 import urllib.request
 
@@ -55,10 +56,21 @@ class Model:
         self.price = (float(cfg.get("price_in", 0)), float(cfg.get("price_cached", 0)), float(cfg.get("price_out", 0)))
         self.tokens_in = 0
         self.tokens_out = 0
+        self._tl = threading.local()  # usage of the last call made on this thread, for the decision record
+
+    def _note(self, tin, cached, written, tout):
+        pin, pc, pout = self.price
+        cost = ((tin - cached - written) * pin + written * self.price_write + cached * pc + tout * pout) / 1e6
+        self._tl.last = {"in": tin, "cached": cached, "out": tout, "cost": round(cost, 7)}
+
+    def last_usage(self):
+        """Tokens and cost of the last call on this thread (None = the provider reported none)."""
+        return getattr(self._tl, "last", None)
 
     def chat(self, system, user, ctx=None):
         """Returns the raw text reply. ctx is only used by the mock provider."""
         self.calls += 1
+        self._tl.last = None
         if self.provider == "mock":
             return mock_reply(ctx, self.mock_style)
         last = None
@@ -104,6 +116,8 @@ class Model:
         self.tokens_written += wrote
         self.tokens_cached += read
         self.tokens_out += u.get("output_tokens", 0) or 0
+        if u:
+            self._note((u.get("input_tokens", 0) or 0) + read + wrote, read, wrote, u.get("output_tokens", 0) or 0)
         return "".join(b.get("text", "") for b in d.get("content", []) if b.get("type") == "text")
 
     def _openai(self, system, user):
@@ -125,8 +139,11 @@ class Model:
         self.max_in = max(self.max_in, u.get("prompt_tokens", 0) or 0)
         self.tokens_out += u.get("completion_tokens", 0) or 0
         # providers that cache a repeated prefix automatically report it in one of these fields
-        self.tokens_cached += ((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0) or 0) \
+        hit = ((u.get("prompt_tokens_details") or {}).get("cached_tokens", 0) or 0) \
             or (u.get("prompt_cache_hit_tokens", 0) or 0)
+        self.tokens_cached += hit
+        if u:
+            self._note(u.get("prompt_tokens", 0) or 0, hit, 0, u.get("completion_tokens", 0) or 0)
         c = d["choices"][0]
         m = c.get("message") or {}
         if c.get("finish_reason") == "length":
