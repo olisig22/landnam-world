@@ -2862,9 +2862,18 @@ Actions:
             for k, group in by.items():
                 urgent = lambda a: a.energy < 30 or a.hp < 15 or a.inbox != getattr(a, "th_inbox", -1)
                 group.sort(key=lambda a: (not urgent(a), getattr(a, "th_tick", -1), a.id))
+                if len(group) > budget > 1:
+                    # 30 Dec (outside review): one place each turn goes to whoever has waited longest, urgent or not,
+                    # so no being can be left to habit for ever while others are always in need.
+                    oldest = min(group, key=lambda a: (getattr(a, "th_tick", -1), a.id))
+                    if oldest not in group[:budget]:
+                        group.remove(oldest)
+                        group.insert(budget - 1, oldest)
                 need += group[:budget]
                 for a in group[budget:]:
                     decisions[a.id] = self.habit(a)
+                w = self.ws.setdefault("longest_wait", {})
+                w[k] = max(self.tick - getattr(a, "th_tick", self.tick) for a in group)
             for a in need:
                 a.th_tick, a.th_inbox = self.tick, a.inbox
         self._thinking, self._pending_firsts = True, []

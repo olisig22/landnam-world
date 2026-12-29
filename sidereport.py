@@ -17,11 +17,16 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--db", required=True)
 args = ap.parse_args()
 db = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True)
-meta = dict(db.execute("SELECT k,v FROM meta WHERE k IN ('tick','version','usage','ws','status','day_cost')"))
+meta = dict(db.execute("SELECT k,v FROM meta WHERE k IN ('tick','version','usage','ws','status','day_cost','prompt_hash')"))
 ws = json.loads(meta.get("ws", "{}"))
 usage = json.loads(meta.get("usage", "{}"))
 print(f"# Side world: engine {meta.get('version')}, turn {meta.get('tick')}\n")
 print(f"Status: {meta.get('status') or 'running'}\n")
+try:
+    man = dict(db.execute("SELECT k,v FROM manifest"))
+    print(f"World {man.get('world_id')}, engine {man.get('engine')}, code {man.get('code')}, rules {meta.get('prompt_hash', '')}\n")
+except sqlite3.Error:
+    pass
 alive = collections.Counter(json.loads(d)["model"] for (d,) in db.execute("SELECT data FROM agents WHERE alive=1"))
 print("## Per kind\n")
 print("| kind | alive | calls | cost $ | unparsed | invalid | failed | habit | planned |")
@@ -31,6 +36,8 @@ for k, u in usage.items():
     tot += u.get("cost", 0)
     print(f"| {k} | {alive.get(k, 0)} | {u.get('calls', 0)} | {u.get('cost', 0):.2f} | {u.get('unparsed', 0)} | {u.get('invalid', 0)} | "
           f"{u.get('failed', 0)} | {u.get('habit', 0)} | {u.get('planned', 0)} |")
+if ws.get("longest_wait"):
+    print("\nLongest wait for a fresh answer, per kind (turns): " + ", ".join(f"{k} {v}" for k, v in ws["longest_wait"].items()))
 print(f"\nTotal cost so far: ${tot:.2f}. Causes of death: {json.dumps(ws.get('causes', {}))}\n")
 ref = {}
 for t, _, k, _ in ws.get("refusals", []):
