@@ -32,6 +32,14 @@ for k, u in usage.items():
     print(f"| {k} | {alive.get(k, 0)} | {u.get('calls', 0)} | {u.get('cost', 0):.2f} | {u.get('unparsed', 0)} | {u.get('invalid', 0)} | "
           f"{u.get('failed', 0)} | {u.get('habit', 0)} | {u.get('planned', 0)} |")
 print(f"\nTotal cost so far: ${tot:.2f}. Causes of death: {json.dumps(ws.get('causes', {}))}\n")
+ref = {}
+for t, _, k, _ in ws.get("refusals", []):
+    ref[k] = ref.get(k, 0) + 1
+if ws.get("refusals"):
+    print("## Prompts the provider's filter refused (latest 50; the being acted by stand-in)\n")
+    for k, n in sorted(ref.items(), key=lambda kv: -kv[1]):
+        print(f"- {k}: {n}, last at turn {max(t for t, _, m, _ in ws['refusals'] if m == k)}")
+    print()
 print("## Why actions failed (opening words, count)\n")
 for k, n in sorted(ws.get("fails", {}).items(), key=lambda kv: -kv[1])[:25]:
     print(f"- {n}: {k}")

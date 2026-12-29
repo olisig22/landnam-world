@@ -112,6 +112,16 @@ CREATE INDEX IF NOT EXISTS ev_actor ON events(actor);
 """
 
 
+REFUSAL_WORDS = ("can't help with that", "cannot help with that", "content_filter", "content policy",
+                 "content management policy", "responsibleaipolicyviolation", "flagged as")
+
+
+def refused(e):
+    """A provider's filter turning down one prompt (not an empty account, a bad key or a provider that is down)."""
+    t = str(e).lower().replace("\u2019", "'").replace("’", "'")
+    return any(w in t for w in REFUSAL_WORDS)
+
+
 class Outage(Exception):
     """A model could not be reached. The world waits rather than letting its beings starve."""
 
@@ -1279,6 +1289,15 @@ Actions:
         try:
             raw = self.client(a).chat(self._rules, self.out(self.identity(a) + "\n\n" + user), ctx)
         except Exception as e:
+            if refused(e):
+                # 29 Dec (gate test): the provider's own filter turned down this one being's prompt ("I'm sorry, I
+                # can't help with that request"). The model answers others fine, so this is not an outage and must not
+                # hold the whole world. The being carries on by stand-in this turn; counted apart, never its choice.
+                self.bump(a.model, "refused")
+                r = self.ws.setdefault("refusals", [])
+                r.append([self.tick, a.id, a.model, clip(e, 200)])
+                del r[:-50]
+                return dict(self.stand_in(a), _refused=1, thought=f"(provider refused: {clip(e, 200)})")
             return {"action": "rest", "thought": f"(model error: {clip(e, 260)})", "_err": 1}
         d = parse_json(raw)
         if d is None:  # fallback is a single rest, recorded as a data-quality event; never re-asked

@@ -112,8 +112,20 @@ def year_test():
     print("ok  years: turns 1-120 are year 1 everywhere")
 
 
+def refusal_test():
+    """29 Dec: a provider filter refusing one prompt is not an outage; an empty account or a bad key still is."""
+    from landnam.engine import refused
+    assert refused('grok: HTTP 403: {"code":"permission-denied","error":"I\'m sorry, I can\'t help with that request."}')
+    assert refused('gpt: HTTP 400: {"error":{"code":"content_filter"}}')
+    assert not refused('grok: HTTP 403: {"code":"permission-denied","error":"Your team has no credits"}')
+    assert not refused("claude: HTTP 401: invalid x-api-key")
+    assert not refused("qwen: gpu busy")
+    print("ok  refusals: a filtered prompt is told apart from an outage")
+
+
 if __name__ == "__main__":
     year_test()
+    refusal_test()
     for c in sys.argv[1:] or ["config.toml"]:
         direct(c)
         through_run_py(c)
