@@ -1,7 +1,10 @@
 {
-  "_": "Set by the keeper after the 28 December gate, never by a clock. state: pending (countdown, then 'being confirmed'), open (the entrance shows only once the named world is seen running), delayed (note is shown). world must match deploy/WORLD_LABEL of the public world.",
+  "_": "Set by the keeper, never by a clock. state: pending (countdown, then 'being confirmed'), open (the entrance shows only once the world with this world_id is seen running and has finished a turn), delayed (note is shown). world_id, engine and prompt are copied from the public world's state.json after its first turn (deploy/LAUNCH.md).",
   "state": "pending",
   "world": "the world",
   "url": "",
-  "note": ""
+  "note": "",
+  "world_id": "",
+  "engine": "",
+  "prompt": ""
 }
