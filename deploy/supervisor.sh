@@ -97,6 +97,14 @@ fi
   # world (source "main" = the public/test world, or the name of a side world) with fork.py, once the source has reached
   # <turn> (at once without @), and continues the copy under <config> (from deploy/ on main). The copy runs the same
   # engine code as its source, records its parent, turn and changed settings, and never touches the source.
+  # deploy/SIDE_STOP (30 Dec 2026): side worlds named there (one per line) are stopped and stay stopped.
+  git -C "$REPO" show origin/main:deploy/SIDE_STOP 2>/dev/null | head -8 | tr -cd 'A-Za-z0-9._\n-' | while read -r xn; do
+    [ -n "$xn" ] && [ -d "$P/side/$xn" ] && [ ! -e "$P/side/$xn/STOPPED" ] || continue
+    for pid in $(pgrep -f "src/run.py" 2>/dev/null); do
+      [ "$(readlink "/proc/$pid/cwd" 2>/dev/null)" = "$P/side/$xn" ] && kill "$pid" 2>/dev/null
+    done
+    date -u +%FT%TZ > "$P/side/$xn/STOPPED"; echo "$(date -u +%FT%TZ) side world $xn stopped by deploy/SIDE_STOP" >>"$LOG"
+  done
   git -C "$REPO" show origin/main:deploy/SIDE 2>/dev/null | head -8 | tr -cd 'A-Za-z0-9._ \n:@,-' | while read -r sn sb st sc sr; do
     case "$sn" in ''|*[!A-Za-z0-9._-]*) continue;; esac
     case "$st" in ''|*[!0-9]*) st=300;; esac
