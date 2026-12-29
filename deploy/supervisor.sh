@@ -20,7 +20,7 @@ if [ -f "$DATA/FROZEN" ]; then
   # One path at a time: a path missing from the repository (marketing/ is left out of the public copy) must not stop
   # the others from being refreshed, as one shared checkout would.
   if git fetch -q origin main >>"$LOG" 2>&1; then
-    for f in web xpost.py featured.py history.py moments.py discord.py sideexport.py notify.py offsite.py marketing deploy/supervisor.sh deploy/LABS_DISCORD.json deploy/WORLD_LABEL deploy/X_MEDIATEST; do
+    for f in web xpost.py featured.py history.py moments.py discord.py sideexport.py notify.py offsite.py drill.py marketing deploy/supervisor.sh deploy/LABS_DISCORD.json deploy/WORLD_LABEL deploy/X_MEDIATEST; do
       git cat-file -e "origin/main:$f" 2>/dev/null && { git checkout -q origin/main -- "$f" >>"$LOG" 2>&1 || echo "$(date -u +%FT%TZ) refresh failed: $f" >>"$LOG"; }
     done
   fi
@@ -168,6 +168,16 @@ fi
     done
   fi ) || true
 # The main world's whole record on request (20 Dec 2026, Labs phase 1: comparing a copy with its parent).
+# deploy/DRILL in the repository (30 Dec 2026, outside review B6): a word the server has not seen before runs a restore
+# drill once: the newest offsite backup of the world is fetched, checked and carried two turns forward with free stand-in
+# minds in an isolated folder (drill.py). The report goes beside state.json as drill-<word>.txt. Nothing else is touched.
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+  [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$REPO/drill.py" ] || exit 0
+  want=$(git show origin/main:deploy/DRILL 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._-')
+  [ -n "$want" ] && [ "$want" != "$(cat "$DATA/drill_seen" 2>/dev/null)" ] || exit 0
+  echo "$want" > "$DATA/drill_seen"; echo "$(date -u +%FT%TZ) restore drill $want started" >>"$LOG"
+  ( cd "$DATA" && LANDNAM_DATA="$DATA" nohup nice "$PY" "$REPO/drill.py" --name "$want" --repo "$REPO" \
+      --live "$DATA/landnam.db" --out "$LANDNAM_EXPORT_DIR/drill-$want.txt" >>"$DATA/drill.log" 2>&1 9>&- & ) ) || true
 # deploy/EXPORT_MAIN in the repository: line 1 a word the server has not seen before, line 2 (optional) the turn the
 # world must have reached first. Writes main-full.jsonl.gz beside state.json (behind Cloudflare Access). Reads only.
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
