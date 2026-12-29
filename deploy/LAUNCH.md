@@ -9,8 +9,9 @@ own id, engine and rules, and that world has finished a turn.
 - rc2 (release candidate, deploy/SIDE) reviewed in full: all nine kinds act; no unexplained stand-ins; decisions carry
   origin, outcome, rules hash, tokens and cost; births with one dead parent happen; no inherited or adopted recipes.
 - Restore drill passed on the newest offsite backup (deploy/DRILL; drill-<word>.txt beside state.json).
-- Óli's decisions recorded: revival of extinct kinds (`[immigration] reawaken_after_years`, 0 = never), filtering of
-  model text on the public page, the $250 ad.
+- Óli's decisions (29 Dec): extinction is final (`reawaken_after_years = 0`; new kinds only when new models come out);
+  model text on the public page passes the publication filter (landnam/pubfilter.py); the $250 ad is held; Óli
+  launches personally on Hacker News and LinkedIn on 1 January.
 - No go: site/opening.json `state = "delayed"` with a one-line note. The test world keeps running; nothing else changes.
 
 ## Steps (from about 23:50 UTC, 31 Dec)

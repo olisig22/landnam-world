@@ -167,8 +167,9 @@ There are three places where the world does something a being did not choose. Ea
 
 - **Reflex eating.** A being at energy 8 or less that carries food eats one by itself. A body does not starve with food
   in its hands.
-- **A kind that dies out comes again** a year later: four new beings of that kind arrive at the edge of the known land
-  (not in the old homeland). Logged as an intervention. Off in Labs. Under review (outside review, 29 December).
+- **Extinction is final** (decided 29 December, after the outside review). A kind that dies out does not come back.
+  New kinds enter only when new models come out: a new model joins as a new kind in its own homeland, logged as an
+  intervention.
 - **Habit (4.0).** Only four beings of each kind are asked afresh each turn. The rest eat if hungry, otherwise carry on
   with what they were doing (never walking again into water they cannot cross). Every action is stored with how it came
   about: a fresh answer, the being's own plan, habit, or the world acting for it.
