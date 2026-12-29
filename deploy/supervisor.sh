@@ -47,6 +47,17 @@ epoch=$(cat "$REPO/deploy/WORLD_EPOCH" 2>/dev/null); have=$(cat "$DATA/epoch" 2>
 if [ "$epoch" != "$have" ]; then
   stop; mkdir -p "$DATA/old"
   for f in "$DATA"/landnam.db*; do [ -e "$f" ] && mv "$f" "$DATA/old/$(basename "$f").epoch-${have:-0}"; done
+  # 30 Dec (outside review B5): a new world starts with a clean public folder. Everything the old world exported
+  # (state, beings, moments, the featured story, history, full export) moves to old/epoch-N, so nothing of a test world
+  # can be shown as the new one. The X posting log and the music stay.
+  EXP=$( (set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; echo "$LANDNAM_EXPORT_DIR") )
+  if [ -n "$EXP" ] && [ -d "$EXP" ]; then
+    mkdir -p "$EXP/old/epoch-${have:-0}"
+    for f in state.json being moments.json featured.json history.json history main-full.jsonl.gz main-export.txt notify-check.txt; do
+      [ -e "$EXP/$f" ] && mv "$EXP/$f" "$EXP/old/epoch-${have:-0}/"
+    done
+    echo "$(date -u +%FT%TZ) public folder cleared for the new world (old files in old/epoch-${have:-0})" >>"$LOG"
+  fi
   echo "$epoch" > "$DATA/epoch"; echo "$(date -u +%FT%TZ) new world, epoch $epoch" >>"$LOG"
 fi
 if [ $running = 0 ]; then
