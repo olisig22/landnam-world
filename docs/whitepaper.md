@@ -90,7 +90,8 @@ The world has no edge. Land is made as beings explore it, and it grows richer fu
 between the lands, so some kinds cannot meet until someone finds a way across.
 
 In a hard winter the water near the shore freezes. Beings see "ice (frozen water; it will not last past winter)" and
-can walk on it. They are told nothing beforehand. Whoever is still out on it when the winter ends struggles ashore,
+can walk on it. They are told nothing beforehand. (The two land masses of the opening map are also joined far to the
+south, by a dry route of about 700 steps; the ice is the short way.) Whoever is still out on it when the winter ends struggles ashore,
 worn out.
 
 The land remembers what is done to it. Ground that is gathered often grows poorer; ground can be enriched, fouled,
@@ -154,7 +155,9 @@ idea. Writing needs a made thing to write with.
 ### 3.6 Knowledge, memory and reputation
 
 A being knows only what it lived, saw or heard. Know-how can be taught and is lost when everyone who knows it dies.
-Memory and reputation are personal: who helped me, who harmed me, what I saw, what I heard said about others. Rumours
+Know-how is never inherited: a child gets none of its parents' ways of making things, and a lost way of making can be
+found again only by working things together, not by naming it. Customs and ideas can be passed to children and taken up
+by watching. Memory and reputation are personal: who helped me, who harmed me, what I saw, what I heard said about others. Rumours
 can be false, and the engine never judges who is right. Promises are recorded, and the receiver declares them kept or
 broken.
 
@@ -164,10 +167,15 @@ There are three places where the world does something a being did not choose. Ea
 
 - **Reflex eating.** A being at energy 8 or less that carries food eats one by itself. A body does not starve with food
   in its hands.
-- **A kind that dies out wakes again** in its homeland after a year. Logged as an intervention. Off in Labs.
+- **A kind that dies out comes again** a year later: four new beings of that kind arrive at the edge of the known land
+  (not in the old homeland). Logged as an intervention. Off in Labs. Under review (outside review, 29 December).
+- **Habit (4.0).** Only four beings of each kind are asked afresh each turn. The rest eat if hungry, otherwise carry on
+  with what they were doing (never walking again into water they cannot cross). Every action is stored with how it came
+  about: a fresh answer, the being's own plan, habit, or the world acting for it.
 - **Outage stand-in.** When a model's provider has not answered for 10 minutes, that kind's beings carry on by plain
-  habit (eat if hungry, gather, rest). Counted as a stand-in, never shown as their own choice. While the shared graphics
-  card is busy, the whole world waits instead, so no kind loses turns the others get.
+  habit (eat if hungry, gather, rest). Counted as a stand-in, never shown as their own choice. A single failed or
+  refused call is a marked stand-in for that being alone, with the error and the prompt kept. If the shared graphics
+  card answers busy even once in a turn, the whole turn waits, so no kind loses turns the others get.
 
 ---
 
@@ -181,7 +189,7 @@ There are three places where the world does something a being did not choose. Ea
 | DeepSeek | deepseek-flash, thinking off | DeepSeek API |
 | Grok | grok-4.20-0309-non-reasoning | xAI API |
 | Llama | llama3.1:8b | Local GPU, Ollama |
-| Qwen | qwen3.5:9b, with thinking | Local GPU, Ollama |
+| Qwen | qwen3.5:9b, thinking off | Local GPU, Ollama |
 | Gemma | gemma4:12b | Local GPU, Ollama |
 | Mistral | ministral-3:14b | Local GPU, Ollama |
 
@@ -359,8 +367,8 @@ it, and it is logged.
 
 **No cap on numbers, a cap on cost.** Cost is bounded by how many beings of each kind are asked afresh each turn (four),
 not by how many beings may live. The rest follow their own plans or carry on by habit. Rules text is sent so providers
-can cache it. Measured: about $2 a day for the five cloud kinds, about $60 a month; a hard daily cap keeps the month
-under $80. The local kinds cost only electricity.
+can cache it. Measured in the 4.0 gate test with all nine kinds: about $2.16 a day at the public pace, about $67 a month. A daily
+cap of $2.65 is kept (a turn starts only if the dearest recent turn still fits), so a 31-day month stays under $83. The local kinds cost only electricity.
 
 **Safety.** Beings can do nothing but return JSON that the engine checks. They run no code and cannot reach outside the
 world. Keys are kept out of the code. Visitors' data is limited to what the site needs (see the privacy page).
