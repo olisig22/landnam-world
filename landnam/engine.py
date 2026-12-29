@@ -1297,7 +1297,9 @@ Actions:
                 r = self.ws.setdefault("refusals", [])
                 r.append([self.tick, a.id, a.model, clip(e, 200)])
                 del r[:-50]
-                return dict(self.stand_in(a), _refused=1, thought=f"(provider refused: {clip(e, 200)})")
+                d = dict(self.stand_in(a), _refused=1, thought=f"(provider refused: {clip(e, 200)})")
+                d["_obs"] = pack(self.out(self.identity(a) + "\n\n" + user))  # kept, so a refusal can be traced
+                return d
             return {"action": "rest", "thought": f"(model error: {clip(e, 260)})", "_err": 1}
         d = parse_json(raw)
         if d is None:  # fallback is a single rest, recorded as a data-quality event; never re-asked
