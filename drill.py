@@ -29,6 +29,8 @@ ap.add_argument("--repo", required=True, help="the engine code the world runs on
 ap.add_argument("--live", default=os.path.join(os.environ.get("LANDNAM_DATA", "."), "landnam.db"))
 ap.add_argument("--config", default="", help="the world's config (default: the one stored in the backup)")
 ap.add_argument("--out", required=True)
+ap.add_argument("--source", default="", help="drill a side world instead: snapshot this database, send it offsite "
+                                             "under drills/, then restore it from there (30 Dec: the 4.0 candidate)")
 a = ap.parse_args()
 
 here = os.path.dirname(os.path.abspath(__file__))
@@ -57,10 +59,28 @@ def finish():
     sys.exit(0 if ok else 1)
 
 
+if a.source:
+    import tempfile
+    snap = os.path.join(work, "snapshot.db")
+    s_ = sqlite3.connect(f"file:{a.source}?mode=ro", uri=True)
+    d_ = sqlite3.connect(snap)
+    s_.backup(d_)
+    d_.close()
+    s_.close()
+    a.live = a.source
+    key = f"drills/{a.name}/{os.path.splitext(os.path.basename(a.source))[0]}.db.gz"
+    try:
+        n = offsite.put_file(key, snap, gz=True)
+        check("snapshot sent offsite", True, f"{key}, {n:,} bytes")
+    except Exception as e:  # noqa: BLE001
+        check("snapshot sent offsite", False, str(e)[:200])
+        finish()
+    os.remove(snap)
 base = os.path.splitext(os.path.basename(a.live))[0]
 try:
-    keys = sorted((k for k, _, _ in offsite.listing("backups/") if os.path.basename(k).startswith(base + "-turn")),
-                  key=lambda k: (k.split("/")[1], k))
+    keys = ([key] if a.source else
+            sorted((k for k, _, _ in offsite.listing("backups/") if os.path.basename(k).startswith(base + "-turn")),
+                   key=lambda k: (k.split("/")[1], k)))
 except Exception as e:  # noqa: BLE001
     keys = []
     check("list offsite backups", False, str(e)[:200])

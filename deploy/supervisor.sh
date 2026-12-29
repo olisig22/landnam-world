@@ -181,11 +181,17 @@ fi
 # minds in an isolated folder (drill.py). The report goes beside state.json as drill-<word>.txt. Nothing else is touched.
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$REPO/drill.py" ] || exit 0
-  want=$(git show origin/main:deploy/DRILL 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._-')
+  line=$(git show origin/main:deploy/DRILL 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._ -')
+  want=$(echo "$line" | awk '{print $1}'); side=$(echo "$line" | awk '{print $2}')   # optional: a side world's name
   [ -n "$want" ] && [ "$want" != "$(cat "$DATA/drill_seen" 2>/dev/null)" ] || exit 0
-  echo "$want" > "$DATA/drill_seen"; echo "$(date -u +%FT%TZ) restore drill $want started" >>"$LOG"
-  ( cd "$DATA" && LANDNAM_DATA="$DATA" nohup nice "$PY" "$REPO/drill.py" --name "$want" --repo "$REPO" \
-      --live "$DATA/landnam.db" --out "$LANDNAM_EXPORT_DIR/drill-$want.txt" >>"$DATA/drill.log" 2>&1 9>&- & ) ) || true
+  echo "$want" > "$DATA/drill_seen"; echo "$(date -u +%FT%TZ) restore drill $want started ${side:+(side world $side)}" >>"$LOG"
+  if [ -n "$side" ] && [ -f "$P/side/$side/side.db" ]; then
+    ( cd "$DATA" && LANDNAM_DATA="$DATA" nohup nice "$PY" "$REPO/drill.py" --name "$want" --repo "$P/side/$side/src" \
+        --source "$P/side/$side/side.db" --out "$LANDNAM_EXPORT_DIR/drill-$want.txt" >>"$DATA/drill.log" 2>&1 9>&- & )
+  else
+    ( cd "$DATA" && LANDNAM_DATA="$DATA" nohup nice "$PY" "$REPO/drill.py" --name "$want" --repo "$REPO" \
+        --live "$DATA/landnam.db" --out "$LANDNAM_EXPORT_DIR/drill-$want.txt" >>"$DATA/drill.log" 2>&1 9>&- & )
+  fi ) || true
 # deploy/EXPORT_MAIN in the repository: line 1 a word the server has not seen before, line 2 (optional) the turn the
 # world must have reached first. Writes main-full.jsonl.gz beside state.json (behind Cloudflare Access). Reads only.
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a

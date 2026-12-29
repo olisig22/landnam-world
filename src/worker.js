@@ -99,8 +99,8 @@ async function status(req, env) {
   // and the world has finished at least its first whole turn
   // 30 Dec (outside review B5): the label is only a name. The world is known by the id it carries in its own database,
   // which the keeper copies into opening.json after its first turn; engine and rules must match too when given.
-  const same = !!pulse && !!opening.world_id && pulse.world_id === opening.world_id
-    && (!opening.engine || pulse.engine === opening.engine) && (!opening.prompt || pulse.prompt === opening.prompt);
+  // 30 Dec (verification): all four are required, none may be left out.
+  const same = !!pulse && ["world_id", "engine", "prompt", "config"].every(k => !!opening[k] && pulse[k] === opening[k]);
   const live = opening.state === "open" && !!opening.url && same && fresh && (pulse.tick || 0) >= 1;
   return json({ state: opening.state || "pending", note: opening.note || "", url: live ? opening.url : "",
                 live, world: pulse && pulse.world, tick: pulse && pulse.tick, heartbeat: pulse && pulse.heartbeat },
