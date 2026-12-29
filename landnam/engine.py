@@ -1342,6 +1342,11 @@ Actions:
                 attr = tres(here, what)
                 if not ((attr and getattr(here, attr) > 0) or here.stock.get(what, 0) > 0):
                     return {"action": "rest", "_plan": 1, "_habit": 1}
+            if act == "move":  # 29 Dec (gate test): nor does it keep walking into open water it cannot cross
+                dx, dy = DIRS.get(clip(h.get("dir"), 5).lower()[:1], (0, 0))
+                t = self.tile(a.x + dx, a.y + dy)
+                if t.biome == "water" and not self.bonus(a, "cross_water") and not self.frozen(t):
+                    return {"action": "rest", "_plan": 1, "_habit": 1}
             return dict(h, _plan=1, _habit=1)
         return {"action": "rest", "_plan": 1, "_habit": 1}
 
