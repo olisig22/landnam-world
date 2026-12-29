@@ -15,7 +15,14 @@ import json
 import os
 import re
 import sqlite3
+import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from landnam.pubfilter import clean  # noqa: E402
+except ImportError:  # a frozen engine from before 29 Dec has no filter yet
+    clean = lambda t: t  # noqa: E731
 
 # how much a kind of event tells a reader who was not there; a first in the world tells the most
 WEIGHT = {"milestone": 10, "death": 5, "birth": 4, "tribe": 6, "invent": 5, "build": 4, "teach": 4, "give": 3,
@@ -37,6 +44,8 @@ def pick(con, since, now):
             w = 2
         if (t, actor, k) in cross:
             w += BETWEEN_KINDS
+        if clean(text) != text:  # 29 Dec: a moment is never one the publication filter would withhold or change
+            continue
         rows.append((w, -eid, eid, t, k, actor, text))
     out, beings, kinds, whats = [], set(), set(), {}
     while len(out) < 3:   # the best left, each kind of event counting less once it is already in
