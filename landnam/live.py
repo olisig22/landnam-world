@@ -118,7 +118,8 @@ def export(dbpath, outdir, web_index, touched=()):
     st = state(dbpath)
     st["page"] = build
     st["tiles"] = tiles(dbpath, -1)
-    put("state.json", json.dumps(st, separators=(",", ":")).encode())
+    from .pubfilter import scrub  # 29 Dec: what the page shows passes the publication filter; the record is untouched
+    put("state.json", json.dumps(scrub(st), separators=(",", ":")).encode())
     for i in touched:
-        put(os.path.join("being", f"{i}.json"), json.dumps(being(dbpath, i), separators=(",", ":")).encode())
+        put(os.path.join("being", f"{i}.json"), json.dumps(scrub(being(dbpath, i)), separators=(",", ":")).encode())
     put("index.html", page.replace(b"__BUILD__", build.encode()))

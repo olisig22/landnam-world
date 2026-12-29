@@ -74,7 +74,7 @@ drought_length = 60
 drought_radius = 9
 
 [immigration]
-reawaken_after_years = 1
+reawaken_after_years = 0   # Óli 29 Dec: extinction is final. New kinds come only when new models come out (a new [models.x] block; logged as an intervention)
 arrive_at = "edge"
 restart_when_empty = false
 
