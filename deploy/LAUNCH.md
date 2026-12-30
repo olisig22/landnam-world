@@ -24,9 +24,9 @@ midnight. So the switch is done calmly before midnight and checked before anythi
 
 1. Merge v4 into main. Tests pass: `python3 tests/test_engine.py config.toml deploy/config.side.toml` and
    `node tests/worker.test.mjs`.
-2. In deploy/supervisor.sh the default config becomes `deploy/config.open.toml`. Check the server log line
-   "world started" afterwards and the config hash (step 6): a `LANDNAM_CONFIG` in the server's .env would override
-   the default, and the hash shows it.
+2. deploy/WORLD_CONFIG = `deploy/config.open.toml` (read by the supervisor when it starts the world, from the commit
+   it has just checked out). Check the config hash afterwards (step 6): a `LANDNAM_CONFIG` in the server's .env would
+   override it, and the hash shows it.
 3. deploy/WORLD_LABEL = `the world`. deploy/WORLD_EPOCH: next number (14 today). The new epoch moves the old database to
    data/old/ and clears the public folder to old/epoch-N.
 4. deploy/UNFREEZE: a new word. deploy/FREEZE stays: the server refreezes at this commit.
@@ -41,6 +41,12 @@ midnight. So the switch is done calmly before midnight and checked before anythi
 8. After 00:00: landnam.world/api/status says `live: true`. The first turn's decisions have origins, parse status and
    the rules hash (`sidereport.py --db data/landnam.db` on the server, or the next side report).
 9. Restore drill of the new world on 2 January after its first offsite copy (deploy/DRILL, a new word).
+
+## Rehearsed
+
+`bash tools/rehearse_launch.sh .` runs these steps with the real supervisor on a throw-away copy, with stand-in minds:
+13 of 13 checks passed on 30 Dec 09:27 UTC (after it found, and we fixed, that a default written in the supervisor
+script would have started the new world on the old config).
 
 ## If something goes wrong
 
