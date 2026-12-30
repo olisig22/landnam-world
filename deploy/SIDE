@@ -1,3 +1,2 @@
-gate4 v4 600 config.gate.toml
-rc3 v4 150 config.gate.toml
-dress v4 300 config.dress.toml
+rc4 v4 150 config.gate.toml
+dress2 v4 300 config.dress.toml
