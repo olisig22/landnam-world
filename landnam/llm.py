@@ -82,6 +82,12 @@ class Model:
                 return out
             except urllib.error.HTTPError as e:  # keep the provider's own explanation (auth, unknown model ...)
                 last = f"HTTP {e.code}: {e.read()[:300].decode('utf-8', 'replace')}"
+                if "gpu busy" in last:
+                    # 30 Dec (rc4): the shared card said not now. That is no call and no error: the turn waits. Counted
+                    # apart, so a local kind's call count means answers asked for, not knocks on a busy door.
+                    self.calls -= 1
+                    self.busy = getattr(self, "busy", 0) + 1
+                    raise LLMError(f"{self.key}: {last}")
             except Exception as e:  # network, bad payload
                 last = e
         self.errors += 1

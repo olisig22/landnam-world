@@ -518,7 +518,8 @@ class Engine:
                 del self.agents[a.id]
         for (k, mind), m in self.clients.items():  # cumulative usage survives restarts
             now = {"calls": m.calls, "errors": m.errors, "in": m.tokens_in, "out": m.tokens_out,
-                   "cached": m.tokens_cached, "empty": m.empty, "cost": round(m.cost(), 6)}
+                   "cached": m.tokens_cached, "empty": m.empty, "cost": round(m.cost(), 6),
+                   "busy": getattr(m, "busy", 0)}
             last = self._last_usage.get((k, mind), {})
             for tot in (self.ws["usage"].setdefault(k, {}),
                         self.ws.setdefault("usage_minds", {}).setdefault(f"{k}|{mind}", {})):
