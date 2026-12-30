@@ -907,6 +907,17 @@ class Engine:
     def yrs(self, ticks):
         return f"{ticks / self.Y():.1f}"
 
+    def age_line(self, a):
+        if self.s("age_in_turns", False):
+            return f"You are {a.name}; you have lived {self.span(a.age)} (your kind lives about {self.span(int(self.s('lifespan', 3600)))})."
+        return f"You are {a.name}, {self.yrs(a.age)} years old (your kind lives about {self.yrs(int(self.s('lifespan', 3600)))} years)."
+
+    def span(self, ticks):
+        """An age or a span as the beings are told it. 30 Dec: with age_in_turns, in turns, never in years: a being
+        told it is '13 years old' and feels an urge to have a child reads like a human child to a provider's filter
+        (xAI refused one Grok being's every prompt in rc3), and to people reading the page."""
+        return f"{int(ticks):,} turns" if self.s("age_in_turns", False) else f"{self.yrs(ticks)} years"
+
     def _found(self):
         for key in self.models:
             hx, hy = self.homes[key]
@@ -1024,7 +1035,7 @@ class Engine:
 You are free to act however you judge best.{explicit}{observed}
 Nothing beyond the few physical actions below is predefined. Anything else - customs, rules, offices, rites, arts, games, tokens of value, kinds of group, ways of deciding - exists only if you and others create it, by naming it, making it, building it, agreeing on it and keeping to it. It does not need to resemble anything known anywhere else.
 Others awoke where you did. Elsewhere others awoke too. Bodies differ from one being to the next; you are told what each one you see is like. None of you are human. What any likeness or difference means, if anything, is up to you.
-Physical facts: you use up energy every turn and die at 0; food restores it. Health 0 is death. You age and die of old age after about {self.yrs(int(self.s('lifespan', 3600)))} years. A year is {Yl} turns; in its last {W} (winter) food barely grows. A being can have children between the ages of {self.yrs(int(self.s('maturity', 600)))} and {self.yrs(int(self.s('fertile_until', 2400)))} years, and not again until {self.yrs(int(self.s('birth_spacing', 240)))} years after its last child. The world is far larger than what has been seen.{legacy}
+Physical facts: you use up energy every turn and die at 0; food restores it. Health 0 is death. You age and die of old age after about {self.span(int(self.s('lifespan', 3600)))}. A year is {Yl} turns; in its last {W} (winter) food barely grows. A being can have children between the ages of {self.span(int(self.s('maturity', 600))).replace(' years', '').replace(' turns', '')} and {self.span(int(self.s('fertile_until', 2400)))}, and not again until {self.span(int(self.s('birth_spacing', 240)))} after its last child. The world is far larger than what has been seen.{legacy}
 {words}
 
 Each turn reply with ONE JSON object and nothing else:
@@ -1156,8 +1167,7 @@ Actions:
         L = [f"Year {self.year()}, turn {self.tick}. "
              + (f"WINTER: food barely grows; spring in {Yl - ph} turns." if self.winter()
                 else f"Growing season; winter begins in {Yl - W - ph} turns and lasts {W}." if W else ""),
-             f"You are {a.name}, {self.yrs(a.age)} years old (your kind lives about "
-             f"{self.yrs(int(self.s('lifespan', 3600)))} years). Energy {a.energy}/100, "
+             f"{self.age_line(a)} Energy {a.energy}/100, "
              f"health {a.hp}/30. Position ({a.x},{a.y})."
              + (f" Your group: {a.tribe}." if a.tribe else "")
              + (" You are SICK (it weakens you and spreads to those next to you)." if a.sick else "")

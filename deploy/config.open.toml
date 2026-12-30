@@ -16,6 +16,7 @@ saga_language = "English"
 richer_every = 12       # 19 Dec: poorer at home, richer further out (default 20)
 
 [sim]
+age_in_turns = true   # 30 Dec: ages and spans told in turns, never years (a "13 years old" being with an urge for a child was refused by a provider filter, and reads wrongly to people)
 ice_chance = 0.5         # 19 Dec: hard winters (and frozen straits) more often
 gestation = 20           # Óli 17 Dec: a child comes 20 turns after its parents choose to have it
 tick_seconds = 720      # the public pace: one year a day
