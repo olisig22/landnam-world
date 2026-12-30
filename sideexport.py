@@ -85,8 +85,8 @@ with gzip.open(args.out, "wt", encoding="utf-8") as f:
         for r in rows("SELECT * FROM learned ORDER BY rowid"):
             w({"type": "learned", **{k: r[k] for k in r.keys()}})
     if "decisions" in tables:
-        extra = [c for c in ("origin", "ok", "result", "rules", "tin", "tcached", "tout", "cost", "err")
-                 if c in [x[1] for x in db.execute("PRAGMA table_info(decisions)")]]
+        extra = [x[1] for x in db.execute("PRAGMA table_info(decisions)")  # every provenance column there is
+                 if x[1] not in ("tick", "agent", "model", "planned", "raw", "obs")]
         for r in rows("SELECT tick, agent, model, planned, raw, obs" + "".join(", " + c for c in extra)
                       + " FROM decisions ORDER BY rowid"):
             w({"type": "decision", "tick": r["tick"], "agent": r["agent"], "mind": r["model"], "planned": r["planned"],
