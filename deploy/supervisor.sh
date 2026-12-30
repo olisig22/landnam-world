@@ -63,7 +63,12 @@ fi
 if [ $running = 0 ]; then
   set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   cd "$DATA" || exit 0
-  nohup setsid "$PY" "$REPO/run.py" --config "${LANDNAM_CONFIG:-$REPO/deploy/config.prufa.toml}" \
+  # 30 Dec (launch rehearsal): the world's config is named in deploy/WORLD_CONFIG and read here, at start time, from the
+  # commit just checked out. A default written in this script would be the one this (already running) copy of the
+  # script was parsed with, so a launch commit that changed it would start the new world on the old config.
+  wc=$(head -1 "$REPO/deploy/WORLD_CONFIG" 2>/dev/null | tr -cd 'A-Za-z0-9._/-'); wc="${wc:-deploy/config.prufa.toml}"
+  echo "$(date -u +%FT%TZ) world config: ${LANDNAM_CONFIG:-$REPO/$wc}" >>"$LOG"
+  nohup setsid "$PY" "$REPO/run.py" --config "${LANDNAM_CONFIG:-$REPO/$wc}" \
     --db "$DATA/landnam.db" >>"$LOG" 2>&1 9>&- &
   echo $! > "$DATA/world.pid"
   echo "$(date -u +%FT%TZ) world started (pid $!)" >>"$LOG"

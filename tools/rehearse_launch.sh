@@ -32,7 +32,7 @@ echo "== the launch commit"
 git fetch -q origin && git merge -q origin/v4 -m "rehearsal: engine 4.0 to main" || { git merge --abort; echo "FAILED merge"; exit 1; }
 START=$(date -u -d "+150 seconds" +%Y-%m-%dT%H:%M:%SZ)
 sed -i "s|^start_at = .*|start_at = \"$START\"   # rehearsal|" deploy/config.open.toml
-sed -i 's|deploy/config.prufa.toml}|deploy/config.open.toml}|' deploy/supervisor.sh
+echo "deploy/config.open.toml" > deploy/WORLD_CONFIG
 echo "the world" > deploy/WORLD_LABEL
 echo $(( $(cat deploy/WORLD_EPOCH) + 1 )) > deploy/WORLD_EPOCH
 echo "rehearsal-$(date +%s)" > deploy/UNFREEZE
