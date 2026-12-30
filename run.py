@@ -34,7 +34,9 @@ args = ap.parse_args()
 with open(args.config, "rb") as f:
     cfg = tomllib.load(f)
 sim = cfg.get("sim", {})
-eng = Engine(cfg, args.db, force_mock=args.mock)
+# 30 Dec: LANDNAM_STANDIN_MINDS=1 (launch rehearsals only) uses the free stand-in minds but keeps pace and start time
+standin = args.mock or bool(os.environ.get("LANDNAM_STANDIN_MINDS"))
+eng = Engine(cfg, args.db, force_mock=standin)
 if os.environ.get("LANDNAM_TEST_BREAK") and args.mock:   # tests only: break one turn half way (turn:action)
     _bt, _ba = (int(x) for x in os.environ["LANDNAM_TEST_BREAK"].split(":"))
     _apply, _n = Engine.apply, {"k": 0, "done": False}
@@ -179,7 +181,7 @@ try:
             except Exception:
                 traceback.print_exc()
             eng.db.close()
-            eng = Engine(cfg, args.db, force_mock=args.mock)
+            eng = Engine(cfg, args.db, force_mock=standin)
             print(f"reloaded from the last whole turn ({eng.tick})", flush=True)
             if crashes >= 20:
                 eng.set_status("The engine stopped after a repeated error.")
