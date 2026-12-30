@@ -58,7 +58,7 @@ while [ "$(date -u +%s)" -lt "$(date -u -d "$START" +%s)" ]; do sleep 10; sup >/
 sleep 60; sup
 ok "first turn taken after the start time" '[ "$(js tick)" -ge 1 ]'
 ok "same world after its first turn" '[ "$(js world_id)" = "$NEW_ID" ]'
-D=$(sqlite3 "$R/data/landnam.db" "SELECT COUNT(*), SUM(origin IS NULL), SUM(rules IS NULL AND origin IN ('fresh','unreadable')) FROM decisions" 2>/dev/null)
+D=$(python3 -c "import sqlite3; print('|'.join(str(x) for x in sqlite3.connect('$R/data/landnam.db').execute(\"SELECT COUNT(*), SUM(origin IS NULL), SUM(rules IS NULL AND origin IN ('fresh','unreadable')) FROM decisions\").fetchone()))" 2>/dev/null)
 ok "first turn's decisions carry origin and rules ($D)" '[ -n "$D" ] && [ "$(echo "$D" | cut -d"|" -f2)" = "0" ] && [ "$(echo "$D" | cut -d"|" -f3)" = "0" ]'
 pkill -f "$R/repo/run.py" 2>/dev/null
 echo; echo "RESULT: $pass passed, $fail failed"; [ $fail = 0 ]
