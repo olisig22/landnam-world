@@ -2594,7 +2594,8 @@ Actions:
         a.inv = {}
         self.dirty.add((t.x, t.y))
         self.touched.add(a.id)
-        self.log("death", a.id, f"{a.name} of the {a.kind} died ({cause}) aged {self.yrs(a.age)} years, "
+        self.log("death", a.id, f"{a.name} of the {a.kind} died ({cause}) aged {self.yrs(a.age)} years"
+                 + (f" ({round(100 * a.age / a.lifespan)}%)" if self.s("age_in_turns", False) and a.lifespan else "") + ", "
                                 f"generation {a.gen}.")
         if cause.startswith("killed"):
             self.first("killing", a.id, f"one being has killed another: {a.name}, {cause}.")
