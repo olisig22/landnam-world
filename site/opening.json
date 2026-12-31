@@ -1,11 +1,11 @@
 {
   "_": "Set by the keeper, never by a clock. state: pending (countdown, then 'being confirmed'), open (the entrance shows only once the world with this world_id, engine, rules hash (prompt) and config hash is seen running and has finished a turn), delayed (note is shown). All four are copied from the public world's state.json (deploy/LAUNCH.md); none may be empty.",
-  "state": "pending",
+  "state": "open",
   "world": "the world",
-  "url": "",
+  "url": "/live/",
   "note": "",
-  "world_id": "",
-  "engine": "",
-  "prompt": "",
-  "config": ""
+  "world_id": "f440a07d3ac14992",
+  "engine": "4.0",
+  "prompt": "4abf78fa306b",
+  "config": "b74ae5e0a4ed"
 }
