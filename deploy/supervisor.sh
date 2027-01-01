@@ -229,7 +229,7 @@ fi
 # twice in a week once it went. A preview of the coming letter is written beside state.json once a day (weekly-preview.html).
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -f "$DATA/landnam.db" ] && [ -f "$REPO/weekly.py" ] || exit 0
-  pk="$(date -u +%F) $(cksum < "$REPO/weekly.py" | cut -d' ' -f1)"   # daily, and whenever the letter's code changes
+  pk="$(date -u +%F) $(cat "$REPO/weekly.py" "$REPO/mailart.py" 2>/dev/null | cksum | cut -d' ' -f1)"   # daily, and whenever the letter's code changes
   if [ -n "$LANDNAM_EXPORT_DIR" ] && [ "$(cat "$DATA/weekly_preview_day" 2>/dev/null)" != "$pk" ]; then
     echo "$pk" > "$DATA/weekly_preview_day"
     nice "$PY" "$REPO/weekly.py" --db "$DATA/landnam.db" --dry --img-dir "$LANDNAM_EXPORT_DIR/weekly" >/dev/null 2>"$DATA/weekly-preview.err" \
@@ -238,7 +238,7 @@ fi
   [ -n "$NOTIFY_SECRET" ] || exit 0
   # a test letter to one address: marketing/weekly-test.txt holds "word address" (marketing/ stays out of the public
   # copy); a new word sends one preview of this week's letter to that address only
-  if [ -f "$REPO/marketing/weekly-test.txt" ]; then
+  if [ -f "$REPO/marketing/weekly-test.txt" ] && [ -f "$REPO/mailart.py" ]; then
     wt=$(head -1 "$REPO/marketing/weekly-test.txt")
     if [ -n "$wt" ] && [ "$wt" != "$(cat "$DATA/weekly_test_seen" 2>/dev/null)" ]; then
       echo "$wt" > "$DATA/weekly_test_seen"
