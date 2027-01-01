@@ -214,7 +214,7 @@ def main():
     ap.add_argument("--dry", action="store_true", help="write the letter to weekly-preview.html and send nothing")
     ap.add_argument("--test", default="", help="send the letter to this address only")
     ap.add_argument("--img-dir", default="", help="where this week's header picture goes (served at --img-url)")
-    ap.add_argument("--img-url", default="https://landnam.world/mail/weekly")
+    ap.add_argument("--img-url", default="https://landnam.world/mail/weekly", help="used when the picture cannot be handed over")
     ap.add_argument("--migrate-only", action="store_true", help="only put earlier sign-ups into the segment")
     ap.add_argument("--migrate-since", default="2026-12-14", help="sign-ups from before the segment existed")
     a = ap.parse_args()
@@ -235,7 +235,15 @@ def main():
                 png = header([(look, alive) for _, look, alive in looks])
                 open(os.path.join(a.img_dir, name + ".tmp"), "wb").write(png)
                 os.replace(os.path.join(a.img_dir, name + ".tmp"), os.path.join(a.img_dir, name))
-                url = a.img_url.rstrip("/") + "/" + name
+                secret = os.environ.get("NOTIFY_SECRET", "")
+                if secret and not a.dry:   # handed to landnam.world, where mail clients can fetch it
+                    req = urllib.request.Request(a.url + "/header?name=" + name, data=png, method="POST",
+                                                 headers={"x-notify": secret, "content-type": "image/png",
+                                                          "user-agent": "landnam-weekly"})
+                    with urllib.request.urlopen(req, timeout=60) as r:
+                        url = json.loads(r.read().decode()).get("url") or url
+                else:   # the preview sits beside the picture's folder on the server
+                    url = "weekly/" + name if a.dry else a.img_url.rstrip("/") + "/" + name
             except Exception as ex:  # noqa: BLE001
                 print("weekly: header not drawn:", ex, file=sys.stderr)
         subject, html_out, text = letter(g, st.get("n", 0) + 1, url, looks)
