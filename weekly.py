@@ -95,7 +95,7 @@ def faces(db, models):
 def letter(g, number=1, header_url="https://landnam.world/mail/header.png", looks=None):
     colors = {}
     try:
-        from landnam.mailart import hcol
+        from mailart import hcol
         colors = {k: "#%02x%02x%02x" % hcol(look, 56) for k, look, _ in (looks or [])}
     except Exception:  # noqa: BLE001
         pass
@@ -229,7 +229,7 @@ def main():
         looks = faces(a.db, g["models"])
         if a.img_dir:
             try:   # this week's faces; the plain header if drawing fails
-                from landnam.mailart import header
+                from mailart import header
                 os.makedirs(a.img_dir, exist_ok=True)
                 name = f"header-{time.strftime('%G-W%V', time.gmtime())}.png"
                 png = header([(look, alive) for _, look, alive in looks])
