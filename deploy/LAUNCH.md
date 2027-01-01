@@ -35,7 +35,7 @@ midnight. So the switch is done calmly before midnight and checked before anythi
    `config_hash` equals `python3 tools/confighash.py deploy/config.open.toml` and `version` is 4.0. Check `tick` is 0
    and the status says it starts at 00:00 UTC.
 7. Put the four values in site/opening.json as `world_id`, `engine`, `prompt`, `config`, with `state = "open"` and
-   `url = "/live/"`. Push before 23:45. Until the world has finished its first turn the page says it is being
+   `url = "https://dataservice.is/landnam/"` (the live view; landnam.world has no /live/ page). Push before 23:45. Until the world has finished its first turn the page says it is being
    confirmed; it opens by itself right after the first turn. A test world, a copy (forks get a new id), a restore of
    another world or a world with other settings cannot match all four.
 8. After 00:00: landnam.world/api/status says `live: true`. The first turn's decisions have origins, parse status and
