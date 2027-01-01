@@ -229,12 +229,24 @@ fi
 # twice in a week once it went. A preview of the coming letter is written beside state.json once a day (weekly-preview.html).
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -f "$DATA/landnam.db" ] && [ -f "$REPO/weekly.py" ] || exit 0
-  if [ -n "$LANDNAM_EXPORT_DIR" ] && [ "$(cat "$DATA/weekly_preview_day" 2>/dev/null)" != "$(date -u +%F)" ]; then
-    date -u +%F > "$DATA/weekly_preview_day"
-    nice "$PY" "$REPO/weekly.py" --db "$DATA/landnam.db" --dry >/dev/null 2>"$DATA/weekly-preview.err" \
+  pk="$(date -u +%F) $(cksum < "$REPO/weekly.py" | cut -d' ' -f1)"   # daily, and whenever the letter's code changes
+  if [ -n "$LANDNAM_EXPORT_DIR" ] && [ "$(cat "$DATA/weekly_preview_day" 2>/dev/null)" != "$pk" ]; then
+    echo "$pk" > "$DATA/weekly_preview_day"
+    nice "$PY" "$REPO/weekly.py" --db "$DATA/landnam.db" --dry --img-dir "$LANDNAM_EXPORT_DIR/weekly" >/dev/null 2>"$DATA/weekly-preview.err" \
       && cp "$DATA/weekly-preview.html" "$LANDNAM_EXPORT_DIR/weekly-preview.html"
   fi
   [ -n "$NOTIFY_SECRET" ] || exit 0
+  # a test letter to one address: marketing/weekly-test.txt holds "word address" (marketing/ stays out of the public
+  # copy); a new word sends one preview of this week's letter to that address only
+  if [ -f "$REPO/marketing/weekly-test.txt" ]; then
+    wt=$(head -1 "$REPO/marketing/weekly-test.txt")
+    if [ -n "$wt" ] && [ "$wt" != "$(cat "$DATA/weekly_test_seen" 2>/dev/null)" ]; then
+      echo "$wt" > "$DATA/weekly_test_seen"
+      "$PY" "$REPO/weekly.py" --db "$DATA/landnam.db" --img-dir "${LANDNAM_EXPORT_DIR:-$DATA}/weekly" --test "$(echo "$wt" | awk '{print $2}')" \
+        2>&1 | sed 's/[^ ]*@[^ ]*/(address)/g' > "$DATA/weekly-test.txt"
+      [ -n "$LANDNAM_EXPORT_DIR" ] && cp "$DATA/weekly-test.txt" "$LANDNAM_EXPORT_DIR/"
+    fi
+  fi
   # once: sign-ups from before the letter's segment existed join it (counts only in weekly-migrate.txt, no addresses)
   if ! grep -q '"migrated"' "$DATA/weekly-state.json" 2>/dev/null && [ "$(cat "$DATA/weekly_migrate_try" 2>/dev/null)" != "$(date -u +%F%H)" ]; then
     date -u +%F%H > "$DATA/weekly_migrate_try"
@@ -246,7 +258,7 @@ fi
   grep -q "\"last\": \"$week\"" "$DATA/weekly-state.json" 2>/dev/null && exit 0
   [ "$(cat "$DATA/weekly_try" 2>/dev/null)" = "$(date -u +%F%H)" ] && exit 0
   date -u +%F%H > "$DATA/weekly_try"
-  "$PY" "$REPO/weekly.py" --db "$DATA/landnam.db" >>"$LOG" 2>&1
+  "$PY" "$REPO/weekly.py" --db "$DATA/landnam.db" --img-dir "${LANDNAM_EXPORT_DIR:-$DATA}/weekly" >>"$LOG" 2>&1
   [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/weekly-last.txt" ] && cp "$DATA/weekly-last.txt" "$LANDNAM_EXPORT_DIR/" ) || true
 # The page's music (web/music) beside index.html; the engine itself copies only index.html.
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
