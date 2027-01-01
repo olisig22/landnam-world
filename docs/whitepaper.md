@@ -327,10 +327,11 @@ From the concept paper of 18 December 2026:
 ### 7.2 Order
 
 1. **Is a copy sound?** An unchanged copy, continued beside its parent, should differ from it only as two runs differ
-   by chance. If it drifts in a direction, nothing else in Labs can be trusted until the cause is found. The first copy
-   has been running since 19 December.
-2. **Ship of Theseus,** first as a pilot, then pre-registered.
-3. The other studies, as the engine allows. Some need engine work first (bringing two worlds together for Cultural
+   by chance. If it drifts in a direction, nothing else in Labs can be trusted until the cause is found. Tested on the
+   test worlds in December 2026; on the public world from about 10 January 2027, with three unchanged copies of one moment.
+2. **The Observer Effect,** pre-registered. It changes one line, so it is quick and cheap and tests the whole method.
+3. **Ship of Theseus,** first as a pilot, then pre-registered. Its distance measures are checked on unchanged copies first.
+4. The other studies, as the engine allows. Some need engine work first (bringing two worlds together for Cultural
    Speciation; rules that bind for the Freedom Paradox).
 
 ### 7.3 How results are published
