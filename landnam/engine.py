@@ -380,6 +380,10 @@ class Engine:
         - A people's `model` in config is the mind of its NEWBORNS. Beings already alive keep the mind they
           were born with, as long as it is listed under `also` for that people; otherwise they are moved.
         - A people that is new in config awakens in its own homeland. Both are logged as interventions."""
+        if getattr(self, "_code_changed", False):   # 2 Jan 2027: a change to the engine of a running world is told in its annals
+            self._code_changed = False
+            self.log("intervention", 0, f"INTERVENTION: the keeper changed the world's engine (code {self.code_hash}). "
+                                        "What changed is in the public code history.")
         missing = {a.model for a in self.agents.values()} - set(self.models)
         if missing:
             raise SystemExit(f"Peoples still alive but missing from config: {sorted(missing)}. Put them back "
@@ -497,6 +501,7 @@ class Engine:
         conf = json.dumps(self.cfg, sort_keys=True, default=str)
         ch = self.config_hash = hashlib.sha1(conf.encode()).hexdigest()[:12]
         last = self.db.execute("SELECT engine,code,config_hash FROM settings_log ORDER BY rowid DESC LIMIT 1").fetchone()
+        self._code_changed = bool(last) and last[1] != self.code_hash and self.tick > 0
         if last != (self.version, self.code_hash, ch):
             self.db.execute("INSERT INTO settings_log VALUES(?,?,?,?,?,?)",
                             (self.tick, now, self.version, self.code_hash, ch, conf))
@@ -1115,7 +1120,9 @@ Actions:
                 'knows it dies. No physical ability can be had this way')
 
     def tdesc(self, t):
-        bits = ["ice (frozen water; it will not last past winter)" if self.frozen(t) else t.biome]
+        # 2 Jan 2027 (Óli): no word from our world for it either. "water" and "winter" become this world's own words on
+        # the way to the being, so it reads e.g. "hard shazen (it bears your weight; it will not last past this cold season)"
+        bits = ["hard water (it bears your weight; it will not last past this winter)" if self.frozen(t) else t.biome]
         for k in ("food", "wood", "stone"):
             if getattr(t, k):
                 bits.append(f"{k} {getattr(t, k)}")
@@ -1653,7 +1660,7 @@ Actions:
                     if shore:
                         a.x, a.y = a.x + shore[1], a.y + shore[2]
                         a.energy = max(1, a.energy - 10 * shore[0])
-                        self.tell(a, "The ice broke up under you. You struggled ashore, worn out.")
+                        self.tell(a, "The hard water broke up under you. You struggled ashore, worn out.")
                         self.log("ice", a.id, f"The ice broke up under {a.name}, who struggled ashore.")
                         self.ws.get("on_ice", {}).pop(str(a.id), None)
 
