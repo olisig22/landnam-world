@@ -349,7 +349,7 @@ function buildFindme(){ const f=document.getElementById("findme"), t=[AUTHOR.x&&
   if(q.has("subscribed")){ const v=q.get("subscribed"); m.textContent=v=="1"?"Confirmed. The weekly letter will come to this address.":v=="2"?"Your link is good, but the list could not be saved just now. Please open the same link again in a little while.":"That link did not work or is more than a week old. Please sign up again."; }
   try{ const r=await (await fetch("/api/subscribe")).json(); if(!r.ready) throw 0;
     f.hidden=false; document.getElementById("leave").hidden=false; document.getElementById("quick").hidden=false; }
-  catch{ if(!q.has("subscribed")&&!q.has("followed")) m.textContent="The mailing list opens in a few days. Until then, news is posted on X."; }
+  catch{ if(!q.has("subscribed")&&!q.has("followed")) m.textContent="The weekly letter cannot be reached just now. Please try again later; news is also posted on X."; }
   f.addEventListener("submit",async ev=>{ ev.preventDefault(); const e=document.getElementById("e").value.trim();
     try{ const r=await fetch("/api/subscribe",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:e,website:document.getElementById("w").value})});
       m.textContent=r.ok?"Almost done: we sent a link to "+e+". Open it to confirm.":r.status==400?"That address does not look right.":"The mail could not be sent just now. Please try again in a little while."; if(r.ok) f.reset(); }
