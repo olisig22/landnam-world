@@ -133,3 +133,16 @@ console.log("media ok");
   assert.equal(calls.filter(([m, u]) => m === "POST" && u === "/segments").length, 1, "the segment is made once");
 }
 console.log("weekly ok");
+
+// the weekly header picture, fetched from beside featured.json
+{
+  let asked = "";
+  globalThis.fetch = async (u) => { asked = String(u); return new Response(new Uint8Array([137, 80]), { headers: { "content-type": "image/png" } }); };
+  const e = { FEATURED_URL: "https://dataservice.is/landnam/featured.json", ASSETS: { fetch: async () => new Response("nf", { status: 404 }) } };
+  let r = await W.fetch(new Request("https://landnam.world/mail/weekly/header-2026-W53.png"), e);
+  assert.equal(r.status, 200); assert.equal(asked, "https://dataservice.is/landnam/weekly/header-2026-W53.png");
+  assert.equal(r.headers.get("content-type"), "image/png");
+  r = await W.fetch(new Request("https://landnam.world/mail/weekly/..%2fstate.json"), e);
+  assert.notEqual(asked.includes("state.json"), true);
+}
+console.log("weekly header ok");

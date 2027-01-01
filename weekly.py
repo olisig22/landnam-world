@@ -214,7 +214,7 @@ def main():
     ap.add_argument("--dry", action="store_true", help="write the letter to weekly-preview.html and send nothing")
     ap.add_argument("--test", default="", help="send the letter to this address only")
     ap.add_argument("--img-dir", default="", help="where this week's header picture goes (served at --img-url)")
-    ap.add_argument("--img-url", default="https://dataservice.is/landnam/weekly")
+    ap.add_argument("--img-url", default="https://landnam.world/mail/weekly")
     ap.add_argument("--migrate-only", action="store_true", help="only put earlier sign-ups into the segment")
     ap.add_argument("--migrate-since", default="2026-12-14", help="sign-ups from before the segment existed")
     a = ap.parse_args()

@@ -144,6 +144,14 @@ export default {
     if (url.pathname === "/api/moments/vote" && req.method === "POST") return vote(req, env);
     if (url.pathname === "/api/moments") return moments(req, env);
     if (url.pathname === "/api/status") return status(req, env);
+    // the weekly letter's header (drawn on the world's server each week), served from here: mail clients' image
+    // proxies are not let through to the server directly (1 Jan 2027)
+    const wk = url.pathname.match(/^\/mail\/weekly\/(header-\d{4}-W\d{2}\.png)$/);
+    if (wk && env.FEATURED_URL) {
+      const r = await fetch(new URL("weekly/" + wk[1], env.FEATURED_URL), { cf: { cacheTtlByStatus: { "200-299": 3600, "300-599": 0 }, cacheEverything: true } });
+      if (!r.ok || !(r.headers.get("content-type") || "").startsWith("image/png")) return new Response("not found", { status: 404 });
+      return new Response(r.body, { headers: { "content-type": "image/png", "cache-control": "public, max-age=3600" } });
+    }
     if (url.pathname === "/api/weekly" && req.method === "POST") return weekly(req, env);
     if (url.pathname === "/api/weekly/migrate" && req.method === "POST") return migrate(req, env);
     if (url.pathname === "/api/featured") {         // one being a day, from the world's own record
