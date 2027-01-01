@@ -20,7 +20,7 @@ if [ -f "$DATA/FROZEN" ]; then
   # One path at a time: a path missing from the repository (marketing/ is left out of the public copy) must not stop
   # the others from being refreshed, as one shared checkout would.
   if git fetch -q origin main >>"$LOG" 2>&1; then
-    for f in web xpost.py featured.py history.py moments.py discord.py sideexport.py notify.py offsite.py drill.py marketing deploy/supervisor.sh deploy/LABS_DISCORD.json deploy/WORLD_LABEL deploy/X_MEDIATEST; do
+    for f in web xpost.py featured.py history.py moments.py discord.py sideexport.py notify.py weekly.py offsite.py drill.py marketing deploy/supervisor.sh deploy/LABS_DISCORD.json deploy/WORLD_LABEL deploy/X_MEDIATEST; do
       git cat-file -e "origin/main:$f" 2>/dev/null && { git checkout -q origin/main -- "$f" >>"$LOG" 2>&1 || echo "$(date -u +%FT%TZ) refresh failed: $f" >>"$LOG"; }
     done
   fi
@@ -224,6 +224,30 @@ fi
   [ "$(cat "$DATA/notify_day" 2>/dev/null)" = "$today" ] && exit 0
   echo "$today" > "$DATA/notify_day"
   "$PY" "$REPO/notify.py" --db "$DATA/landnam.db" --world "$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo world)" >>"$LOG" 2>&1 ) || true
+# The weekly letter (1 Jan 2027): on Fridays after 17:00 UTC, the last seven world years go to everyone on the mailing
+# list as one letter (weekly.py -> landnam.world/api/weekly -> a Resend broadcast). At most one try an hour, and never
+# twice in a week once it went. A preview of the coming letter is written beside state.json once a day (weekly-preview.html).
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+  [ -f "$DATA/landnam.db" ] && [ -f "$REPO/weekly.py" ] || exit 0
+  if [ -n "$LANDNAM_EXPORT_DIR" ] && [ "$(cat "$DATA/weekly_preview_day" 2>/dev/null)" != "$(date -u +%F)" ]; then
+    date -u +%F > "$DATA/weekly_preview_day"
+    nice "$PY" "$REPO/weekly.py" --db "$DATA/landnam.db" --dry >/dev/null 2>"$DATA/weekly-preview.err" \
+      && cp "$DATA/weekly-preview.html" "$LANDNAM_EXPORT_DIR/weekly-preview.html"
+  fi
+  [ -n "$NOTIFY_SECRET" ] || exit 0
+  # once: sign-ups from before the letter's segment existed join it (counts only in weekly-migrate.txt, no addresses)
+  if ! grep -q '"migrated"' "$DATA/weekly-state.json" 2>/dev/null && [ "$(cat "$DATA/weekly_migrate_try" 2>/dev/null)" != "$(date -u +%F%H)" ]; then
+    date -u +%F%H > "$DATA/weekly_migrate_try"
+    "$PY" "$REPO/weekly.py" --db "$DATA/landnam.db" --migrate-only >"$DATA/weekly-migrate.txt" 2>&1
+    [ -n "$LANDNAM_EXPORT_DIR" ] && cp "$DATA/weekly-migrate.txt" "$LANDNAM_EXPORT_DIR/"
+  fi
+  [ "$(date -u +%u)" = 5 ] && [ "$(date -u +%H)" -ge 17 ] || exit 0
+  week=$(date -u +%G-W%V)
+  grep -q "\"last\": \"$week\"" "$DATA/weekly-state.json" 2>/dev/null && exit 0
+  [ "$(cat "$DATA/weekly_try" 2>/dev/null)" = "$(date -u +%F%H)" ] && exit 0
+  date -u +%F%H > "$DATA/weekly_try"
+  "$PY" "$REPO/weekly.py" --db "$DATA/landnam.db" >>"$LOG" 2>&1
+  [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/weekly-last.txt" ] && cp "$DATA/weekly-last.txt" "$LANDNAM_EXPORT_DIR/" ) || true
 # The page's music (web/music) beside index.html; the engine itself copies only index.html.
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$LANDNAM_EXPORT_DIR" ] && [ -d "$REPO/web/music" ] && mkdir -p "$LANDNAM_EXPORT_DIR/music" \

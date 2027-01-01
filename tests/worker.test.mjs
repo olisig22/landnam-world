@@ -103,3 +103,33 @@ console.log("ok  worker: opening status (first turn), votes, ties, sign-up, foll
   r = await get(); assert.equal(r.status, 200); assert.equal(r.headers.get("accept-ranges"), "bytes");
 }
 console.log("media ok");
+
+// weekly letter (1 Jan 2027): one broadcast to the Landnám segment; previews go to one address; old sign-ups join the segment
+{
+  const calls = [];
+  globalThis.fetch = async (u, o = {}) => {
+    u = String(u); const m = o.method || "GET", b = o.body ? JSON.parse(o.body) : null; calls.push([m, u.replace("https://api.resend.com", ""), b]);
+    if (u.endsWith("/segments") && m === "GET") return new Response(JSON.stringify({ data: [{ id: "other", name: "x" }] }));
+    if (u.endsWith("/segments") && m === "POST") return new Response(JSON.stringify({ id: "seg1" }));
+    if (u.includes("/contacts?")) return new Response(JSON.stringify(u.includes("after=") ? { has_more: false, data: [{ id: "c3", created_at: "2026-12-20 10:00", unsubscribed: false }] }
+      : { has_more: true, data: [{ id: "c1", created_at: "2026-12-16 09:00", unsubscribed: false }, { id: "c2", created_at: "2026-12-17", unsubscribed: true }] }));
+    if (u.endsWith("/broadcasts")) return new Response(JSON.stringify({ id: "b1" }));
+    return new Response("{}");
+  };
+  const e = { RESEND_API_KEY: "k", NOTIFY_SECRET: "n", FOLLOWS: kv() };
+  const post = (path, body, secret = "n") => W.fetch(new Request("https://landnam.world" + path, { method: "POST", headers: { "x-notify": secret },
+    body: JSON.stringify(body) }), e).then(async (r) => [r.status, await r.json()]);
+  let [s] = await post("/api/weekly", { subject: "a", html: "<p>x</p>" }, "wrong");
+  assert.equal(s, 403);
+  let [, r] = await post("/api/weekly", { subject: "Landnám: years 1–8", html: "<a href='{{{RESEND_UNSUBSCRIBE_URL}}}'>u</a>", text: "t", test: "me@x.is" });
+  assert.ok(r.ok && r.preview); assert.ok(!calls.some(([, u]) => u === "/broadcasts"), "a preview sends no broadcast");
+  assert.ok(!calls.at(-1)[2].html.includes("RESEND_UNSUBSCRIBE"));
+  [, r] = await post("/api/weekly/migrate", { since: "2026-12-15" });
+  assert.equal(r.added, 2); assert.equal(r.segment, "seg1"); assert.equal(await e.FOLLOWS.get("cfg:segment"), "seg1");
+  assert.ok(calls.some(([m, u]) => u === "/contacts/c3/segments/seg1") && !calls.some(([, u]) => u.includes("/contacts/c2/")));
+  [, r] = await post("/api/weekly", { subject: "Landnám: years 1–8", html: "<p>{{{RESEND_UNSUBSCRIBE_URL}}}</p>", text: "t" });
+  const bc = calls.find(([, u]) => u === "/broadcasts")[2];
+  assert.ok(r.ok); assert.equal(bc.segment_id, "seg1"); assert.equal(bc.send, true); assert.ok(bc.html.includes("{{{RESEND_UNSUBSCRIBE_URL}}}"));
+  assert.equal(calls.filter(([m, u]) => m === "POST" && u === "/segments").length, 1, "the segment is made once");
+}
+console.log("weekly ok");

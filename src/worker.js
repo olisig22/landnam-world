@@ -4,6 +4,7 @@
 // KV: FOLLOWS (follow a being, see follow.js; moment-of-the-day votes, see moments.js).
 import { follow, confirmFollow, stopFollow, notify, cors } from "./follow.js";
 import { moments, vote } from "./moments.js";
+import { weekly, migrate, segment } from "./weekly.js";
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json" } });
 const ok = /^[^\s@<>"]{1,64}@[^\s@<>"]{1,180}\.[a-z]{2,24}$/i;
 
@@ -76,9 +77,11 @@ async function confirm(url, env) {
   const good = env.SIGN_SECRET && ok.test(email) && fresh && url.searchParams.get("t") === await sign(env.SIGN_SECRET, `${email}|${day}`);
   if (good) {
     const body = { email, unsubscribed: false };
-    if (env.RESEND_SEGMENT) body.segments = [{ id: env.RESEND_SEGMENT }];
+    const seg = await segment(env).catch(() => null);   // 1 Jan 2027: the weekly letter goes to this segment
+    if (seg) body.segments = [{ id: seg }];
     // 2: the link was good but the list could not be written just now; the same link works again later
     const saved = await resend(env, "/contacts", body);
+    if (saved && seg) await resend(env, `/contacts/${encodeURIComponent(email)}/segments/${seg}`, {});  // also when known
     return Response.redirect(`${url.origin}/?subscribed=${saved ? 1 : 2}#follow`, 303);
   }
   return Response.redirect(`${url.origin}/?subscribed=0#follow`, 303);
@@ -141,6 +144,8 @@ export default {
     if (url.pathname === "/api/moments/vote" && req.method === "POST") return vote(req, env);
     if (url.pathname === "/api/moments") return moments(req, env);
     if (url.pathname === "/api/status") return status(req, env);
+    if (url.pathname === "/api/weekly" && req.method === "POST") return weekly(req, env);
+    if (url.pathname === "/api/weekly/migrate" && req.method === "POST") return migrate(req, env);
     if (url.pathname === "/api/featured") {         // one being a day, from the world's own record
       try {
         const r = await fetch(env.FEATURED_URL, { cf: { cacheTtl: 600, cacheEverything: true } });
