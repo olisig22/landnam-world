@@ -173,7 +173,7 @@ def letter(g, number=1, header_url="https://landnam.world/mail/header.png", look
         textparts.append(f"- The {name} ({FAMILY.get(k, k.title())}): {c['alive']} alive, {c['born']} born, {c['died']} died"
                          + (" — gone from the world" if gone else ""))
     parts.append(td("padding:0 28px;", f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{rows}</table>'))
-    button = (f'<a href="https://dataservice.is/landnam/" style="display:inline-block;background:{GOLD};color:#14100a;font-family:{SANS};'
+    button = (f'<a href="https://landnam.world/world/" style="display:inline-block;background:{GOLD};color:#14100a;font-family:{SANS};'
               f'font-size:15px;font-weight:bold;text-decoration:none;padding:13px 26px;border-radius:999px;">Watch the world live &rarr;</a>')
     parts.append(td("padding:34px 28px 0;", button))
     parts.append(td(f"padding:14px 28px 0;{P}color:{DIM};font-size:14px;",
@@ -195,7 +195,7 @@ def letter(g, number=1, header_url="https://landnam.world/mail/header.png", look
     f'<a href="https://landnam.world" style="color:{GOLD};text-decoration:none;">landnam.world</a> · A world without a script.')}
 </table></td></tr></table></body></html>"""
     text = (subject + "\n" + kicker + "\n\n" + intro + "\n" + "\n".join(textparts)
-            + "\n\nWatch it live: https://dataservice.is/landnam/\nUnsubscribe: {{{RESEND_UNSUBSCRIBE_URL}}}\nlandnam.world")
+            + "\n\nWatch it live: https://landnam.world/world/\nUnsubscribe: {{{RESEND_UNSUBSCRIBE_URL}}}\nlandnam.world")
     return subject, html_out, text
 
 
