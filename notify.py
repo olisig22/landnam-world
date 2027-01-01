@@ -19,6 +19,9 @@ import urllib.request
 KINDS = ("make", "tribe", "adopt", "work", "build", "store", "give", "teach", "mate", "birth", "death", "attack", "kill", "steal", "raid",
          "milestone", "invent", "promise", "found", "extinct", "settle", "take_place", "release", "assemble")
 SKIP = ("say", "whisper", "goal", "rest", "move")
+KIND0 = 1000000
+KIND_NEWS = ("birth", "death", "extinct", "lastliving", "milestone", "invent", "make", "build", "found", "tribe", "kill",
+             "assemble", "discover", "promise")
 
 
 def slug(s):
@@ -89,7 +92,34 @@ def gather(db, ids, since):
         words = {}
     feel = natures(meta)
     items = []
+    try:
+        kinds = list((json.loads(meta.get("models") or "{}") or {}).keys())
+    except ValueError:
+        kinds = []
+    people = {}
+    try:
+        people = (json.loads(meta.get("ws") or "{}") or {}).get("people") or {}
+    except ValueError:
+        pass
     for i in ids:
+        if i >= KIND0:  # 1 Jan 2027: a whole kind is followed (id = 1000000 + its place among the kinds)
+            k = kinds[i - KIND0] if i - KIND0 < len(kinds) else None
+            if not k:
+                continue
+            name = people.get(k, k)
+            lines, gone = [], False
+            for t, kd, text, model in con.execute(
+                    "SELECT e.tick, e.kind, e.text, json_extract(a.data,'$.model') FROM events e JOIN agents a ON a.id=e.actor "
+                    "WHERE e.tick>? ORDER BY e.id", (since,)):
+                if model != k or kd not in KIND_NEWS and "FIRST" not in (text or ""):
+                    continue
+                gone = gone or kd == "extinct"
+                text = wordy(re.sub(r"\s+", " ", str(text or "")).strip(), words, feel)
+                if text and text not in lines:
+                    lines.append(text)
+            if lines:
+                items.append({"id": i, "name": f"the {name}", "lines": lines[-10:], "died": gone, "children": []})
+            continue
         row = con.execute("SELECT data FROM agents WHERE id=?", (i,)).fetchone()
         if not row:
             continue
