@@ -390,11 +390,12 @@ window.pxReady=true; pixAll(); buildFindme(); document.querySelectorAll(".count 
   const cv=document.getElementById("rmap"), ctx=cv.getContext("2d"), pop=document.getElementById("rpop"), when=document.getElementById("rwhen");
   document.getElementById("rsrc").textContent=`${H.world}, engine ${H.engine||"3.4"}${H.made?", record of "+H.made.slice(0,10):""}`;
   fig.setAttribute("aria-label",`${H.world} growing, turn by turn, from its own record`);
-  const COL=["#10141d","#a8643c","#1f7a72","#6b4a6e","#b9b1c8","#e0559a","#e8e2f0"];
+  const COL=["#2b1460","#a8643c","#1f7a72","#6b4a6e","#c9bfd6","#e0559a","#f1e9f7"];   // the live map's own colours (web/index.html BIO)
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; for(const t of H.tiles){ x0=Math.min(x0,t[0]);x1=Math.max(x1,t[0]);y0=Math.min(y0,t[1]);y1=Math.max(y1,t[1]); }
   const S=4, W=(x1-x0+3)*S, Ht=(y1-y0+3)*S; cv.width=W; cv.height=Ht;
   const px=x=>(x-x0+1)*S, py=y=>(y-y0+1)*S, Y=H.year_length||120, END=H.tick||1;
-  const kcol=H.kinds.map(k=>hcol(k.look||{},60));
+  const KC=["#4fd46a","#e05ad6","#3fc4e0","#ff5a45","#9b6bff","#4f7dff","#ffd23f","#eaeaea","#ff8a1f"];   // one colour per kind, as on the live map
+  const kcol=H.kinds.map((k,i)=>KC[i%KC.length]);
   const SH2=m=>{const s=(m||"").toLowerCase();for(const [r,n] of [[/claude/,"Claude"],[/gpt/,"GPT"],[/gemini/,"Gemini"],[/deepseek/,"DeepSeek"],[/grok/,"Grok"],[/llama/,"Llama"],[/qwen/,"Qwen"],[/gemma/,"Gemma"],[/mistral|ministral/,"Mistral"]]) if(r.test(s)) return n; return "";};
   const snapAt=t=>{ let a=H.snaps[0],b=null; for(const s of H.snaps){ if(s[0]<=t) a=s; else { b=s; break; } } return [a,b]; };
   const RUN=30000, HOLD=4000; let t0=performance.now(), shown=-1, vis=true, still=matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -407,8 +408,8 @@ window.pxReady=true; pixAll(); buildFindme(); document.querySelectorAll(".count 
     for(const p of H.places){ if(p[0]>t) continue; ctx.fillStyle="#f4f1e8"; ctx.fillRect(px(p[1]),py(p[2]),S,S); ctx.fillStyle="#07090d"; ctx.fillRect(px(p[1])+1,py(p[2])+1,S-2,S-2); }
     const [a,b]=snapAt(t); if(a){ const f=b?Math.min(1,(t-a[0])/(b[0]-a[0])):0, nb=b?new Map(b[1].map(e=>[e[0],e])):null;
       for(const e of a[1]){ let x=e[1],y=e[2]; const n=nb&&nb.get(e[0]); if(n){ x+=(n[1]-x)*f; y+=(n[2]-y)*f; }
-        ctx.fillStyle=kcol[e[3]]||"#fff"; ctx.fillRect(px(x)-1,py(y)-1,S+2,S+2); } }
-    { const tr=Math.round(t); when.textContent=`Year ${Math.floor((Math.max(1,tr)-1)/Y)+1} · turn ${tr}`; } }
+        ctx.beginPath(); ctx.arc(px(x)+S/2,py(y)+S/2,S*0.85,0,7); ctx.fillStyle=kcol[e[3]]||"#fff"; ctx.fill(); ctx.lineWidth=1.2; ctx.strokeStyle="#07090d"; ctx.stroke(); } }
+    { const tr=Math.round(t); when.textContent=`Year ${Math.floor((Math.max(1,tr)-1)/Y)+1} · turn ${tr}`+(tr>=END?" · now":" · replay"); } }
   function frame(now){ if(!vis) return; const e=(now-t0)%(RUN+HOLD), t=Math.min(END,e/RUN*END);
     if(e<200&&shown>0){ shown=-1; pop.innerHTML=""; }
     H.firsts.forEach((f,i)=>{ if(i>shown&&f[0]<=t){ shown=i; popUp(f); } });
