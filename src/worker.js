@@ -149,7 +149,7 @@ export default {
     const wk = url.pathname.match(/^\/mail\/weekly\/(header-\d{4}-W\d{2}\.png)$/);
     if (wk && env.FEATURED_URL) {
       const r = await fetch(new URL("weekly/" + wk[1], env.FEATURED_URL), { cf: { cacheTtlByStatus: { "200-299": 3600, "300-599": 0 }, cacheEverything: true } });
-      if (!r.ok || !(r.headers.get("content-type") || "").startsWith("image/png")) return new Response("not found", { status: 404 });
+      if (!r.ok || !(r.headers.get("content-type") || "").startsWith("image/png")) return new Response("not found", { status: 404, headers: { "x-upstream": `${r.status} ${r.headers.get("content-type") || ""}` } });
       return new Response(r.body, { headers: { "content-type": "image/png", "cache-control": "public, max-age=3600" } });
     }
     if (url.pathname === "/api/weekly" && req.method === "POST") return weekly(req, env);
