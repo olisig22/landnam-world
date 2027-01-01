@@ -260,6 +260,11 @@ fi
       [ -n "$LANDNAM_EXPORT_DIR" ] && cp "$DATA/weekly-test.txt" "$OPS/"
     fi
   fi
+  # hourly: how many are on the mailing list (numbers only), for the keeper, in landnam-ops/subscribers.txt
+  if [ "$(cat "$DATA/weekly_count_try" 2>/dev/null)" != "$(date -u +%F%H) $(cksum < "$REPO/weekly.py" | cut -d' ' -f1)" ]; then
+    echo "$(date -u +%F%H) $(cksum < "$REPO/weekly.py" | cut -d' ' -f1)" > "$DATA/weekly_count_try"
+    "$PY" "$REPO/weekly.py" --db "$DATA/landnam.db" --count >"$OPS/subscribers.txt" 2>&1
+  fi
   # once: sign-ups from before the letter's segment existed join it (counts only in weekly-migrate.txt, no addresses)
   if ! grep -q '"migrated"' "$DATA/weekly-state.json" 2>/dev/null && [ "$(cat "$DATA/weekly_migrate_try" 2>/dev/null)" != "$(date -u +%F%H)" ]; then
     date -u +%F%H > "$DATA/weekly_migrate_try"

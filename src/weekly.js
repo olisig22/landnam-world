@@ -99,3 +99,25 @@ export async function header(req, env) {
   await env.FOLLOWS.put("img:" + name, png, { expirationTtl: 60 * 60 * 24 * 400 });
   return json({ ok: true, url: new URL("/mail/weekly/" + name, req.url).href });
 }
+
+// POST /api/weekly/count       auth: x-notify NOTIFY_SECRET
+// How many are on the mailing list, and how many joined on each of the last days. Numbers only, never addresses.
+export async function count(req, env) {
+  if (!authed(req, env)) return json({ ok: false }, 403);
+  let after = "", total = 0, subscribed = 0;
+  const days = {};
+  for (let page = 0; page < 50; page++) {
+    const r = await api(env, "GET", `/contacts?limit=100${after ? "&after=" + after : ""}`);
+    if (!r.ok || !r.d || !Array.isArray(r.d.data)) return json({ ok: false, reason: "list", status: r.status });
+    for (const c of r.d.data) {
+      total++;
+      if (!c.unsubscribed) subscribed++;
+      const d = String(c.created_at || "").slice(0, 10);
+      days[d] = (days[d] || 0) + 1;
+    }
+    if (!r.d.has_more || !r.d.data.length) break;
+    after = r.d.data[r.d.data.length - 1].id;
+  }
+  const last = Object.fromEntries(Object.entries(days).sort().slice(-14));
+  return json({ ok: true, total, subscribed, joined_by_day: last });
+}

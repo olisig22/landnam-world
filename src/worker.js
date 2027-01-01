@@ -4,7 +4,7 @@
 // KV: FOLLOWS (follow a being, see follow.js; moment-of-the-day votes, see moments.js).
 import { follow, confirmFollow, stopFollow, notify, cors } from "./follow.js";
 import { moments, vote } from "./moments.js";
-import { weekly, migrate, segment, header } from "./weekly.js";
+import { weekly, migrate, segment, header, count } from "./weekly.js";
 import { xrecent, ximg } from "./xrecent.js";
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json" } });
 const ok = /^[^\s@<>"]{1,64}@[^\s@<>"]{1,180}\.[a-z]{2,24}$/i;
@@ -173,6 +173,7 @@ export default {
     if (url.pathname === "/api/weekly/header" && req.method === "POST") return header(req, env);
     if (url.pathname === "/api/weekly" && req.method === "POST") return weekly(req, env);
     if (url.pathname === "/api/weekly/migrate" && req.method === "POST") return migrate(req, env);
+    if (url.pathname === "/api/weekly/count" && req.method === "POST") return count(req, env);
     if (url.pathname === "/api/featured") {         // one being a day, from the world's own record
       try {
         const r = await fetch(env.FEATURED_URL, { cf: { cacheTtl: 600, cacheEverything: true } });

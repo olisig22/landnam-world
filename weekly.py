@@ -215,10 +215,15 @@ def main():
     ap.add_argument("--test", default="", help="send the letter to this address only")
     ap.add_argument("--img-dir", default="", help="where this week's header picture goes (served at --img-url)")
     ap.add_argument("--img-url", default="https://landnam.world/mail/weekly", help="used when the picture cannot be handed over")
+    ap.add_argument("--count", action="store_true", help="print how many are on the list (numbers only)")
     ap.add_argument("--migrate-only", action="store_true", help="only put earlier sign-ups into the segment")
     ap.add_argument("--migrate-since", default="2026-12-14", help="sign-ups from before the segment existed")
     a = ap.parse_args()
     here = os.path.dirname(os.path.abspath(a.db))
+    if a.count:
+        secret = os.environ.get("NOTIFY_SECRET", "")
+        print(time.strftime("%FT%TZ", time.gmtime()), json.dumps(post(a.url + "/count", secret, {})) if secret else "no secret")
+        return
     memo = os.path.join(here, "weekly-state.json")
     st = json.load(open(memo)) if os.path.exists(memo) else {}
     if a.migrate_only:
