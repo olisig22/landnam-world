@@ -79,12 +79,12 @@ def pick(rows, n):
 def letter(g):
     Y, y0, y1 = g["Y"], year(g["since"] + 1, g["Y"]), year(g["tick"], g["Y"])
     first_week = y0 == 1
-    subject = ("Landnám: the first week" if first_week else f"Landnám: years {y0}–{y1}")
+    subject = "Landnám: the first week" if first_week else f"Landnám: years {y0}–{y1}"
     born = sum(k["born"] for k in g["kinds"].values())
     died = sum(k["died"] for k in g["kinds"].values())
     alive = sum(k["alive"] for k in g["kinds"].values())
-    intro = ((f"The world's first week: years {y0} to {y1}. " if first_week else
-              f"This week the world lived through years {y0} to {y1}. ")
+    span = f"year {y0}" if y0 == y1 else f"years {y0} to {y1}"
+    intro = ((f"The world's first week: {span}. " if first_week else f"This week the world lived through {span}. ")
              + f"{born} {'being was' if born == 1 else 'beings were'} born and {died} died; {alive} are alive now.")
     sections = []
     if g["firsts"]:
