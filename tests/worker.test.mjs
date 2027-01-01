@@ -151,3 +151,19 @@ console.log("weekly ok");
   assert.equal((await W.fetch(new Request("https://landnam.world/mail/weekly/header-2026-W01.png"), e)).status, 404);
 }
 console.log("weekly header ok");
+
+// Latest on X: posts handed over by the server, newest first, with their pictures
+{
+  const e = { NOTIFY_SECRET: "n", FOLLOWS: kv(), ASSETS: { fetch: async () => new Response("nf", { status: 404 }) } };
+  e.FOLLOWS.getWithMetadata = async (k) => { const x = e.FOLLOWS.m.get(k); return x ? { value: x.v, metadata: (x.o || {}).metadata } : null; };
+  const up = (b, s = "n") => W.fetch(new Request("https://landnam.world/api/xrecent", { method: "POST", headers: { "x-notify": s }, body: JSON.stringify(b) }), e);
+  assert.equal((await up({ id: "123456", text: "a" }, "x")).status, 403);
+  assert.equal((await up({ id: "../x", text: "a" })).status, 400);
+  await up({ id: "111111", date: "2027-01-01", text: "first" });
+  await up({ id: "222222", date: "2027-01-02", text: "second", img: btoa("\x89PNGxx"), type: "image/png" });
+  const L = await (await W.fetch(new Request("https://landnam.world/api/xrecent"), e)).json();
+  assert.deepEqual(L.map((p) => p.id), ["222222", "111111"]); assert.equal(L[0].img, "/api/ximg/222222");
+  const im = await W.fetch(new Request("https://landnam.world/api/ximg/222222"), e);
+  assert.equal(im.status, 200); assert.equal(im.headers.get("content-type"), "image/png");
+}
+console.log("xrecent ok");

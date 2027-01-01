@@ -162,6 +162,26 @@ def remember(store_dir, pid, text, image=""):
     got.insert(0, {"id": str(pid), "date": time.strftime("%Y-%m-%d", time.gmtime()), "text": text,
                    "image": os.path.basename(image) if image else ""})
     _jsave(path, got[:50])
+    share(pid, text, image)
+
+
+def share(pid, text, image=""):
+    """Hands the post to landnam.world for its "Latest on X" (the server itself sits behind Cloudflare Access).
+    image: a path to the picture that went with it, or nothing. Never raises."""
+    secret = os.environ.get("NOTIFY_SECRET", "")
+    if not secret:
+        return
+    try:
+        body = {"id": str(pid), "date": time.strftime("%Y-%m-%d", time.gmtime()), "text": text}
+        if image and os.path.isfile(image) and os.path.getsize(image) < 3_000_000:
+            body["img"] = base64.b64encode(open(image, "rb").read()).decode()
+            body["type"] = "image/png" if image.lower().endswith(".png") else "image/jpeg"
+        req = urllib.request.Request(os.environ.get("XRECENT_URL", "https://landnam.world/api/xrecent"),
+                                     data=json.dumps(body).encode(), method="POST",
+                                     headers={"x-notify": secret, "content-type": "application/json", "user-agent": "landnam-xpost"})
+        urllib.request.urlopen(req, timeout=60).read()
+    except Exception as ex:  # noqa: BLE001
+        print(time.strftime("%FT%TZ", time.gmtime()), "xrecent not shared:", ex, file=sys.stderr)
 
 
 def post(text, store_dir=".", reply_to=None, media_ids=None):
@@ -407,7 +427,7 @@ def summary(a, log, store):
                 entry["image_failed"] = str(ex)[:200]
             entry["posted"] = post(text, store, media_ids=mids)
             try:
-                remember(store, entry["posted"], text, "")
+                remember(store, entry["posted"], text, os.path.join(store, entry["image"]) if entry.get("image") else "")
             except Exception:  # noqa: BLE001
                 pass
         else:
@@ -499,7 +519,7 @@ def main():
             print(time.strftime("%FT%TZ", time.gmtime()), "xpost failed:", ex, file=sys.stderr)
             return
         try:
-            remember(store, entry["posted"], text, entry.get("image", ""))
+            remember(store, entry["posted"], text, os.path.join(os.path.dirname(os.path.abspath(__file__)), entry["image"]) if entry.get("image") else "")
         except Exception as ex:
             print(time.strftime("%FT%TZ", time.gmtime()), "x-posted.json not written:", ex, file=sys.stderr)
     else:
