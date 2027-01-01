@@ -4,7 +4,7 @@
 // KV: FOLLOWS (follow a being, see follow.js; moment-of-the-day votes, see moments.js).
 import { follow, confirmFollow, stopFollow, notify, cors } from "./follow.js";
 import { moments, vote } from "./moments.js";
-import { weekly, migrate, segment } from "./weekly.js";
+import { weekly, migrate, segment, header } from "./weekly.js";
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json" } });
 const ok = /^[^\s@<>"]{1,64}@[^\s@<>"]{1,180}\.[a-z]{2,24}$/i;
 
@@ -144,14 +144,15 @@ export default {
     if (url.pathname === "/api/moments/vote" && req.method === "POST") return vote(req, env);
     if (url.pathname === "/api/moments") return moments(req, env);
     if (url.pathname === "/api/status") return status(req, env);
-    // the weekly letter's header (drawn on the world's server each week), served from here: mail clients' image
-    // proxies are not let through to the server directly (1 Jan 2027)
+    // the weekly letter's header: drawn on the world's server each week, handed here (/api/weekly/header) and kept in KV,
+    // because mail clients' image proxies cannot reach the server itself (1 Jan 2027)
     const wk = url.pathname.match(/^\/mail\/weekly\/(header-\d{4}-W\d{2}\.png)$/);
-    if (wk && env.FEATURED_URL) {
-      const r = await fetch(new URL("weekly/" + wk[1], env.FEATURED_URL), { cf: { cacheTtlByStatus: { "200-299": 3600, "300-599": 0 }, cacheEverything: true } });
-      if (!r.ok || !(r.headers.get("content-type") || "").startsWith("image/png")) return new Response("not found", { status: 404, headers: { "x-upstream": `${r.status} ${r.headers.get("content-type") || ""}` } });
-      return new Response(r.body, { headers: { "content-type": "image/png", "cache-control": "public, max-age=3600" } });
+    if (wk) {
+      const png = env.FOLLOWS && await env.FOLLOWS.get("img:" + wk[1], "arrayBuffer");
+      if (!png) return new Response("not found", { status: 404 });
+      return new Response(png, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
     }
+    if (url.pathname === "/api/weekly/header" && req.method === "POST") return header(req, env);
     if (url.pathname === "/api/weekly" && req.method === "POST") return weekly(req, env);
     if (url.pathname === "/api/weekly/migrate" && req.method === "POST") return migrate(req, env);
     if (url.pathname === "/api/featured") {         // one being a day, from the world's own record

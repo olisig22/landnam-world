@@ -87,3 +87,15 @@ export async function migrate(req, env) {
   }
   return json({ ok: true, segment: seg, seen, added });
 }
+
+// POST /api/weekly/header?name=header-YYYY-Www.png, body = the PNG       auth: x-notify NOTIFY_SECRET
+export async function header(req, env) {
+  if (!authed(req, env) || !env.FOLLOWS) return json({ ok: false }, 403);
+  const name = new URL(req.url).searchParams.get("name") || "";
+  if (!/^header-\d{4}-W\d{2}\.png$/.test(name)) return json({ ok: false, reason: "name" }, 400);
+  const png = await req.arrayBuffer();
+  const sig = new Uint8Array(png.slice(0, 8));
+  if (png.byteLength > 2e6 || sig[0] !== 137 || sig[1] !== 80 || sig[2] !== 78 || sig[3] !== 71) return json({ ok: false, reason: "png" }, 400);
+  await env.FOLLOWS.put("img:" + name, png, { expirationTtl: 60 * 60 * 24 * 400 });
+  return json({ ok: true, url: new URL("/mail/weekly/" + name, req.url).href });
+}

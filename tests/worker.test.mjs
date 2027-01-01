@@ -134,15 +134,20 @@ console.log("media ok");
 }
 console.log("weekly ok");
 
-// the weekly header picture, fetched from beside featured.json
+// the weekly header picture: handed over by the server, kept in KV, served to mail clients
 {
-  let asked = "";
-  globalThis.fetch = async (u) => { asked = String(u); return new Response(new Uint8Array([137, 80]), { headers: { "content-type": "image/png" } }); };
-  const e = { FEATURED_URL: "https://dataservice.is/landnam/featured.json", ASSETS: { fetch: async () => new Response("nf", { status: 404 }) } };
-  let r = await W.fetch(new Request("https://landnam.world/mail/weekly/header-2026-W53.png"), e);
-  assert.equal(r.status, 200); assert.equal(asked, "https://dataservice.is/landnam/weekly/header-2026-W53.png");
-  assert.equal(r.headers.get("content-type"), "image/png");
-  r = await W.fetch(new Request("https://landnam.world/mail/weekly/..%2fstate.json"), e);
-  assert.notEqual(asked.includes("state.json"), true);
+  const e = { NOTIFY_SECRET: "n", FOLLOWS: kv(), ASSETS: { fetch: async () => new Response("nf", { status: 404 }) } };
+  const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+  const up = (name, body, secret = "n") => W.fetch(new Request("https://landnam.world/api/weekly/header?name=" + name, { method: "POST", headers: { "x-notify": secret }, body }), e);
+  assert.equal((await up("header-2026-W53.png", png, "x")).status, 403);
+  assert.equal((await up("../state.json", png)).status, 400);
+  assert.equal((await up("header-2026-W53.png", new Uint8Array([1, 2, 3]))).status, 400);
+  assert.equal((await up("header-2026-W53.png", png)).status, 200);
+  const kv2 = e.FOLLOWS; const raw = kv2.m.get("img:header-2026-W53.png").v;
+  kv2.get = async (k, type) => (kv2.m.get(k) || {}).v ?? null;
+  const r = await W.fetch(new Request("https://landnam.world/mail/weekly/header-2026-W53.png"), e);
+  assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "image/png");
+  assert.equal(new Uint8Array(await r.arrayBuffer()).length, png.length, String(raw));
+  assert.equal((await W.fetch(new Request("https://landnam.world/mail/weekly/header-2026-W01.png"), e)).status, 404);
 }
 console.log("weekly header ok");
