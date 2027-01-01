@@ -167,3 +167,16 @@ console.log("weekly header ok");
   assert.equal(im.status, 200); assert.equal(im.headers.get("content-type"), "image/png");
 }
 console.log("xrecent ok");
+
+// the live world through landnam.world/world/
+{
+  let asked = "";
+  globalThis.fetch = async (u) => { asked = String(u); return u.includes("moved") ? new Response("", { status: 302, headers: { location: "https://x.cloudflareaccess.com/" } }) : new Response("{}", { headers: { "content-type": "application/json", "set-cookie": "a=b" } }); };
+  const e = { ASSETS: { fetch: async () => new Response("nf", { status: 404 }) } };
+  let r = await W.fetch(new Request("https://landnam.world/world/state.json?t=1"), e);
+  assert.equal(asked, "https://dataservice.is/landnam/state.json?t=1"); assert.equal(r.status, 200); assert.equal(r.headers.get("set-cookie"), null);
+  r = await W.fetch(new Request("https://landnam.world/world/moved.json"), e); assert.equal(r.status, 503);
+  r = await W.fetch(new Request("https://landnam.world/world"), e); assert.equal(r.status, 301);
+  r = await W.fetch(new Request("https://landnam.world/world/../landnam-ops/x"), e); assert.notEqual(asked.includes("ops"), true);
+}
+console.log("world proxy ok");

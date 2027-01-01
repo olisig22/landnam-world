@@ -145,6 +145,21 @@ export default {
     if (url.pathname === "/api/moments/vote" && req.method === "POST") return vote(req, env);
     if (url.pathname === "/api/moments") return moments(req, env);
     if (url.pathname === "/api/status") return status(req, env);
+    // the live world on landnam.world/world/ (1 Jan 2027): the world page and its data, fetched from the world's server
+    // (dataservice.is/landnam/). Only that folder; working files live elsewhere on the server.
+    if (url.pathname === "/world") return Response.redirect(url.origin + "/world/", 301);
+    if (url.pathname.startsWith("/world/") && (req.method === "GET" || req.method === "HEAD")) {
+      const rest = url.pathname.slice(7);
+      if (rest.includes("..")) return new Response("not found", { status: 404 });
+      const live = /^(state\.json|api\/)/.test(rest) || rest === "" || rest === "index.html";
+      const r = await fetch("https://dataservice.is/landnam/" + rest + url.search, { redirect: "manual",
+        cf: live ? { cacheTtl: 0 } : { cacheTtl: 300, cacheEverything: true } });
+      if (r.status >= 300 && r.status < 400) return new Response("The world cannot be reached just now.", { status: 503 });
+      const h = new Headers(r.headers);
+      h.delete("set-cookie");
+      h.set("cache-control", live ? "no-cache" : "public, max-age=300");
+      return new Response(r.body, { status: r.status, headers: h });
+    }
     if (url.pathname === "/api/xrecent") return xrecent(req, env);
     if (url.pathname.startsWith("/api/ximg/")) return ximg(url.pathname.slice(10), env);
     // the weekly letter's header: drawn on the world's server each week, handed here (/api/weekly/header) and kept in KV,

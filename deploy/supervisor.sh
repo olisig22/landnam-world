@@ -53,7 +53,7 @@ if [ "$epoch" != "$have" ]; then
   EXP=$( (set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; echo "$LANDNAM_EXPORT_DIR") )
   if [ -n "$EXP" ] && [ -d "$EXP" ]; then
     mkdir -p "$EXP/old/epoch-${have:-0}"
-    for f in state.json being moments.json featured.json history.json history main-full.jsonl.gz main-export.txt notify-check.txt; do
+    for f in state.json being moments.json featured.json history.json history main-full.jsonl.gz main-export.txt notify-check.txt weekly-preview.html weekly; do
       [ -e "$EXP/$f" ] && mv "$EXP/$f" "$EXP/old/epoch-${have:-0}/"
     done
     echo "$(date -u +%FT%TZ) public folder cleared for the new world (old files in old/epoch-${have:-0})" >>"$LOG"
@@ -61,7 +61,7 @@ if [ "$epoch" != "$have" ]; then
   echo "$epoch" > "$DATA/epoch"; echo "$(date -u +%FT%TZ) new world, epoch $epoch" >>"$LOG"
 fi
 if [ $running = 0 ]; then
-  set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+  set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a; OPS="$(dirname "${LANDNAM_EXPORT_DIR:-$DATA/x}")/landnam-ops"; mkdir -p "$OPS" 2>/dev/null
   cd "$DATA" || exit 0
   # 30 Dec (launch rehearsal): the world's config is named in deploy/WORLD_CONFIG and read here, at start time, from the
   # commit just checked out. A default written in this script would be the one this (already running) copy of the
@@ -76,7 +76,20 @@ fi
 # A one-off test, such as the A/B micro-test of 15 Dec 2026 (abtest.py): when deploy/ABTEST on main names a run not seen
 # before, it runs from its own copy of main against a copy of the world's database, so the world itself is never touched.
 # Its progress and, at the end, its summary are copied beside state.json as abtest-<name>.txt / .md.
-( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+# 1 Jan 2027: the public folder (dataservice.is/landnam/) is for the world page and landnam.world only; working files
+# (full exports with unfiltered model text, drills, side worlds, checks) live in landnam-ops beside it, which stays
+# behind Cloudflare Access. Anything of that sort still in the public folder is moved there.
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a; OPS="$(dirname "${LANDNAM_EXPORT_DIR:-$DATA/x}")/landnam-ops"; mkdir -p "$OPS" 2>/dev/null
+  [ -n "$LANDNAM_EXPORT_DIR" ] && [ -d "$LANDNAM_EXPORT_DIR" ] && [ -d "$OPS" ] || exit 0
+  for f in "$LANDNAM_EXPORT_DIR"/main-full.jsonl.gz "$LANDNAM_EXPORT_DIR"/main-export.txt "$LANDNAM_EXPORT_DIR"/side-* \
+           "$LANDNAM_EXPORT_DIR"/drill-*.txt "$LANDNAM_EXPORT_DIR"/abtest-* "$LANDNAM_EXPORT_DIR"/notify-*.txt \
+           "$LANDNAM_EXPORT_DIR"/offsite-last.txt "$LANDNAM_EXPORT_DIR"/discord-last.txt "$LANDNAM_EXPORT_DIR"/x-mediatest.txt \
+           "$LANDNAM_EXPORT_DIR"/x-posted.json "$LANDNAM_EXPORT_DIR"/weekly-migrate.txt "$LANDNAM_EXPORT_DIR"/weekly-test.txt \
+           "$LANDNAM_EXPORT_DIR"/weekly-last.txt "$LANDNAM_EXPORT_DIR"/*.log; do
+    [ -f "$f" ] && mv -f "$f" "$OPS/"
+  done
+  [ -d "$LANDNAM_EXPORT_DIR/old" ] && { mkdir -p "$OPS/old"; cp -a "$LANDNAM_EXPORT_DIR/old/." "$OPS/old/" && rm -rf "$LANDNAM_EXPORT_DIR/old"; } ) || true
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a; OPS="$(dirname "${LANDNAM_EXPORT_DIR:-$DATA/x}")/landnam-ops"; mkdir -p "$OPS" 2>/dev/null
   ab=$(git -C "$REPO" show origin/main:deploy/ABTEST 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._-')
   if [ -n "$ab" ] && [ ! -e "$P/abtest/$ab" ]; then
     mkdir -p "$P/abtest/$ab/src" && git -C "$REPO" archive origin/main | tar -x -C "$P/abtest/$ab/src"
@@ -87,8 +100,8 @@ fi
   fi
   if [ -n "$LANDNAM_EXPORT_DIR" ]; then
     for d in "$P"/abtest/*/; do [ -d "$d" ] || continue; n=$(basename "$d")
-      echo "$(date -u +%FT%TZ) $( [ -f "$d/calls.jsonl" ] && wc -l <"$d/calls.jsonl" || echo 0) calls done; $(tail -1 "$d/run.log" 2>/dev/null | cut -c1-200)" >"$LANDNAM_EXPORT_DIR/abtest-$n.txt"
-      [ -f "$d/summary.md" ] && cp "$d/summary.md" "$LANDNAM_EXPORT_DIR/abtest-$n.md"
+      echo "$(date -u +%FT%TZ) $( [ -f "$d/calls.jsonl" ] && wc -l <"$d/calls.jsonl" || echo 0) calls done; $(tail -1 "$d/run.log" 2>/dev/null | cut -c1-200)" >"$OPS/abtest-$n.txt"
+      [ -f "$d/summary.md" ] && cp "$d/summary.md" "$OPS/abtest-$n.md"
     done
   fi ) || true
 # A side world: a short test of another engine version beside the running world (first used 16 Dec 2026 for 4.0).
@@ -96,7 +109,7 @@ fi
 # branch, with its own database and folder, and with no export folder, so it can never write over the running world or
 # its page. Its own config (deploy/config.side.toml on that branch) sets its models and its spending limit.
 # A report on it is copied beside state.json as side-<name>.md every minute while it exists.
-( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a; OPS="$(dirname "${LANDNAM_EXPORT_DIR:-$DATA/x}")/landnam-ops"; mkdir -p "$OPS" 2>/dev/null
   # One side world per line of deploy/SIDE: "<name> <branch> <turns> [config file under deploy/, default config.side.toml]".
   # Landnám Labs (19 Dec 2026): "<name> fork:<source>[@<turn>] <turns> <config> [reset:<selector>]" copies a running
   # world (source "main" = the public/test world, or the name of a side world) with fork.py, once the source has reached
@@ -167,16 +180,16 @@ fi
   if [ -n "$LANDNAM_EXPORT_DIR" ]; then
     for d in "$P"/side/*/; do [ -f "$d/side.db" ] || continue; n=$(basename "$d")
       { "$PY" "$d/src/sidereport.py" --db "$d/side.db" 2>&1; echo; echo '## Log (last lines)'; echo; tail -5 "$d/run.log" 2>/dev/null | cut -c1-300 | sed 's/^/    /'; } \
-        >"$LANDNAM_EXPORT_DIR/side-$n.md.tmp" && mv "$LANDNAM_EXPORT_DIR/side-$n.md.tmp" "$LANDNAM_EXPORT_DIR/side-$n.md"
+        >"$OPS/side-$n.md.tmp" && mv "$OPS/side-$n.md.tmp" "$OPS/side-$n.md"
       # Everything it recorded, for outside review (17 Dec 2026): written again at most every 30 minutes while it runs.
-      x="$LANDNAM_EXPORT_DIR/side-$n-full.jsonl.gz"
+      x="$OPS/side-$n-full.jsonl.gz"
       # Also once more after it stops (18 Dec 2026): a world that ended within 30 min of its last export kept a stale one.
       # The database writes into side.db-wal first (WAL mode), so the newer of the two says when it last changed.
       dm=$(stat -c %Y "$d/side.db" "$d/side.db-wal" 2>/dev/null | sort -n | tail -1); xm=$(stat -c %Y "$x" 2>/dev/null || echo 0)
       if [ -f "$REPO/sideexport.py" ] && { [ $((dm - xm)) -gt 1800 ] || { [ "$dm" -gt "$xm" ] && [ $(( $(date +%s) - dm )) -gt 300 ]; }; }; then
         # 18 Dec: an export that fails leaves its last lines in side-<name>-export.txt (beside state.json) for review
         if nice "$PY" "$REPO/sideexport.py" --db "$d/side.db" --out "$x.tmp" >"$d/export.log" 2>&1; then mv "$x.tmp" "$x"
-        else { date -u +%FT%TZ; tail -15 "$d/export.log"; } >"$LANDNAM_EXPORT_DIR/side-$n-export.txt"; fi
+        else { date -u +%FT%TZ; tail -15 "$d/export.log"; } >"$OPS/side-$n-export.txt"; fi
       fi
     done
   fi ) || true
@@ -184,7 +197,7 @@ fi
 # deploy/DRILL in the repository (30 Dec 2026, outside review B6): a word the server has not seen before runs a restore
 # drill once: the newest offsite backup of the world is fetched, checked and carried two turns forward with free stand-in
 # minds in an isolated folder (drill.py). The report goes beside state.json as drill-<word>.txt. Nothing else is touched.
-( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a; OPS="$(dirname "${LANDNAM_EXPORT_DIR:-$DATA/x}")/landnam-ops"; mkdir -p "$OPS" 2>/dev/null
   [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$REPO/drill.py" ] || exit 0
   line=$(git show origin/main:deploy/DRILL 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._ -')
   want=$(echo "$line" | awk '{print $1}'); side=$(echo "$line" | awk '{print $2}')   # optional: a side world's name
@@ -192,32 +205,32 @@ fi
   echo "$want" > "$DATA/drill_seen"; echo "$(date -u +%FT%TZ) restore drill $want started ${side:+(side world $side)}" >>"$LOG"
   if [ -n "$side" ] && [ -f "$P/side/$side/side.db" ]; then
     ( cd "$DATA" && LANDNAM_DATA="$DATA" nohup nice "$PY" "$REPO/drill.py" --name "$want" --repo "$P/side/$side/src" \
-        --source "$P/side/$side/side.db" --out "$LANDNAM_EXPORT_DIR/drill-$want.txt" >>"$DATA/drill.log" 2>&1 9>&- & )
+        --source "$P/side/$side/side.db" --out "$OPS/drill-$want.txt" >>"$DATA/drill.log" 2>&1 9>&- & )
   else
     ( cd "$DATA" && LANDNAM_DATA="$DATA" nohup nice "$PY" "$REPO/drill.py" --name "$want" --repo "$REPO" \
-        --live "$DATA/landnam.db" --out "$LANDNAM_EXPORT_DIR/drill-$want.txt" >>"$DATA/drill.log" 2>&1 9>&- & )
+        --live "$DATA/landnam.db" --out "$OPS/drill-$want.txt" >>"$DATA/drill.log" 2>&1 9>&- & )
   fi ) || true
 # deploy/EXPORT_MAIN in the repository: line 1 a word the server has not seen before, line 2 (optional) the turn the
 # world must have reached first. Writes main-full.jsonl.gz beside state.json (behind Cloudflare Access). Reads only.
-( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a; OPS="$(dirname "${LANDNAM_EXPORT_DIR:-$DATA/x}")/landnam-ops"; mkdir -p "$OPS" 2>/dev/null
   [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/landnam.db" ] && [ -f "$REPO/sideexport.py" ] || exit 0
   req=$(git show origin/main:deploy/EXPORT_MAIN 2>/dev/null); want=$(echo "$req" | sed -n 1p | tr -cd 'A-Za-z0-9._-')
   [ -n "$want" ] && [ "$want" != "$(cat "$DATA/export_main_seen" 2>/dev/null)" ] || exit 0
   need=$(echo "$req" | sed -n 2p | tr -cd '0-9'); now=$("$PY" -c "import sqlite3,sys; print(sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True).execute(\"select v from meta where k='tick'\").fetchone()[0])" "$DATA/landnam.db" 2>/dev/null)
   [ -z "$need" ] || [ "${now:-0}" -ge "$need" ] || exit 0
-  x="$LANDNAM_EXPORT_DIR/main-full.jsonl.gz"
+  x="$OPS/main-full.jsonl.gz"
   if nice "$PY" "$REPO/sideexport.py" --db "$DATA/landnam.db" --out "$x.tmp" >"$DATA/export-main.log" 2>&1; then
     mv "$x.tmp" "$x"; echo "$want" >"$DATA/export_main_seen"; echo "$(date -u +%FT%TZ) main world exported at turn $now ($want)" >>"$LOG"
-  else { date -u +%FT%TZ; tail -15 "$DATA/export-main.log"; } >"$LANDNAM_EXPORT_DIR/main-export.txt"; echo "$want" >"$DATA/export_main_seen"; fi ) || true
+  else { date -u +%FT%TZ; tail -15 "$DATA/export-main.log"; } >"$OPS/main-export.txt"; echo "$want" >"$DATA/export_main_seen"; fi ) || true
 # Follow a being (19 Dec 2026): once a day after 18:00 UTC, the day's news about followed beings goes to landnam.world,
 # which mails each follower one letter. Needs NOTIFY_SECRET in .env (the same value as the Worker secret).
-( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a; OPS="$(dirname "${LANDNAM_EXPORT_DIR:-$DATA/x}")/landnam-ops"; mkdir -p "$OPS" 2>/dev/null
   [ -f "$DATA/landnam.db" ] && [ -f "$REPO/notify.py" ] || exit 0
   # once an hour: does the Worker accept the server's secret? (notify-check.txt beside state.json; no secret in it)
   if [ -n "$LANDNAM_EXPORT_DIR" ] && [ "$(cat "$DATA/notify_check_hour" 2>/dev/null)" != "$(date -u +%F%H)" ]; then
     date -u +%F%H > "$DATA/notify_check_hour"
     "$PY" "$REPO/notify.py" --check --db "$DATA/landnam.db" --world "$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo world)" \
-      >"$LANDNAM_EXPORT_DIR/notify-check.txt" 2>&1
+      >"$OPS/notify-check.txt" 2>&1
   fi
   [ -n "$NOTIFY_SECRET" ] || exit 0
   today=$(date -u +%F); [ "$(date -u +%H)" -ge 18 ] || exit 0
@@ -227,7 +240,7 @@ fi
 # The weekly letter (1 Jan 2027): on Fridays after 17:00 UTC, the last seven world years go to everyone on the mailing
 # list as one letter (weekly.py -> landnam.world/api/weekly -> a Resend broadcast). At most one try an hour, and never
 # twice in a week once it went. A preview of the coming letter is written beside state.json once a day (weekly-preview.html).
-( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a; OPS="$(dirname "${LANDNAM_EXPORT_DIR:-$DATA/x}")/landnam-ops"; mkdir -p "$OPS" 2>/dev/null
   [ -f "$DATA/landnam.db" ] && [ -f "$REPO/weekly.py" ] || exit 0
   pk="$(date -u +%F) $(cat "$REPO/weekly.py" "$REPO/mailart.py" 2>/dev/null | cksum | cut -d' ' -f1)"   # daily, and whenever the letter's code changes
   if [ -n "$LANDNAM_EXPORT_DIR" ] && [ "$(cat "$DATA/weekly_preview_day" 2>/dev/null)" != "$pk" ]; then
@@ -244,14 +257,14 @@ fi
       echo "$wt" > "$DATA/weekly_test_seen"
       "$PY" "$REPO/weekly.py" --db "$DATA/landnam.db" --img-dir "${LANDNAM_EXPORT_DIR:-$DATA}/weekly" --test "$(echo "$wt" | awk '{print $2}')" \
         2>&1 | sed 's/[^ ]*@[^ ]*/(address)/g' > "$DATA/weekly-test.txt"
-      [ -n "$LANDNAM_EXPORT_DIR" ] && cp "$DATA/weekly-test.txt" "$LANDNAM_EXPORT_DIR/"
+      [ -n "$LANDNAM_EXPORT_DIR" ] && cp "$DATA/weekly-test.txt" "$OPS/"
     fi
   fi
   # once: sign-ups from before the letter's segment existed join it (counts only in weekly-migrate.txt, no addresses)
   if ! grep -q '"migrated"' "$DATA/weekly-state.json" 2>/dev/null && [ "$(cat "$DATA/weekly_migrate_try" 2>/dev/null)" != "$(date -u +%F%H)" ]; then
     date -u +%F%H > "$DATA/weekly_migrate_try"
     "$PY" "$REPO/weekly.py" --db "$DATA/landnam.db" --migrate-only >"$DATA/weekly-migrate.txt" 2>&1
-    [ -n "$LANDNAM_EXPORT_DIR" ] && cp "$DATA/weekly-migrate.txt" "$LANDNAM_EXPORT_DIR/"
+    [ -n "$LANDNAM_EXPORT_DIR" ] && cp "$DATA/weekly-migrate.txt" "$OPS/"
   fi
   [ "$(date -u +%u)" = 5 ] && [ "$(date -u +%H)" -ge 17 ] || exit 0
   week=$(date -u +%G-W%V)
@@ -259,28 +272,28 @@ fi
   [ "$(cat "$DATA/weekly_try" 2>/dev/null)" = "$(date -u +%F%H)" ] && exit 0
   date -u +%F%H > "$DATA/weekly_try"
   "$PY" "$REPO/weekly.py" --db "$DATA/landnam.db" --img-dir "${LANDNAM_EXPORT_DIR:-$DATA}/weekly" >>"$LOG" 2>&1
-  [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/weekly-last.txt" ] && cp "$DATA/weekly-last.txt" "$LANDNAM_EXPORT_DIR/" ) || true
+  [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/weekly-last.txt" ] && cp "$DATA/weekly-last.txt" "$OPS/" ) || true
 # The page's music (web/music) beside index.html; the engine itself copies only index.html.
-( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a; OPS="$(dirname "${LANDNAM_EXPORT_DIR:-$DATA/x}")/landnam-ops"; mkdir -p "$OPS" 2>/dev/null
   [ -n "$LANDNAM_EXPORT_DIR" ] && [ -d "$REPO/web/music" ] && mkdir -p "$LANDNAM_EXPORT_DIR/music" \
     && cp -u "$REPO"/web/music/*.mp3 "$LANDNAM_EXPORT_DIR/music/" ) || true
 # What the front page calls the running world ("second test world", "third test world", "the world"); edit deploy/WORLD_LABEL.
 LANDNAM_WORLD_LABEL=$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo "the test world"); export LANDNAM_WORLD_LABEL
 # Moment of the day (19 Dec 2026): three moments from the world's last day for readers to vote on (moments.json beside
 # state.json, carried inside featured.json by featured.py below; once a day, after 00:05 UTC so a whole world year has passed). Reads the database only.
-( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a; OPS="$(dirname "${LANDNAM_EXPORT_DIR:-$DATA/x}")/landnam-ops"; mkdir -p "$OPS" 2>/dev/null
   [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/landnam.db" ] && [ -f "$REPO/moments.py" ] || exit 0
   [ "$(date -u +%H%M)" -ge 0005 ] && "$PY" "$REPO/moments.py" --db "$DATA/landnam.db" \
     --state "$LANDNAM_EXPORT_DIR/state.json" >>"$LOG" 2>&1 ) || true
 # One being a day for the front page of landnam.world (featured.json beside state.json).
-( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a; OPS="$(dirname "${LANDNAM_EXPORT_DIR:-$DATA/x}")/landnam-ops"; mkdir -p "$OPS" 2>/dev/null
   [ -n "$LANDNAM_EXPORT_DIR" ] && "$PY" "$REPO/featured.py" --state "$LANDNAM_EXPORT_DIR/state.json" >>"$LOG" 2>&1 ) || true
 # A copy away from this server (19 Dec 2026): once a day after 01:30 UTC the newest yearly backups and any new archive
 # files go to Cloudflare R2 (offsite.py). Needs R2_* in .env; the status line (data/offsite-last.txt) names no key.
-( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a; OPS="$(dirname "${LANDNAM_EXPORT_DIR:-$DATA/x}")/landnam-ops"; mkdir -p "$OPS" 2>/dev/null
   [ -n "$R2_BUCKET" ] && [ -f "$REPO/offsite.py" ] || exit 0
   # the status line (no key, no address in it) also beside state.json, readable from the web behind Access
-  [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/offsite-last.txt" ] && cp "$DATA/offsite-last.txt" "$LANDNAM_EXPORT_DIR/offsite-last.txt" 2>/dev/null
+  [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/offsite-last.txt" ] && cp "$DATA/offsite-last.txt" "$OPS/offsite-last.txt" 2>/dev/null
   now=$(git show origin/main:deploy/OFFSITE_NOW 2>/dev/null | head -1 | tr -cd 'A-Za-z0-9._-')   # one extra run on request
   if [ -n "$now" ] && [ "$now" != "$(cat "$DATA/offsite-now-seen" 2>/dev/null)" ]; then
     echo "$now" >"$DATA/offsite-now-seen"; LANDNAM_DATA="$DATA" "$PY" "$REPO/offsite.py" push >>"$LOG" 2>&1; exit 0; fi
@@ -290,23 +303,23 @@ LANDNAM_WORLD_LABEL=$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo "the te
   grep -q "offsite: ok" "$DATA/offsite-last.txt" 2>/dev/null && date -u +%F > "$DATA/offsite-day" ) || true
 # Discord (19 Dec 2026): new firsts and the moment of the day go to #moments through a webhook, word for word from the
 # record. Needs DISCORD_WEBHOOK in .env; without it nothing is sent.
-( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a; OPS="$(dirname "${LANDNAM_EXPORT_DIR:-$DATA/x}")/landnam-ops"; mkdir -p "$OPS" 2>/dev/null
   [ -n "$DISCORD_WEBHOOK" ] && [ -f "$DATA/landnam.db" ] && [ -f "$REPO/discord.py" ] || exit 0
-  DISCORD_STATUS="${LANDNAM_EXPORT_DIR:-$DATA}/discord-last.txt" LABS_DISCORD_ITEM="$REPO/deploy/LABS_DISCORD.json" \
+  DISCORD_STATUS="${OPS:-$DATA}/discord-last.txt" LABS_DISCORD_ITEM="$REPO/deploy/LABS_DISCORD.json" \
     LABS_DISCORD_STATE="$DATA/discord-labs-state.json" \
     "$PY" "$REPO/discord.py" --db "$DATA/landnam.db" --moments "${LANDNAM_EXPORT_DIR:-$DATA}/moments.json" >>"$LOG" 2>&1 ) || true
 # How the known world grew, for the map on landnam.world (history.json beside state.json; at most every 30 minutes).
-( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a; OPS="$(dirname "${LANDNAM_EXPORT_DIR:-$DATA/x}")/landnam-ops"; mkdir -p "$OPS" 2>/dev/null
   [ -n "$LANDNAM_EXPORT_DIR" ] && [ -f "$DATA/landnam.db" ] && "$PY" "$REPO/history.py" --db "$DATA/landnam.db" \
     --state "$LANDNAM_EXPORT_DIR/state.json" >>"$LOG" 2>&1 ) || true
 # Tell of the world on X: at most one post a day, taken from the world's own record. Without the X keys in .env it
 # does nothing; without X_LIVE=1 it only writes what it would have posted to data/xposts.json. data/X_STOP stops it.
-( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a; OPS="$(dirname "${LANDNAM_EXPORT_DIR:-$DATA/x}")/landnam-ops"; mkdir -p "$OPS" 2>/dev/null
   [ -n "$X_API_KEY$X_CLIENT_ID" ] && cd "$DATA" && "$PY" "$REPO/xpost.py" run --state "${LANDNAM_EXPORT_DIR:-$DATA}/state.json" \
     --log "$DATA/xposts.json" --world "$(cat "$DATA/epoch" 2>/dev/null)" --db "$DATA/landnam.db" >>"$LOG" 2>&1 ) || true
 # Image upload check (17 Dec 2026): when deploy/X_MEDIATEST changes, upload marketing/img/test.png once and post
 # nothing. The result (no keys in it) and the list of posts made from here go beside state.json for review.
-( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
+( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a; OPS="$(dirname "${LANDNAM_EXPORT_DIR:-$DATA/x}")/landnam-ops"; mkdir -p "$OPS" 2>/dev/null
   [ -n "$X_CLIENT_ID" ] || exit 0
   want=$(md5sum "$REPO/deploy/X_MEDIATEST" 2>/dev/null | cut -c1-32)
   if [ -n "$want" ] && [ "$want" != "$(cat "$DATA/x_mediatest_seen" 2>/dev/null)" ]; then
@@ -314,7 +327,7 @@ LANDNAM_WORLD_LABEL=$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo "the te
     cd "$DATA" && "$PY" "$REPO/xpost.py" mediatest --log "$DATA/xposts.json" >>"$LOG" 2>&1
   fi
   if [ -n "$LANDNAM_EXPORT_DIR" ]; then
-    for f in x-mediatest.txt x-posted.json notify-last.txt; do [ -f "$DATA/$f" ] && cp -u "$DATA/$f" "$LANDNAM_EXPORT_DIR/$f"; done
+    for f in x-mediatest.txt x-posted.json notify-last.txt; do [ -f "$DATA/$f" ] && cp -u "$DATA/$f" "$OPS/$f"; done
   fi ) || true
 }
 # The whole script is read before any of it runs, so a pull that replaces this file cannot upset it.
