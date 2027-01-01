@@ -40,6 +40,8 @@ def span(g):
 
 def week(db):
     g = gather(db)
+    if g["tick"] < 5 * g["Y"]:  # not before the world has lived most of a week
+        return None, []
     born = sum(k["born"] for k in g["kinds"].values())
     died = sum(k["died"] for k in g["kinds"].values())
     alive = sum(k["alive"] for k in g["kinds"].values())

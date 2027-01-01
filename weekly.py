@@ -263,6 +263,9 @@ def main():
     if a.migrate_only:
         json.dump(st, open(memo, "w"))
         return
+    if not a.test and g["tick"] < 5 * g["Y"]:   # no letter to the list before the world has lived most of a week
+        print("weekly: the world is younger than five years; no letter this week")
+        return
     r = post(a.url, secret, {"subject": subject, "html": html_out, "text": text, **({"test": a.test} if a.test else {})})
     msg = f"{time.strftime('%FT%TZ', time.gmtime())} weekly: {subject!r} {'preview' if a.test else 'broadcast'} {json.dumps(r)}"
     print(msg)
