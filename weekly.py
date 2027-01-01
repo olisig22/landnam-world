@@ -242,6 +242,19 @@ def main():
                                                           "user-agent": "landnam-weekly"})
                     with urllib.request.urlopen(req, timeout=60) as r:
                         url = json.loads(r.read().decode()).get("url") or url
+                    # the store behind landnam.world takes up to a minute to show a new picture everywhere, and mail
+                    # apps fetch pictures the moment a letter lands (1 Jan 2027: the first letter showed a broken one)
+                    time.sleep(90)
+                    for _ in range(5):
+                        try:
+                            chk = urllib.request.Request(url, headers={"user-agent": "landnam-weekly"})
+                            if urllib.request.urlopen(chk, timeout=30).status == 200:
+                                break
+                        except Exception:  # noqa: BLE001
+                            pass
+                        time.sleep(30)
+                    else:
+                        url = "https://landnam.world/mail/header.png"
                 else:   # the preview sits beside the picture's folder on the server
                     url = "weekly/" + name if a.dry else a.img_url.rstrip("/") + "/" + name
             except Exception as ex:  # noqa: BLE001
