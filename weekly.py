@@ -38,12 +38,12 @@ def year(t, Y):
     return (max(1, t) - 1) // Y + 1
 
 
-def gather(db):
+def gather(db, years=WEEK):
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     meta = dict(con.execute("SELECT k,v FROM meta"))
     tick = int(meta.get("tick", 0))
     Y = int(meta.get("year_length", 120) or 120)
-    since = max(0, tick - WEEK * Y)
+    since = max(0, tick - years * Y)
     ws = json.loads(meta.get("ws") or "{}") or {}
     words = ws.get("words") or {}
     feel = natures(meta)

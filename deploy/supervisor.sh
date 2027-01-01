@@ -20,7 +20,7 @@ if [ -f "$DATA/FROZEN" ]; then
   # One path at a time: a path missing from the repository (marketing/ is left out of the public copy) must not stop
   # the others from being refreshed, as one shared checkout would.
   if git fetch -q origin main >>"$LOG" 2>&1; then
-    for f in web xpost.py featured.py history.py moments.py discord.py sideexport.py notify.py weekly.py mailart.py offsite.py drill.py marketing deploy/supervisor.sh deploy/LABS_DISCORD.json deploy/WORLD_LABEL deploy/X_MEDIATEST; do
+    for f in web xpost.py featured.py history.py moments.py discord.py sideexport.py notify.py weekly.py mailart.py xsummary.py offsite.py drill.py marketing deploy/supervisor.sh deploy/LABS_DISCORD.json deploy/WORLD_LABEL deploy/X_MEDIATEST; do
       git cat-file -e "origin/main:$f" 2>/dev/null && { git checkout -q origin/main -- "$f" >>"$LOG" 2>&1 || echo "$(date -u +%FT%TZ) refresh failed: $f" >>"$LOG"; }
     done
   fi
@@ -303,7 +303,7 @@ LANDNAM_WORLD_LABEL=$(cat "$REPO/deploy/WORLD_LABEL" 2>/dev/null || echo "the te
 # does nothing; without X_LIVE=1 it only writes what it would have posted to data/xposts.json. data/X_STOP stops it.
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a
   [ -n "$X_API_KEY$X_CLIENT_ID" ] && cd "$DATA" && "$PY" "$REPO/xpost.py" run --state "${LANDNAM_EXPORT_DIR:-$DATA}/state.json" \
-    --log "$DATA/xposts.json" --world "$(cat "$DATA/epoch" 2>/dev/null)" >>"$LOG" 2>&1 ) || true
+    --log "$DATA/xposts.json" --world "$(cat "$DATA/epoch" 2>/dev/null)" --db "$DATA/landnam.db" >>"$LOG" 2>&1 ) || true
 # Image upload check (17 Dec 2026): when deploy/X_MEDIATEST changes, upload marketing/img/test.png once and post
 # nothing. The result (no keys in it) and the list of posts made from here go beside state.json for review.
 ( set -a; [ -f "$DATA/.env" ] && . "$DATA/.env"; set +a

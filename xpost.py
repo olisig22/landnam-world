@@ -383,6 +383,44 @@ def pick(S, log, phase, link_base, link_days, min_hours, world=""):
     return e, text
 
 
+def summary(a, log, store):
+    """A week in the world (Fridays), the kind in the spotlight (Tuesdays) and a month in the world (the 1st), each
+    once, with a picture drawn from the world (see xsummary.py). Never crashes the daily post."""
+    try:
+        import xsummary
+        from mailart import header
+        what, key = xsummary.due(log)
+        if not what:
+            return
+        text, looks = xsummary.make(what, a.db, log)
+        entry = {"at": int(time.time()), "summary": key, "world": a.world, "text": text}
+        if not text or BANNED.search(text):
+            entry["skipped"] = True
+        elif os.environ.get("X_LIVE") == "1":
+            mids = []
+            try:
+                pic = os.path.join(store, f"x-{key}.png")
+                open(pic, "wb").write(header(looks))
+                mids = [upload(pic, store)]
+                entry["image"] = os.path.basename(pic)
+            except Exception as ex:  # the words still go out
+                entry["image_failed"] = str(ex)[:200]
+            entry["posted"] = post(text, store, media_ids=mids)
+            try:
+                remember(store, entry["posted"], text, "")
+            except Exception:  # noqa: BLE001
+                pass
+        else:
+            entry["dry"] = True
+        log.append(entry)
+        tmp = a.log + ".tmp"
+        json.dump(log, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        os.replace(tmp, a.log)
+        print(time.strftime("%FT%TZ", time.gmtime()), "summary", key, "posted" if entry.get("posted") else "dry" if entry.get("dry") else "skipped")
+    except Exception as ex:  # tell the log, try again at the next run
+        print(time.strftime("%FT%TZ", time.gmtime()), "summary failed:", ex, file=sys.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["preview", "run", "auth", "whoami", "mediatest"])
@@ -394,6 +432,7 @@ def main():
     ap.add_argument("--hour", type=int, default=int(os.environ.get("X_HOUR_UTC", "17")), help="post at or after this hour (UTC)")
     ap.add_argument("--min-hours", type=float, default=20)
     ap.add_argument("--queue", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "marketing", "x-queue.json"))
+    ap.add_argument("--db", default="", help="the world database, for the weekly/monthly summaries and the kind in the spotlight")
     ap.add_argument("--world", default="", help="which world this is (the epoch), so a new world's events are new")
     a = ap.parse_args()
     store = os.path.dirname(os.path.abspath(a.log))
@@ -424,6 +463,8 @@ def main():
         os.replace(tmp, a.log)
         for e in done:
             print(time.strftime("%FT%TZ", time.gmtime()), "reply", "posted" if e.get("posted") else "dry" if e.get("dry") else "rejected" if e.get("rejected") else "skipped", e.get("reply_to"))
+    if a.db and os.path.exists(a.db):
+        summary(a, log, store)
     if not due(time.time(), a.hour):
         return
     last = max((p["at"] for p in log if p.get("posted") or p.get("dry")), default=0)
