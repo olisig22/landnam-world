@@ -252,7 +252,24 @@ function showBeing(f,from){
     <div class="mdl">Model <b>${esc(f.model)}</b></div>
     ${f.gone?`<p class="dim">The ${esc(f.kind)} have died out. ${esc(f.name)} was the last of them${f.died_turn?`, at turn ${esc(f.died_turn)}`:""}. Newcomers of the kind may arrive.</p>`:""}<p>${esc(f.age_years)} years old${f.group?`, of the group ${esc(f.group)}`:""}. ${life.map(l=>gloss(l,f.words)).join(" ")}</p>
     ${f.intent?`<q>${gloss(f.intent,f.words)}</q>`:""}
-    ${f.intent?`<p class="dim">Its stated intent, ${esc(f.intent_when)}: text the model returned, not a view inside it.</p>`:""}</div>`; }
+    ${f.intent?`<p class="dim">Its stated intent, ${esc(f.intent_when)}: text the model returned, not a view inside it.</p>`:""}
+    <div id="ofollow" style="margin-top:14px"></div></div>`; followRow(f,from); }
+// Follow by email from here (2 Jan 2027): this kind, or this one being. The same letters as Follow inside the world.
+let HISTP=null;
+async function followRow(f,from){ const box=document.getElementById("ofollow"); if(!box||f.gone||!/^the world/.test(String(from||""))&&!f.id&&f.kind_no==null) return;
+  try{ HISTP=HISTP||fetch("/api/history").then(r=>r.ok?r.json():null); const H=await HISTP; if(!H||!H.kinds) return;
+    const kn=f.kind_no!=null?f.kind_no:H.kinds.findIndex(k=>k.kind===f.kind); if(kn<0) return;
+    const alive=f.id&&H.kinds[kn]&&H.kinds[kn].kind===f.kind;
+    const B="padding:9px 14px;background:transparent;border:1px solid #e8b45a;color:#e8b45a;border-radius:999px;cursor:pointer;font:inherit;font-size:14px;margin:0 8px 8px 0";
+    box.innerHTML=`<button style="${B}" data-id="${1000000+kn}" data-n="the ${esc(f.kind)}">Follow the ${esc(f.kind)} by email</button>`+(alive?`<button style="${B}" data-id="${esc(f.id)}" data-n="${esc(f.name)}">Follow ${esc(f.name)}</button>`:"")+`<div id="oform"></div>`;
+    box.querySelectorAll("button").forEach(b=>b.onclick=()=>{ const id=+b.dataset.id, n=b.dataset.n;
+      document.getElementById("oform").innerHTML=`<form style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><input type="email" required placeholder="you@example.com" aria-label="Your email" style="flex:1;min-width:190px;padding:10px 12px;background:#11151b;border:1px solid #27303c;color:#e8ebf0;border-radius:10px;font:inherit"><input name="website" style="display:none" tabindex="-1" autocomplete="off"><button style="padding:10px 16px;background:#e8b45a;color:#0b0d11;border:0;border-radius:10px;cursor:pointer;font:inherit;font-weight:600">Follow ${esc(n)}</button><p class="dim" style="width:100%;margin:2px 0 0;font-size:13px">At most one letter a day about ${esc(n)}. You confirm by email and can stop with one click.</p></form>`;
+      const fm=document.querySelector("#oform form"); fm.querySelector("input").focus();
+      fm.onsubmit=async ev=>{ ev.preventDefault(); const btn=fm.querySelector("button"); btn.disabled=true; btn.textContent="…";
+        try{ const r=await fetch("/api/follow",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:fm.querySelector("input[type=email]").value,world:H.world||"world",id,name:n,website:fm.website.value})});
+          fm.innerHTML=r.ok?`<p style="color:#e8b45a;margin:6px 0 0">Check your inbox: one click and you follow ${esc(n)}.</p>`:`<p class="dim" style="margin:6px 0 0">${r.status==400?"That address does not look right.":"The letter could not be sent just now. Please try again in a little while."}</p>`;
+        }catch(e){ fm.innerHTML=`<p class="dim" style="margin:6px 0 0">That didn't work. Try again later.</p>`; } }; });
+  }catch(e){} }
 const shuffle=a=>{ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
 let pool=shuffle(POOL0), poolFrom=POOL0_FROM, cur=-1;
 const strip=document.getElementById("strip");

@@ -132,6 +132,7 @@ def card(S, b):
     t = re.match(r"^\[t(\d+)\]", str((b.get("thoughts") or [""])[-1]))
     turn = int(t.group(1)) if t else S.get("tick", 0)
     return {
+        "id": b.get("id"), "kind_no": list(S.get("models") or {}).index(b["model"]) if b.get("model") in (S.get("models") or {}) else None,
         "name": b["name"], "kind": b.get("kind") or m.get("people"), "model": b.get("mind") or m.get("model"),
         "look": b.get("look") or {}, "age_years": round((b.get("age") or 0) / Y, 1), "group": b.get("tribe") or "",
         "life": [re.sub(r"^\[[^\]]*\]\s*", "", l) for l in (b.get("life") or [])[-4:]],
